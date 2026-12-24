@@ -1,0 +1,6 @@
+{
+  "name": "My Style",
+  "description": "Bespoke Gulf Kandoora & Thobe tailoring atelier POS, order management, cutting KOT, sketch canvas, and client measurement suite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

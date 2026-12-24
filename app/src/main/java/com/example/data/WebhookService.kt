@@ -1,0 +1,109 @@
+package com.example.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.TimeUnit
+
+data class WebhookResult(val ok: Boolean, val message: String)
+
+object WebhookService {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    private val jsonType = "text/plain; charset=utf-8".toMediaType()
+
+    suspend fun sendOrders(
+        webhookUrl: String,
+        event: String,
+        orders: List<BespokeOrder>,
+        shopName: String
+    ): WebhookResult = withContext(Dispatchers.IO) {
+        val url = webhookUrl.trim()
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            return@withContext WebhookResult(false, "Enter a valid http:// or https:// webhook URL.")
+        }
+        try {
+            val rows = JSONArray()
+            for (o in orders) {
+                val bal = AtelierLogic.orderBalanceDue(o)
+                o.items.forEachIndexed { idx, item ->
+                    val s = item.spec
+                    val m = item.measurements
+                    rows.put(
+                        JSONObject().apply {
+                            put("invoiceNo", o.invoiceNo)
+                            put("pieceIndex", idx + 1)
+                            put("createdAt", o.createdAtIso.take(10))
+                            put("deliveryDate", o.deliveryDate)
+                            put("status", o.status)
+                            put("customerName", o.customerName)
+                            put("customerPhone", o.customerPhone)
+                            put("style", s.style)
+                            put("finish", s.finishStyle)
+                            put("measurementSystem", s.measurementSystem)
+                            put("quantity", s.quantity)
+                            put("collarType", s.collarType)
+                            put("placketType", s.placketType)
+                            put("chestPocket", s.chestPocketModel)
+                            put("fabric", s.fabric)
+                            put("colorName", s.fabricColorName)
+                            put("assignedTailor", s.assignedTailor)
+                            put("lineTotal", s.price * s.quantity)
+                            put("orderTotal", o.totalAmount)
+                            put("advancePaid", o.advancePaid)
+                            put("balanceDue", bal)
+                            put("length", m.length)
+                            put("shoulder", m.shoulder)
+                            put("chest", m.chest)
+                            put("waist", m.waist)
+                            put("hip", m.hip)
+                            put("bottom", m.bottomFlare)
+                            put("sleeve", m.sleeve)
+                            put("armhole", m.armhole)
+                            put("elbow", m.elbow)
+                            put("cuff", m.cuff)
+                            put("neck", m.neck)
+                            put("placketLength", m.placketLength)
+                            put("notes", s.notes)
+                        }
+                    )
+                }
+            }
+            val payload = JSONObject().apply {
+                put("event", event)
+                put("shopName", shopName)
+                put("sentAt", nowIso())
+                put("orderCount", orders.size)
+                put("rows", rows)
+            }
+            val req = Request.Builder()
+                .url(url)
+                .post(payload.toString().toRequestBody(jsonType))
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful || resp.code in 200..399) {
+                    val msg = if (event == "test_ping") {
+                        "Webhook connected! Ping accepted (${resp.code})."
+                    } else {
+                        "Sent ${rows.length()} row(s) to Google Sheets webhook."
+                    }
+                    WebhookResult(true, msg)
+                } else {
+                    WebhookResult(false, "Webhook returned HTTP ${resp.code}.")
+                }
+            }
+        } catch (e: Exception) {
+            WebhookResult(false, "Sync failed: ${e.message ?: "Check URL & connection"}")
+        }
+    }
+}

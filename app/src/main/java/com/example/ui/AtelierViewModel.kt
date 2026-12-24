@@ -1,0 +1,432 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.AtelierDatabase
+import com.example.data.AtelierLogic
+import com.example.data.AtelierRepository
+import com.example.data.AtelierRoomDatabase
+import com.example.data.AtelierWorkspace
+import com.example.data.BespokeOrder
+import com.example.data.CallLogRecord
+import com.example.data.CashSessionRecord
+import com.example.data.Category
+import com.example.data.ExpenseRecord
+import com.example.data.OrderStatuses
+import com.example.data.ProductItem
+import com.example.data.RetailSale
+import com.example.data.ShopSettings
+import com.example.data.StaffMember
+import com.example.data.TailorMaster
+import com.example.data.WebhookResult
+import com.example.data.WebhookService
+import com.example.data.createSeedDatabase
+import com.example.data.displayTimestamp
+import com.example.data.nowIso
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class PrintSlipState(
+    val order: BespokeOrder,
+    val tab: String = "ALL"
+)
+
+data class AtelierUiState(
+    val db: AtelierDatabase = AtelierDatabase(),
+    val isLoading: Boolean = true,
+    val workspace: AtelierWorkspace = AtelierWorkspace.BESPOKE,
+    val isLocked: Boolean = false,
+    val printSlip: PrintSlipState? = null,
+    val prefillOrder: BespokeOrder? = null,
+    val toastMessage: String? = null,
+    val isSyncingWebhook: Boolean = false
+)
+
+class AtelierViewModel(application: Application) : AndroidViewModel(application) {
+    private val repository: AtelierRepository = AtelierRepository(
+        AtelierRoomDatabase.getInstance(application).atelierDao()
+    )
+
+    private val _uiState = MutableStateFlow(AtelierUiState())
+    val uiState: StateFlow<AtelierUiState> = _uiState.asStateFlow()
+
+    val activeStaff: StaffMember?
+        get() {
+            val db = _uiState.value.db
+            return db.staff.find { it.id == db.activeStaffId } ?: db.staff.firstOrNull()
+        }
+
+    init {
+        viewModelScope.launch {
+            val loaded = repository.ensureSeeded()
+            val seeded = if (loaded.settings.webhookUrl.isBlank()) {
+                val patched = loaded.copy(
+                    settings = loaded.settings.copy(
+                        webhookUrl = com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL,
+                        autoWebhookBackup = true
+                    )
+                )
+                repository.save(patched)
+                patched
+            } else {
+                loaded
+            }
+            _uiState.update {
+                it.copy(
+                    db = seeded,
+                    isLoading = false,
+                    isLocked = seeded.settings.pinLockEnabled
+                )
+            }
+            repository.databaseFlow.collect { latest ->
+                _uiState.update { it.copy(db = latest, isLoading = false) }
+            }
+        }
+    }
+
+    private fun updateDb(transform: (AtelierDatabase) -> AtelierDatabase) {
+        val next = transform(_uiState.value.db)
+        _uiState.update { it.copy(db = next) }
+        viewModelScope.launch { repository.save(next) }
+    }
+
+    fun navigate(workspace: AtelierWorkspace) {
+        _uiState.update { it.copy(workspace = workspace) }
+    }
+
+    fun consumeToast() {
+        _uiState.update { it.copy(toastMessage = null) }
+    }
+
+    fun showToast(msg: String) {
+        _uiState.update { it.copy(toastMessage = msg) }
+    }
+
+    fun setLocked(locked: Boolean) {
+        _uiState.update { it.copy(isLocked = locked) }
+    }
+
+    fun unlockWithStaff(member: StaffMember) {
+        val dest = if (member.role == "tailor") AtelierWorkspace.KOT else AtelierWorkspace.BESPOKE
+        updateDb { it.copy(activeStaffId = member.id) }
+        _uiState.update {
+            it.copy(
+                isLocked = false,
+                workspace = dest,
+                toastMessage = if (member.role == "tailor") {
+                    "Tailor view: ${member.name}"
+                } else {
+                    "Welcome, ${member.name}"
+                }
+            )
+        }
+    }
+
+    fun addStaffMember(member: StaffMember) {
+        updateDb { prev -> prev.copy(staff = prev.staff + member) }
+        showToast("User \"${member.name}\" created (PIN: ${member.pin}).")
+    }
+
+    fun updateStaffPin(staffId: String, newPin: String) {
+        val clean = newPin.filter { it.isDigit() }.take(4)
+        if (clean.length != 4) {
+            showToast("PIN must be exactly 4 digits.")
+            return
+        }
+        updateDb { prev ->
+            prev.copy(staff = prev.staff.map { if (it.id == staffId) it.copy(pin = clean) else it })
+        }
+        showToast("PIN updated.")
+    }
+
+    fun deleteStaffMember(staffId: String) {
+        val db = _uiState.value.db
+        if (db.staff.size <= 1) {
+            showToast("At least one user account must remain.")
+            return
+        }
+        if (db.activeStaffId == staffId) {
+            showToast("Cannot delete the currently logged-in user.")
+            return
+        }
+        updateDb { prev -> prev.copy(staff = prev.staff.filterNot { it.id == staffId }) }
+        showToast("User removed.")
+    }
+
+    fun openPrintSlip(order: BespokeOrder, tab: String = "ALL") {
+        _uiState.update { it.copy(printSlip = PrintSlipState(order, tab)) }
+    }
+
+    fun closePrintSlip() {
+        _uiState.update { it.copy(printSlip = null) }
+    }
+
+    fun startReorderWithMeasurements(order: BespokeOrder) {
+        _uiState.update { it.copy(prefillOrder = order, workspace = AtelierWorkspace.BESPOKE) }
+    }
+
+    fun consumePrefillOrder() {
+        _uiState.update { it.copy(prefillOrder = null) }
+    }
+
+    fun saveOrder(order: BespokeOrder, openPrint: Boolean) {
+        val settings = _uiState.value.db.settings
+        updateDb { prev ->
+            prev.copy(
+                orders = listOf(order) + prev.orders,
+                settings = prev.settings.copy(nextOrderNumber = prev.settings.nextOrderNumber + 1)
+            )
+        }
+        _uiState.update {
+            it.copy(
+                toastMessage = "Order ${order.invoiceNo} saved!",
+                printSlip = if (openPrint) PrintSlipState(order, "ALL") else it.printSlip
+            )
+        }
+        if (settings.autoWebhookBackup && settings.webhookUrl.isNotBlank()) {
+            viewModelScope.launch {
+                val res = WebhookService.sendOrders(settings.webhookUrl, "new_order", listOf(order), settings.name)
+                updateDb { prev ->
+                    prev.copy(
+                        settings = prev.settings.copy(
+                            lastWebhookSyncIso = if (res.ok) nowIso() else prev.settings.lastWebhookSyncIso,
+                            lastWebhookStatus = res.message
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun completeRetailSale(sale: RetailSale) {
+        updateDb { prev ->
+            prev.copy(
+                retailSales = listOf(sale) + prev.retailSales,
+                products = prev.products.map { p ->
+                    val sold = sale.items.find { it.productId == p.id }
+                    if (sold != null) p.copy(stock = (p.stock - sold.qty).coerceAtLeast(0)) else p
+                },
+                settings = prev.settings.copy(nextRetailBillNumber = prev.settings.nextRetailBillNumber + 1)
+            )
+        }
+        showToast("Retail bill ${sale.billNo} completed!")
+    }
+
+    fun addCategory(category: Category) {
+        updateDb { prev -> prev.copy(categories = prev.categories + category) }
+        showToast("Category added.")
+    }
+
+    fun addProduct(product: ProductItem) {
+        updateDb { prev -> prev.copy(products = listOf(product) + prev.products) }
+        showToast("Product added to catalog.")
+    }
+
+    fun updateProductStock(productId: String, delta: Int) {
+        updateDb { prev ->
+            prev.copy(products = prev.products.map {
+                if (it.id == productId) it.copy(stock = (it.stock + delta).coerceAtLeast(0)) else it
+            })
+        }
+    }
+
+    fun updateOrderStatus(orderId: String, status: String) {
+        val mappedItemStatus = when (status) {
+            OrderStatuses.IN_CUTTING -> "In Cutting"
+            OrderStatuses.CUTTING_DONE -> "Cutting Done"
+            OrderStatuses.IN_STITCHING -> "In Stitching"
+            else -> "Ready"
+        }
+        updateDb { prev ->
+            prev.copy(
+                orders = prev.orders.map { o ->
+                    if (o.id == orderId) {
+                        o.copy(
+                            status = status,
+                            items = o.items.map { it.copy(spec = it.spec.copy(itemStatus = mappedItemStatus)) }
+                        )
+                    } else o
+                }
+            )
+        }
+        showToast("Status updated to $status")
+    }
+
+    fun updateOrderItemStatus(orderId: String, itemId: String, itemStatus: String) {
+        updateDb { prev ->
+            prev.copy(
+                orders = prev.orders.map { o ->
+                    if (o.id == orderId) {
+                        val updatedItems = o.items.map {
+                            if (it.spec.id == itemId) it.copy(spec = it.spec.copy(itemStatus = itemStatus)) else it
+                        }
+                        val allReady = updatedItems.all { it.spec.itemStatus == "Ready" }
+                        val anyStitch = updatedItems.any { it.spec.itemStatus == "In Stitching" }
+                        val anyCutDone = updatedItems.any { it.spec.itemStatus == "Cutting Done" }
+                        val newOrderStatus = when {
+                            allReady -> OrderStatuses.READY
+                            anyStitch -> OrderStatuses.IN_STITCHING
+                            anyCutDone -> OrderStatuses.CUTTING_DONE
+                            else -> OrderStatuses.IN_CUTTING
+                        }
+                        o.copy(items = updatedItems, status = newOrderStatus)
+                    } else o
+                }
+            )
+        }
+    }
+
+    fun settleAndDeliver(orderId: String, balanceAmount: Double, mode: String) {
+        updateDb { prev ->
+            prev.copy(
+                orders = prev.orders.map { o ->
+                    if (o.id == orderId) {
+                        o.copy(
+                            balancePaid = o.balancePaid + balanceAmount,
+                            balancePaymentMode = mode,
+                            status = OrderStatuses.DELIVERED,
+                            deliveredAtIso = nowIso()
+                        )
+                    } else o
+                }
+            )
+        }
+        showToast("Order settled & marked Delivered!")
+    }
+
+    fun refundOrder(orderId: String, reason: String) {
+        updateDb { prev ->
+            prev.copy(
+                orders = prev.orders.map { o ->
+                    if (o.id == orderId) {
+                        o.copy(
+                            status = OrderStatuses.REFUNDED,
+                            refundAmount = o.advancePaid + o.balancePaid,
+                            refundReason = reason,
+                            refundedDateIso = nowIso().take(10)
+                        )
+                    } else o
+                }
+            )
+        }
+        showToast("Order marked Refunded.")
+    }
+
+    fun deleteOrder(orderId: String) {
+        updateDb { prev -> prev.copy(orders = prev.orders.filterNot { it.id == orderId }) }
+        showToast("Order deleted.")
+    }
+
+    fun logCall(customerName: String, customerPhone: String, invoiceNo: String?, type: String, note: String) {
+        val staffName = activeStaff?.name ?: "Staff"
+        val rec = CallLogRecord(
+            id = AtelierLogic.uid("cl"),
+            customerName = customerName,
+            customerPhone = customerPhone,
+            invoiceNo = invoiceNo,
+            calledBy = staffName,
+            dateTimeDisplay = displayTimestamp(),
+            type = type,
+            note = note
+        )
+        updateDb { prev -> prev.copy(callLogs = listOf(rec) + prev.callLogs) }
+    }
+
+    fun updateSettings(transform: (ShopSettings) -> ShopSettings) {
+        updateDb { prev -> prev.copy(settings = transform(prev.settings)) }
+    }
+
+    fun addFabricOption(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        updateDb { prev ->
+            if (prev.fabricOptions.contains(clean)) prev
+            else prev.copy(fabricOptions = listOf(clean) + prev.fabricOptions)
+        }
+        showToast("Fabric \"$clean\" added.")
+    }
+
+    fun addWorkTagOption(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        updateDb { prev ->
+            if (prev.workTagOptions.contains(clean)) prev
+            else prev.copy(workTagOptions = prev.workTagOptions + clean)
+        }
+        showToast("Work option added.")
+    }
+
+    fun addTailor(tailor: TailorMaster) {
+        updateDb { prev -> prev.copy(tailors = prev.tailors + tailor) }
+        showToast("Tailor ${tailor.name} added.")
+    }
+
+    fun toggleTailorActive(id: String) {
+        updateDb { prev ->
+            prev.copy(tailors = prev.tailors.map { if (it.id == id) it.copy(active = !it.active) else it })
+        }
+    }
+
+    fun deleteTailor(id: String) {
+        updateDb { prev -> prev.copy(tailors = prev.tailors.filterNot { it.id == id }) }
+    }
+
+    fun addExpense(expense: ExpenseRecord) {
+        updateDb { prev -> prev.copy(expenses = listOf(expense) + prev.expenses) }
+        showToast("Expense logged.")
+    }
+
+    fun addCashSession(record: CashSessionRecord) {
+        updateDb { prev -> prev.copy(cashSessions = listOf(record) + prev.cashSessions) }
+        showToast("Cash drawer entry recorded.")
+    }
+
+    fun testWebhook(url: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingWebhook = true) }
+            val res: WebhookResult = WebhookService.sendOrders(
+                url, "test_ping", emptyList(), _uiState.value.db.settings.name
+            )
+            updateDb { prev ->
+                prev.copy(
+                    settings = prev.settings.copy(
+                        webhookUrl = url.trim(),
+                        lastWebhookSyncIso = if (res.ok) nowIso() else prev.settings.lastWebhookSyncIso,
+                        lastWebhookStatus = res.message
+                    )
+                )
+            }
+            _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = res.message) }
+        }
+    }
+
+    fun syncAllOrdersToWebhook(url: String) {
+        val db = _uiState.value.db
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingWebhook = true) }
+            val res = WebhookService.sendOrders(url, "manual_sync", db.orders, db.settings.name)
+            updateDb { prev ->
+                prev.copy(
+                    settings = prev.settings.copy(
+                        webhookUrl = url.trim(),
+                        lastWebhookSyncIso = if (res.ok) nowIso() else prev.settings.lastWebhookSyncIso,
+                        lastWebhookStatus = res.message
+                    )
+                )
+            }
+            _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = res.message) }
+        }
+    }
+
+    fun exportBackupJson(): String = repository.exportJson(_uiState.value.db)
+
+    fun resetToDemoData() {
+        val seed = createSeedDatabase()
+        updateDb { seed }
+        showToast("Reset to default demo atelier data.")
+    }
+}

@@ -1,0 +1,736 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.AtelierDatabase
+import com.example.data.AtelierLogic
+import com.example.data.ShopSettings
+import com.example.data.StaffMember
+import com.example.data.TailorMaster
+import com.example.ui.components.AtelierCard
+import com.example.ui.components.AtelierDropdown
+import com.example.ui.components.GoldPrimaryButton
+import com.example.ui.components.SectionHeader
+import com.example.ui.components.SelectChip
+import com.example.ui.components.shareText
+import com.example.ui.theme.BurnishedGold
+import com.example.ui.theme.CrimsonError
+import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.GoldLight
+import com.example.ui.theme.NavyObsidian
+import com.example.util.HtmlExportEngine
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    db: AtelierDatabase,
+    activeStaffId: String,
+    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
+    onLockNow: () -> Unit,
+    onAddStaff: (StaffMember) -> Unit,
+    onUpdateStaffPin: (String, String) -> Unit,
+    onDeleteStaff: (String) -> Unit,
+    onAddTailor: (TailorMaster) -> Unit,
+    onToggleTailor: (String) -> Unit,
+    onDeleteTailor: (String) -> Unit,
+    onExportJson: () -> String,
+    onResetDemo: () -> Unit,
+    onShowToast: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val saveFullAppLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/html")
+    ) { uri ->
+        if (uri != null) {
+            val html = HtmlExportEngine.buildStandaloneAppHtml(db, onExportJson())
+            val ok = HtmlExportEngine.writeHtmlToUri(context, uri, html)
+            onShowToast(if (ok) "Saved ${HtmlExportEngine.FULL_APP_FILENAME}" else "Could not save HTML file.")
+        }
+    }
+    val saveReportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/html")
+    ) { uri ->
+        if (uri != null) {
+            val html = HtmlExportEngine.buildOrdersReportHtml(db)
+            val ok = HtmlExportEngine.writeHtmlToUri(context, uri, html)
+            onShowToast(if (ok) "Saved ${HtmlExportEngine.ORDERS_REPORT_FILENAME}" else "Could not save HTML report.")
+        }
+    }
+    var shopName by remember(db.settings.name) { mutableStateOf(db.settings.name) }
+    var shopTrn by remember(db.settings.trn) { mutableStateOf(db.settings.trn) }
+    var shopPhone by remember(db.settings.phone) { mutableStateOf(db.settings.phone) }
+    var shopAddress by remember(db.settings.address) { mutableStateOf(db.settings.address) }
+
+    var showAddTailor by remember { mutableStateOf(false) }
+    var newTailorName by remember { mutableStateOf("") }
+    var newTailorSpec by remember { mutableStateOf("Emirati & Kuwaiti") }
+    var newTailorSkills by remember { mutableStateOf(setOf("arabic")) }
+
+    var showAddUser by remember { mutableStateOf(false) }
+    var newUserName by remember { mutableStateOf("") }
+    var newUserRole by remember { mutableStateOf("tailor") }
+    var newUserPin by remember { mutableStateOf("") }
+    var newUserLinkedTailor by remember { mutableStateOf("") }
+    var newUserError by remember { mutableStateOf<String?>(null) }
+
+    var editingPinStaff by remember { mutableStateOf<StaffMember?>(null) }
+    var editingPinValue by remember { mutableStateOf("") }
+    var editingPinError by remember { mutableStateOf<String?>(null) }
+
+    var showResetConfirm by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)
+    ) {
+        item {
+            SectionHeader("Settings & Atelier Setup", "HTML download, appearance, shop profile, tailors & backup")
+        }
+
+        item {
+            AtelierCard {
+                SectionHeader(
+                    "HTML App & Orders Report",
+                    "Save a standalone offline .html web app or printable orders report with all your data"
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                GoldPrimaryButton(
+                    text = "Download Full App (.html)",
+                    onClick = { saveFullAppLauncher.launch(HtmlExportEngine.FULL_APP_FILENAME) },
+                    modifier = Modifier.fillMaxWidth().testTag("download_full_app_html_button"),
+                    leadingIcon = {
+                        Icon(Icons.Default.Code, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            val html = HtmlExportEngine.buildStandaloneAppHtml(db, onExportJson())
+                            HtmlExportEngine.shareHtmlFile(
+                                context,
+                                HtmlExportEngine.FULL_APP_FILENAME,
+                                html,
+                                "MY STYLE Full App (.html)"
+                            )
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("share_full_app_html_button")
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Share App")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val html = HtmlExportEngine.buildStandaloneAppHtml(db, onExportJson())
+                            HtmlExportEngine.openHtmlInBrowser(
+                                context,
+                                HtmlExportEngine.FULL_APP_FILENAME,
+                                html
+                            )
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("open_full_app_html_button")
+                    ) {
+                        Icon(Icons.Default.OpenInBrowser, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Open HTML")
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { saveReportLauncher.launch(HtmlExportEngine.ORDERS_REPORT_FILENAME) },
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("download_orders_report_html_button")
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Orders (.html)")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            val html = HtmlExportEngine.buildOrdersReportHtml(db)
+                            HtmlExportEngine.shareHtmlFile(
+                                context,
+                                HtmlExportEngine.ORDERS_REPORT_FILENAME,
+                                html,
+                                "MY STYLE Orders Report (.html)"
+                            )
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("share_orders_report_html_button")
+                    ) {
+                        Icon(Icons.Default.Description, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Share Report")
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Works offline in Chrome, Safari, or PC browsers. Includes your current orders, clients, POS catalog, tailors, and live Google Sheets sync URL.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        item {
+            AtelierCard {
+                Text("Appearance & Security", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Dark Mode (Obsidian & Gold)", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = db.settings.darkMode, onCheckedChange = { d -> onUpdateSettings { it.copy(darkMode = d) } })
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Require Staff PIN on launch", style = MaterialTheme.typography.bodyMedium)
+                        Text("Demo PINs: 1234 Owner · 2222 Mgr · 3333 Stylist · 4444 Raheem · 5555 Saleem", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = db.settings.pinLockEnabled, onCheckedChange = { p -> onUpdateSettings { it.copy(pinLockEnabled = p) } })
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = onLockNow,
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("lock_switch_user_button")
+                ) {
+                    Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Lock Screen / Switch User")
+                }
+            }
+        }
+
+        item {
+            SectionHeader(
+                "Users & Login Accounts",
+                "${db.staff.size} users · Tailor accounts see only assigned KOT jobs",
+                trailing = {
+                    OutlinedButton(
+                        onClick = {
+                            newUserName = ""
+                            newUserRole = "tailor"
+                            newUserPin = ""
+                            newUserLinkedTailor = db.tailors.firstOrNull()?.name ?: ""
+                            newUserError = null
+                            showAddUser = true
+                        },
+                        modifier = Modifier.height(48.dp).testTag("create_user_button")
+                    ) {
+                        Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Create User")
+                    }
+                }
+            )
+        }
+
+        items(db.staff, key = { it.id }) { member ->
+            val isCurrent = member.id == activeStaffId
+            val isTailorRole = member.role == "tailor"
+            AtelierCard(padding = 12.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (isTailorRole) BurnishedGold.copy(alpha = 0.2f) else NavyObsidian),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = member.avatar.take(2).uppercase(),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isTailorRole) NavyObsidian else GoldLight
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = member.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (isCurrent) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = EmeraldSuccess.copy(alpha = 0.16f)
+                                    ) {
+                                        Text(
+                                            text = "ACTIVE",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = EmeraldSuccess,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (isTailorRole) BurnishedGold.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Text(
+                                        text = member.role.uppercase(),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isTailorRole) NavyObsidian else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "PIN: ${member.pin}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (isTailorRole) {
+                                Text(
+                                    text = "Assigned only: ${member.linkedTailorName.ifBlank { member.name }.substringBefore(" (")}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BurnishedGold
+                                )
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = {
+                                editingPinStaff = member
+                                editingPinValue = member.pin
+                                editingPinError = null
+                            }
+                        ) {
+                            Icon(
+                                Icons.Default.Edit,
+                                contentDescription = "Edit PIN for ${member.name}",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (!isCurrent && db.staff.size > 1) {
+                            IconButton(onClick = { onDeleteStaff(member.id) }) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = "Delete user ${member.name}",
+                                    tint = CrimsonError
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            AtelierCard {
+                Text("Shop Profile & Invoice Header", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(value = shopName, onValueChange = { shopName = it }, label = { Text("Shop Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = shopTrn, onValueChange = { shopTrn = it }, label = { Text("UAE TRN") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(value = shopPhone, onValueChange = { shopPhone = it }, label = { Text("Phone") }, singleLine = true, modifier = Modifier.weight(1f))
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(value = shopAddress, onValueChange = { shopAddress = it }, label = { Text("Address") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(8.dp))
+                GoldPrimaryButton(
+                    text = "Save Profile",
+                    onClick = {
+                        onUpdateSettings {
+                            it.copy(name = shopName, trn = shopTrn, phone = shopPhone, address = shopAddress)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        item {
+            AtelierCard {
+                Text("Tailor Piece-Rate Pricing (${db.settings.currency})", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(8.dp))
+                val p = db.settings.tailorPricing
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = p.arabicOver48.toInt().toString(),
+                        onValueChange = { v -> onUpdateSettings { it.copy(tailorPricing = it.tailorPricing.copy(arabicOver48 = v.toDoubleOrNull() ?: 22.0)) } },
+                        label = { Text("AR 48+\"") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true, modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = p.arabicUnder48.toInt().toString(),
+                        onValueChange = { v -> onUpdateSettings { it.copy(tailorPricing = it.tailorPricing.copy(arabicUnder48 = v.toDoubleOrNull() ?: 16.0)) } },
+                        label = { Text("AR <48\"") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true, modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = p.kuwaitiOver48.toInt().toString(),
+                        onValueChange = { v -> onUpdateSettings { it.copy(tailorPricing = it.tailorPricing.copy(kuwaitiOver48 = v.toDoubleOrNull() ?: 18.0)) } },
+                        label = { Text("KW 48+\"") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true, modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = p.bathExtra.toInt().toString(),
+                        onValueChange = { v -> onUpdateSettings { it.copy(tailorPricing = it.tailorPricing.copy(bathExtra = v.toDoubleOrNull() ?: 4.0)) } },
+                        label = { Text("Bath +") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true, modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = p.outStitchExtra.toInt().toString(),
+                        onValueChange = { v -> onUpdateSettings { it.copy(tailorPricing = it.tailorPricing.copy(outStitchExtra = v.toDoubleOrNull() ?: 3.0)) } },
+                        label = { Text("Out Stitch +") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true, modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = p.handCuffExtra.toInt().toString(),
+                        onValueChange = { v -> onUpdateSettings { it.copy(tailorPricing = it.tailorPricing.copy(handCuffExtra = v.toDoubleOrNull() ?: 4.0)) } },
+                        label = { Text("Hand Cuff +") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true, modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        item {
+            SectionHeader(
+                "Master Tailors (Fair Queue)",
+                "${db.tailors.count { it.active }} active",
+                trailing = {
+                    OutlinedButton(onClick = { showAddTailor = true }) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text("Add")
+                    }
+                }
+            )
+        }
+
+        items(db.tailors, key = { it.id }) { t ->
+            AtelierCard(padding = 12.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(t.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Text("${t.specialty} · Skills: ${t.skills.joinToString("+").uppercase()}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Switch(checked = t.active, onCheckedChange = { onToggleTailor(t.id) })
+                        IconButton(onClick = { onDeleteTailor(t.id) }) {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Delete tailor", tint = CrimsonError)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            AtelierCard {
+                Text("Backup & Data", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { shareText(context, "My Style JSON Backup", onExportJson()) },
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export JSON")
+                    }
+                    OutlinedButton(
+                        onClick = { showResetConfirm = true },
+                        modifier = Modifier.weight(1f).height(48.dp)
+                    ) {
+                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp), tint = CrimsonError)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Reset Demo", color = CrimsonError)
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddTailor) {
+        AlertDialog(
+            onDismissRequest = { showAddTailor = false },
+            title = { Text("Add Master Tailor") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(value = newTailorName, onValueChange = { newTailorName = it }, label = { Text("Tailor Name") }, singleLine = true)
+                    OutlinedTextField(value = newTailorSpec, onValueChange = { newTailorSpec = it }, label = { Text("Specialty") }, singleLine = true)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("arabic" to "Arabic / Emirati", "kuwaiti" to "Kuwaiti / Saudi").forEach { (k, label) ->
+                            val sel = newTailorSkills.contains(k)
+                            SelectChip(label, sel, onClick = {
+                                newTailorSkills = if (sel && newTailorSkills.size > 1) newTailorSkills - k else newTailorSkills + k
+                            })
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newTailorName.isNotBlank()) {
+                        onAddTailor(TailorMaster(AtelierLogic.uid("tl"), newTailorName.trim(), newTailorSpec, newTailorSkills.toList(), 55.0, true))
+                        newTailorName = ""; showAddTailor = false
+                    }
+                }) { Text("Add") }
+            },
+            dismissButton = { TextButton(onClick = { showAddTailor = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showAddUser) {
+        val tailorNames = db.tailors.map { it.name }
+        val effectiveLinked = newUserLinkedTailor.ifBlank { tailorNames.firstOrNull() ?: "" }
+        AlertDialog(
+            onDismissRequest = { showAddUser = false },
+            title = { Text("Create User Account") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = newUserName,
+                        onValueChange = { newUserName = it; newUserError = null },
+                        label = { Text("Full Name") },
+                        placeholder = { Text("e.g., Master Iqbal") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("new_user_name_input")
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Access Role", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(
+                                "tailor" to "Tailor",
+                                "stylist" to "Stylist",
+                                "manager" to "Manager",
+                                "owner" to "Owner"
+                            ).forEach { (roleKey, label) ->
+                                SelectChip(
+                                    label = label,
+                                    selected = newUserRole == roleKey,
+                                    onClick = { newUserRole = roleKey }
+                                )
+                            }
+                        }
+                    }
+                    if (newUserRole == "tailor") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                "Link to Master Tailor (sees only assigned jobs & sizes)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (tailorNames.isNotEmpty()) {
+                                AtelierDropdown(
+                                    value = effectiveLinked,
+                                    options = tailorNames,
+                                    onSelect = { newUserLinkedTailor = it }
+                                )
+                            } else {
+                                Text(
+                                    "Will match orders assigned to this user's name.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = BurnishedGold
+                                )
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = newUserPin,
+                        onValueChange = { raw ->
+                            newUserPin = raw.filter { it.isDigit() }.take(4)
+                            newUserError = null
+                        },
+                        label = { Text("4-Digit Login PIN") },
+                        placeholder = { Text("e.g., 6666") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("new_user_pin_input")
+                    )
+                    if (newUserError != null) {
+                        Text(
+                            text = newUserError!!,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = CrimsonError
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = newUserName.trim()
+                        when {
+                            trimmed.isEmpty() -> newUserError = "Please enter a user name."
+                            newUserPin.length != 4 -> newUserError = "PIN must be exactly 4 digits."
+                            else -> {
+                                val parts = trimmed.split(" ").filter { it.isNotBlank() }
+                                val avatar = if (parts.size >= 2) {
+                                    "${parts[0].first()}${parts[1].first()}".uppercase()
+                                } else {
+                                    trimmed.take(2).uppercase()
+                                }
+                                val roleLabel = when (newUserRole) {
+                                    "owner" -> "Owner / Master"
+                                    "manager" -> "Shop Manager"
+                                    "stylist" -> "Sales Stylist"
+                                    else -> "Tailor (Assigned Only)"
+                                }
+                                val linked = if (newUserRole == "tailor") {
+                                    effectiveLinked.ifBlank { trimmed }
+                                } else {
+                                    ""
+                                }
+                                onAddStaff(
+                                    StaffMember(
+                                        id = AtelierLogic.uid("st"),
+                                        name = trimmed,
+                                        role = newUserRole,
+                                        roleLabel = roleLabel,
+                                        pin = newUserPin,
+                                        avatar = avatar,
+                                        linkedTailorName = linked
+                                    )
+                                )
+                                showAddUser = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("confirm_create_user_button")
+                ) { Text("Create") }
+            },
+            dismissButton = { TextButton(onClick = { showAddUser = false }) { Text("Cancel") } }
+        )
+    }
+
+    editingPinStaff?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editingPinStaff = null },
+            title = { Text("Update PIN · ${target.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = editingPinValue,
+                        onValueChange = { raw ->
+                            editingPinValue = raw.filter { it.isDigit() }.take(4)
+                            editingPinError = null
+                        },
+                        label = { Text("New 4-Digit PIN") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("edit_user_pin_input")
+                    )
+                    if (editingPinError != null) {
+                        Text(editingPinError!!, style = MaterialTheme.typography.labelSmall, color = CrimsonError)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (editingPinValue.length != 4) {
+                        editingPinError = "PIN must be exactly 4 digits."
+                    } else {
+                        onUpdateStaffPin(target.id, editingPinValue)
+                        editingPinStaff = null
+                    }
+                }) { Text("Save PIN") }
+            },
+            dismissButton = { TextButton(onClick = { editingPinStaff = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (showResetConfirm) {
+        AlertDialog(
+            onDismissRequest = { showResetConfirm = false },
+            title = { Text("Reset to Demo Data?") },
+            text = { Text("This will restore the default sample orders, retail catalog, staff accounts, and tailors.") },
+            confirmButton = {
+                TextButton(onClick = { onResetDemo(); showResetConfirm = false }) { Text("Reset", color = CrimsonError) }
+            },
+            dismissButton = { TextButton(onClick = { showResetConfirm = false }) { Text("Cancel") } }
+        )
+    }
+}

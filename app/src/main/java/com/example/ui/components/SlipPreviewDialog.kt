@@ -1,0 +1,522 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.R
+import com.example.data.AtelierLogic
+import com.example.data.BespokeOrder
+import com.example.data.ShopSettings
+import com.example.ui.theme.BurnishedGold
+import com.example.ui.theme.CrimsonError
+import com.example.ui.theme.EmeraldSoft
+import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.GoldDark
+import com.example.ui.theme.GoldLight
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NavyObsidian
+import com.example.util.PdfPrintEngine
+import com.example.util.RealBarcode128Image
+import com.example.util.RealQrCodeImage
+
+@Composable
+fun SlipPreviewDialog(
+    order: BespokeOrder,
+    settings: ShopSettings,
+    initialTab: String = "ALL",
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val normalizedInit = when (initialTab.uppercase()) {
+        "TAG", "DELIVERY" -> "DELIVERY"
+        "INVOICE" -> "INVOICE"
+        "KOT" -> "KOT"
+        else -> "ALL"
+    }
+    var tab by remember { mutableStateOf(normalizedInit) }
+    val tabs = listOf(
+        "ALL" to "All 3",
+        "INVOICE" to "Invoice A4",
+        "DELIVERY" to "Delivery A4",
+        "KOT" to "Tailor A3"
+    )
+    val paperSizeLabel = when (tab) {
+        "KOT" -> "ISO A3 PDF · 297 × 420 mm (Tailor Workshop)"
+        "ALL" -> "A4 Invoice + A4 Delivery + A3 Tailor KOT"
+        else -> "ISO A4 PDF · 210 × 297 mm"
+    }
+    val qrPayload = remember(order, settings) { PdfPrintEngine.buildOrderQrPayload(order, settings) }
+    val primaryBarcode = remember(order) {
+        order.items.firstOrNull()?.spec?.barcode?.ifBlank { order.invoiceNo } ?: order.invoiceNo
+    }.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "K-1001" }
+    val totalPcs = order.items.sumOf { it.spec.quantity }
+    val balanceDue = AtelierLogic.orderBalanceDue(order)
+    val isPaid = balanceDue <= 0.01
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .padding(vertical = 14.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "3-in-1 Print · ${order.invoiceNo}",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            paperSizeLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BurnishedGold,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close print preview")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    tabs.forEach { (key, label) ->
+                        SelectChip(
+                            label = label,
+                            selected = tab == key,
+                            onClick = { tab = key }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White)
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Brand Header
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.img_my_style_icon),
+                            contentDescription = settings.name,
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(settings.name, style = MaterialTheme.typography.titleMedium, color = NavyObsidian, fontWeight = FontWeight.Bold)
+                            if (settings.nameAr.isNotEmpty()) {
+                                Text(settings.nameAr, style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                            }
+                            Text(
+                                "TRN: ${settings.trn} · Tel: ${settings.phone}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE2E8F0))
+
+                    // 1. CUSTOMER TAX INVOICE (A4)
+                    if (tab == "ALL" || tab == "INVOICE") {
+                        SlipSectionTitle("1. CUSTOMER TAX INVOICE · A4 PDF")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Client: ${order.customerName}", style = MaterialTheme.typography.bodyMedium, color = NavyObsidian, fontWeight = FontWeight.Bold)
+                                Text(order.customerPhone, style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("Order: ${order.createdAtIso.take(10)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+                                Text("Due: ${order.deliveryDate}", style = MaterialTheme.typography.bodySmall, color = if (order.isUrgent) CrimsonError else NavyObsidian, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        order.items.forEachIndexed { idx, item ->
+                            val s = item.spec
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${idx + 1}. ${s.selectedModelLabel} (${s.style})", style = MaterialTheme.typography.bodyMedium, color = NavyObsidian, fontWeight = FontWeight.SemiBold)
+                                    Text("${s.fabric} · ${s.fabricColorName} (#${s.fabricColorNumber}) · x${s.quantity}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
+                                }
+                                MonoText(
+                                    text = AtelierLogic.formatMoney(s.price * s.quantity, settings.currency),
+                                    color = NavyObsidian,
+                                    fontSize = 13
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = Color(0xFFE2E8F0))
+                        SlipAmountRow("Subtotal", AtelierLogic.formatMoney(order.subtotal, settings.currency))
+                        if (order.discountAmount > 0) {
+                            SlipAmountRow("Discount", "-${AtelierLogic.formatMoney(order.discountAmount, settings.currency)}")
+                        }
+                        SlipAmountRow("Total (incl. 5% VAT)", AtelierLogic.formatMoney(order.totalAmount, settings.currency), bold = true)
+                        SlipAmountRow("VAT Included (5%)", AtelierLogic.formatMoney(order.vatAmount, settings.currency))
+                        SlipAmountRow("Paid (${order.advancePaymentMode})", AtelierLogic.formatMoney(order.advancePaid + order.balancePaid, settings.currency))
+                        SlipAmountRow("Balance Due", AtelierLogic.formatMoney(balanceDue, settings.currency), bold = true)
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            RealQrCodeImage(content = qrPayload, size = 76.dp)
+                            Spacer(modifier = Modifier.width(12.dp))
+                            RealBarcode128Image(
+                                code = primaryBarcode,
+                                height = 46.dp,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    // 2. DELIVERY PRINT (A4) — Pieces, Name, Phone, Balance, QR Code, Barcode
+                    if (tab == "ALL" || tab == "DELIVERY") {
+                        SlipSectionTitle("2. DELIVERY PRINT / PICKUP SLIP · A4 PDF")
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(2.dp, NavyObsidian, RoundedCornerShape(14.dp))
+                                .background(Color(0xFFFAF8F5))
+                                .padding(14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    order.invoiceNo,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyObsidian
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = NavyObsidian
+                                ) {
+                                    Text(
+                                        "$totalPcs PCS",
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldLight,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+
+                            HorizontalDivider(color = Color(0xFFE2E8F0))
+
+                            Column(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text("NAME / പേര്", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                                Text(order.customerName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text("PHONE / ഫോൺ നമ്പർ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
+                                Text(
+                                    order.customerPhone,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyObsidian
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFFFBF4E4))
+                                        .border(1.5.dp, BurnishedGold, RoundedCornerShape(10.dp))
+                                        .padding(10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("PIECES / എത്ര പീസ്", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = GoldDark, textAlign = TextAlign.Center)
+                                        Text(
+                                            "$totalPcs PCS",
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 20.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = NavyObsidian
+                                        )
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isPaid) EmeraldSoft else Color(0xFFFEF2F2))
+                                        .border(1.5.dp, if (isPaid) EmeraldSuccess else CrimsonError, RoundedCornerShape(10.dp))
+                                        .padding(10.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            "BALANCE / ബാലൻസ്",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isPaid) EmeraldSuccess else CrimsonError,
+                                            textAlign = TextAlign.Center
+                                        )
+                                        Text(
+                                            if (isPaid) "PAID" else AtelierLogic.formatMoney(balanceDue, settings.currency),
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isPaid) EmeraldSuccess else CrimsonError,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+
+                            RealQrCodeImage(content = qrPayload, size = 132.dp)
+                            Text("QR Code · ${order.invoiceNo}", fontSize = 10.sp, color = Color(0xFF64748B))
+
+                            RealBarcode128Image(
+                                code = primaryBarcode,
+                                height = 54.dp,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
+                            )
+                            Text(
+                                "Due: ${order.deliveryDate} · Status: ${order.status}",
+                                fontSize = 11.sp,
+                                color = Color(0xFF475569)
+                            )
+                        }
+                    }
+
+                    // 3. TAILOR WORKSHOP KOT (A3)
+                    if (tab == "ALL" || tab == "KOT") {
+                        SlipSectionTitle("3. TAILOR WORKSHOP KOT · A3 SIZE PDF (297×420 mm)")
+                        order.items.forEachIndexed { idx, item ->
+                            val s = item.spec
+                            val m = item.measurements
+                            val conv = AtelierLogic.computeCutConversion(s.style, s.measurementSystem, m.length)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFF8FAFC))
+                                    .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(10.dp))
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "Piece #${idx + 1}: ${s.style} · ${s.finishStyle} · ${s.quantity} PCS",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = NavyObsidian,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    AtelierLogic.buildKotBreadcrumb(s),
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldDark
+                                )
+                                Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} · ${s.fabric} (${s.fabricColorName} #${s.fabricColorNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
+                                Text("Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: ${s.chestPocketModel}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                Text("Cuff: ${s.sleeveCuffType} | Tarboosha: ${s.tarbooshaType}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                Text(
+                                    "L:${m.length}  S:${m.shoulder}  Ch:${m.chest}  W:${m.waist}  H:${m.hip}  B:${m.bottomFlare}  Sl:${m.sleeve}  Arm:${m.armhole}  El:${m.elbow}  Cuff:${m.cuff}  Nk:${m.neck}  Pl:${m.placketLength}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NavyObsidian,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                if (conv.needed) {
+                                    Text("⚠ CUT CONVERSION: ${conv.summaryText}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
+                                }
+                                if (s.notes.isNotBlank()) {
+                                    Text("Note: ${s.notes}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                }
+                                if (s.sketchStrokes.isNotEmpty()) {
+                                    KandooraSketchCanvas(
+                                        guide = s.sketchGuide,
+                                        strokes = s.sketchStrokes,
+                                        onGuideChange = {},
+                                        onStrokesChange = {},
+                                        readOnly = true
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Real PDF Print & Save/Share Actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = { PdfPrintEngine.printOrder(context, order, settings, tab) },
+                        colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .height(48.dp)
+                            .testTag("print_pdf_button")
+                    ) {
+                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp), tint = GoldLight)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            if (tab == "KOT") "Print A3 PDF" else "Print A4 PDF",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { PdfPrintEngine.shareOrderPdf(context, order, settings, tab) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("share_pdf_button")
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp), tint = CrimsonError)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Save PDF", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val txt = AtelierLogic.buildOrderSlipText(order, settings, tab)
+                                shareText(context, "${order.invoiceNo} - $tab", txt)
+                            },
+                            modifier = Modifier.testTag("share_text_slip_button")
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = "Share text slip", tint = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SlipSectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+        color = Color(0xFF9A742E),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFFF7F0E0), RoundedCornerShape(6.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp)
+    )
+}
+
+@Composable
+private fun SlipAmountRow(label: String, value: String, bold: Boolean = false) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal),
+            color = if (bold) NavyObsidian else Color(0xFF475569)
+        )
+        MonoText(
+            text = value,
+            color = if (bold) NavyObsidian else Color(0xFF334155),
+            fontSize = if (bold) 14 else 12,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+        )
+    }
+}

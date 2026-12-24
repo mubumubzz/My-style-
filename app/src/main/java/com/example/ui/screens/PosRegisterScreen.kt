@@ -1,0 +1,941 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.data.AtelierConstants
+import com.example.data.AtelierDatabase
+import com.example.data.AtelierLogic
+import com.example.data.Category
+import com.example.data.PaymentModes
+import com.example.data.ProductItem
+import com.example.data.RetailCartLine
+import com.example.data.RetailSale
+import com.example.data.nowIso
+import com.example.ui.components.AtelierCard
+import com.example.ui.components.AtelierDropdown
+import com.example.ui.components.BarcodeScannerDialog
+import com.example.ui.components.MonoText
+import com.example.ui.components.StatusPill
+import com.example.ui.theme.BurnishedGold
+import com.example.ui.theme.CrimsonError
+import com.example.ui.theme.EmeraldSoft
+import com.example.ui.theme.EmeraldSuccess
+import com.example.ui.theme.GoldDark
+import com.example.ui.theme.GoldLight
+import com.example.ui.theme.JetBrainsMonoFamily
+import com.example.ui.theme.NavyObsidian
+import com.example.util.PdfPrintEngine
+
+@Composable
+fun PosRegisterScreen(
+    db: AtelierDatabase,
+    activeStaffName: String,
+    onCompleteSale: (RetailSale) -> Unit,
+    onAddCategory: (Category) -> Unit,
+    onShowToast: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var search by remember { mutableStateOf("") }
+    var selectedCatId by remember { mutableStateOf("ALL") }
+    var showHistory by remember { mutableStateOf(false) }
+    var showCartModal by remember { mutableStateOf(false) }
+    var showScanner by remember { mutableStateOf(false) }
+    var showAddCategory by remember { mutableStateOf(false) }
+    var newCategoryName by remember { mutableStateOf("") }
+    val cart = remember { mutableStateListOf<RetailCartLine>() }
+
+    var customerName by remember { mutableStateOf("") }
+    var customerPhone by remember { mutableStateOf("") }
+    var discountLabel by remember { mutableStateOf("No Discount") }
+    var discountValStr by remember { mutableStateOf("") }
+    var paymentMode by remember { mutableStateOf(PaymentModes.CASH) }
+    var cashTenderedStr by remember { mutableStateOf("") }
+    var splitCashStr by remember { mutableStateOf("") }
+    var splitCardStr by remember { mutableStateOf("") }
+
+    val filteredProducts = remember(db.products, search, selectedCatId) {
+        val q = search.trim().lowercase()
+        db.products.filter { p ->
+            val catOk = selectedCatId == "ALL" || p.categoryId == selectedCatId
+            val qOk = q.isEmpty() ||
+                p.name.lowercase().contains(q) ||
+                p.sku.lowercase().contains(q) ||
+                p.barcode.lowercase().contains(q)
+            catOk && qOk
+        }
+    }
+
+    fun addToCart(p: ProductItem) {
+        if (p.stock <= 0) {
+            onShowToast("${p.name} is out of stock.")
+            return
+        }
+        val idx = cart.indexOfFirst { it.productId == p.id }
+        if (idx >= 0) {
+            val existing = cart[idx]
+            if (existing.qty >= p.stock) {
+                onShowToast("Only ${p.stock} left in stock.")
+                return
+            }
+            cart[idx] = existing.copy(qty = existing.qty + 1)
+        } else {
+            cart.add(RetailCartLine(p.id, p.sku, p.name, p.price, 1))
+        }
+    }
+
+    fun handleBarcodeLookup(raw: String) {
+        val q = raw.trim().lowercase()
+        val match = db.products.find {
+            it.barcode.equals(q, ignoreCase = true) || it.sku.equals(q, ignoreCase = true)
+        } ?: db.products.find {
+            it.barcode.lowercase().contains(q) || it.sku.lowercase().contains(q) || it.name.lowercase().contains(q)
+        }
+        if (match != null) {
+            addToCart(match)
+            onShowToast("Added ${match.name} to cart!")
+            search = ""
+        } else {
+            search = raw.trim()
+            onShowToast("No product matched \"$raw\". Filtered catalog.")
+        }
+    }
+
+    val discountType = when (discountLabel) {
+        "Percent (%)" -> "percent"
+        "Fixed (AED)" -> "fixed"
+        else -> ""
+    }
+    val cartCount = cart.sumOf { it.qty }
+    val subtotal = cart.sumOf { it.price * it.qty }
+    val discountAmt = AtelierLogic.computeDiscount(subtotal, discountType, discountValStr.toDoubleOrNull() ?: 0.0)
+    val total = (subtotal - discountAmt).coerceAtLeast(0.0)
+    val vat = AtelierLogic.extractIncludedVat(total, db.settings.vatRate)
+    val taxableNet = (total - vat).coerceAtLeast(0.0)
+    val cashTendered = cashTenderedStr.toDoubleOrNull() ?: total
+    val changeDue = (cashTendered - total).coerceAtLeast(0.0)
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = 8.dp, bottom = 12.dp)
+        ) {
+            // Title Header matching screenshot
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = if (showHistory) "Retail Bills (${db.retailSales.size})" else "POS Register",
+                        style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp)
+                    )
+                    Text(
+                        text = if (showHistory) {
+                            "Completed ready-to-wear & accessory bills"
+                        } else {
+                            "Ready-made Kandoora, Ghutra, Shemagh, Agal, Bisht & Oud"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // Horizontal action pills row: Scan Barcode | Print Barcodes | + Category | Bills
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        onClick = { showScanner = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = NavyObsidian,
+                        modifier = Modifier.height(44.dp).testTag("pos_scan_barcode_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = GoldLight, modifier = Modifier.size(18.dp))
+                            Text("Scan Barcode", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            if (db.products.isEmpty()) {
+                                onShowToast("No products to print barcodes for.")
+                            } else {
+                                PdfPrintEngine.printBarcodesSheet(context, db.products, db.settings)
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.height(44.dp).testTag("pos_print_barcodes_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Default.Print, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp))
+                            Text("Print Barcodes", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
+
+                    Surface(
+                        onClick = { newCategoryName = ""; showAddCategory = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(16.dp))
+                            Text("Category", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1)
+                        }
+                    }
+
+                    Surface(
+                        onClick = { showHistory = !showHistory },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (showHistory) BurnishedGold.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, if (showHistory) BurnishedGold else MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.height(44.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                if (showHistory) Icons.Default.ShoppingBag else Icons.Default.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                if (showHistory) "Catalog" else "Bills (${db.retailSales.size})",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 13.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (showHistory) {
+                items(db.retailSales, key = { it.id }) { sale ->
+                    AtelierCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(sale.billNo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("${sale.customerName} · ${sale.dateIso.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                MonoText(AtelierLogic.formatMoney(sale.totalAmount, db.settings.currency), fontSize = 14, color = GoldDark, fontWeight = FontWeight.Bold)
+                                StatusPill(sale.paymentMode, EmeraldSoft, EmeraldSuccess)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        sale.items.forEach { line ->
+                            Text("• ${line.name} x${line.qty} (${AtelierLogic.formatMoney(line.price * line.qty, db.settings.currency)})", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            } else {
+                // Search & Category Pills Card matching screenshot
+                item {
+                    AtelierCard(padding = 12.dp) {
+                        OutlinedTextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            placeholder = {
+                                Text(
+                                    "Scan barcode (press Enter) or search name / SKU",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 13.sp
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                if (search.isNotBlank()) handleBarcodeLookup(search)
+                            }),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PosCategoryChip("All Items", selectedCatId == "ALL") { selectedCatId = "ALL" }
+                            db.categories.forEach { cat ->
+                                PosCategoryChip(cat.name, selectedCatId == cat.id) { selectedCatId = cat.id }
+                            }
+                        }
+                    }
+                }
+
+                // 2-Column Product Grid matching screenshots #18 & #19
+                val rows = filteredProducts.chunked(2)
+                items(rows) { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        pair.forEach { product ->
+                            val qtyInCart = cart.find { it.productId == product.id }?.qty ?: 0
+                            PosProductGridCard(
+                                product = product,
+                                currency = db.settings.currency,
+                                qtyInCart = qtyInCart,
+                                onClick = { addToCart(product) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+
+        // Sticky Dark Navy POS Cart Bar above dock (matches screenshot #18 & #19)
+        if (!showHistory) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Surface(
+                    onClick = {
+                        cashTenderedStr = if (total > 0) total.toInt().toString() else ""
+                        splitCashStr = (total / 2).toInt().toString()
+                        splitCardStr = (total - (total / 2).toInt()).toInt().toString()
+                        showCartModal = true
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    color = NavyObsidian,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(8.dp, RoundedCornerShape(18.dp), clip = false)
+                        .testTag("pos_cart_floating_bar")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFF1E293B)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    "$cartCount",
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = if (cartCount > 0) GoldLight else Color.White
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Text("POS Cart", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                                Text(
+                                    AtelierLogic.formatMoney(total, db.settings.currency),
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "View Cart & Pay",
+                                color = GoldLight,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(Icons.Default.KeyboardArrowUp, contentDescription = null, tint = GoldLight, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // POS Cart Modal matching screenshot #4
+    if (showCartModal) {
+        Dialog(
+            onDismissRequest = { showCartModal = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(0.95f)
+                    .padding(vertical = 14.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = BurnishedGold, modifier = Modifier.size(20.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "POS Cart ($cartCount)",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest
+                        ) {
+                            IconButton(onClick = { showCartModal = false }) {
+                                Icon(Icons.Default.Close, contentDescription = "Close cart", modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+
+                    HorizontalDivider()
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = customerName,
+                            onValueChange = { customerName = it },
+                            placeholder = { Text("Client Name (opt.)", fontSize = 12.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = customerPhone,
+                            onValueChange = { customerPhone = it },
+                            placeholder = { Text("Mobile # (opt.)", fontSize = 12.sp) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (cart.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(84.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                "Tap any item from the catalog to add to cart",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            cart.forEachIndexed { idx, line ->
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(line.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            MonoText(AtelierLogic.formatMoney(line.price * line.qty, db.settings.currency), fontSize = 12, color = GoldDark)
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            IconButton(onClick = {
+                                                if (line.qty <= 1) cart.removeAt(idx)
+                                                else cart[idx] = line.copy(qty = line.qty - 1)
+                                            }) {
+                                                Icon(Icons.Default.Remove, contentDescription = "Decrease qty", modifier = Modifier.size(16.dp))
+                                            }
+                                            Text("${line.qty}", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold)
+                                            IconButton(onClick = {
+                                                val prod = db.products.find { it.id == line.productId }
+                                                if (prod != null) addToCart(prod)
+                                            }) {
+                                                Icon(Icons.Default.Add, contentDescription = "Increase qty", modifier = Modifier.size(16.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AtelierDropdown(
+                            value = discountLabel,
+                            options = listOf("No Discount", "Percent (%)", "Fixed (AED)"),
+                            onSelect = {
+                                discountLabel = it
+                                if (it == "No Discount") discountValStr = ""
+                            },
+                            modifier = Modifier.weight(1.2f)
+                        )
+                        OutlinedTextField(
+                            value = discountValStr,
+                            onValueChange = { discountValStr = it },
+                            placeholder = { Text("0") },
+                            enabled = discountLabel != "No Discount",
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PosAmountRow("Subtotal", AtelierLogic.formatMoney(subtotal, db.settings.currency))
+                        if (discountAmt > 0) {
+                            PosAmountRow("Discount", "-${AtelierLogic.formatMoney(discountAmt, db.settings.currency)}")
+                        }
+                        PosAmountRow("Taxable Net (Excl. VAT)", AtelierLogic.formatMoney(taxableNet, db.settings.currency))
+                        PosAmountRow("Included 5% UAE VAT", AtelierLogic.formatMoney(vat, db.settings.currency))
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Total", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            Text(
+                                AtelierLogic.formatMoney(total, db.settings.currency),
+                                fontFamily = JetBrainsMonoFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            )
+                        }
+                    }
+
+                    // Segmented Payment Modes bar: Cash | Card | Bank | Split
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            listOf(
+                                PaymentModes.CASH to "Cash",
+                                PaymentModes.CARD to "Card",
+                                PaymentModes.BANK_TRANSFER to "Bank",
+                                PaymentModes.SPLIT to "Split"
+                            ).forEach { (mode, label) ->
+                                val sel = paymentMode == mode
+                                Surface(
+                                    onClick = { paymentMode = mode },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = if (sel) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+                                    modifier = Modifier.weight(1f).height(42.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            label,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (paymentMode == PaymentModes.CASH && cart.isNotEmpty()) {
+                        OutlinedTextField(
+                            value = cashTenderedStr,
+                            onValueChange = { cashTenderedStr = it },
+                            label = { Text("Cash Tendered (${db.settings.currency})") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            "Change Due: ${AtelierLogic.formatMoney(changeDue, db.settings.currency)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = EmeraldSuccess
+                        )
+                    } else if (paymentMode == PaymentModes.SPLIT && cart.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = splitCashStr,
+                                onValueChange = { splitCashStr = it },
+                                label = { Text("Cash") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = splitCardStr,
+                                onValueChange = { splitCardStr = it },
+                                label = { Text("Card") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    Button(
+                        onClick = {
+                            val cAmt = when (paymentMode) {
+                                PaymentModes.CASH -> total
+                                PaymentModes.SPLIT -> splitCashStr.toDoubleOrNull() ?: 0.0
+                                else -> 0.0
+                            }
+                            val cardAmt = when (paymentMode) {
+                                PaymentModes.CARD -> total
+                                PaymentModes.SPLIT -> splitCardStr.toDoubleOrNull() ?: 0.0
+                                else -> 0.0
+                            }
+                            val trAmt = if (paymentMode == PaymentModes.BANK_TRANSFER) total else 0.0
+                            val sale = RetailSale(
+                                id = AtelierLogic.uid("ret"),
+                                billNo = "R-${db.settings.nextRetailBillNumber}",
+                                customerName = customerName.ifBlank { "Walk-in Client" },
+                                customerPhone = customerPhone,
+                                staffName = activeStaffName,
+                                dateIso = nowIso(),
+                                items = cart.toList(),
+                                subtotal = subtotal,
+                                discountType = discountType,
+                                discountValue = discountValStr.toDoubleOrNull() ?: 0.0,
+                                discountAmount = discountAmt,
+                                totalAmount = total,
+                                vatAmount = vat,
+                                paymentMode = paymentMode,
+                                cashAmount = cAmt,
+                                cardAmount = cardAmt,
+                                transferAmount = trAmt,
+                                cashTendered = if (paymentMode == PaymentModes.CASH) cashTendered else cAmt,
+                                changeDue = if (paymentMode == PaymentModes.CASH) changeDue else 0.0
+                            )
+                            onCompleteSale(sale)
+                            cart.clear()
+                            customerName = ""
+                            customerPhone = ""
+                            discountLabel = "No Discount"
+                            discountValStr = ""
+                            showCartModal = false
+                        },
+                        enabled = cart.isNotEmpty(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NavyObsidian,
+                            contentColor = Color.White,
+                            disabledContainerColor = Color(0xFF94A3B8),
+                            disabledContentColor = Color.White
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("pos_complete_sale_button")
+                    ) {
+                        Text(
+                            "Complete Sale · ${AtelierLogic.formatMoney(total, db.settings.currency)}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showScanner) {
+        BarcodeScannerDialog(
+            title = "Scan Product Barcode",
+            hint = "Scan retail item barcode / QR to instantly add it to POS cart",
+            onResult = { code ->
+                showScanner = false
+                handleBarcodeLookup(code)
+            },
+            onDismiss = { showScanner = false }
+        )
+    }
+
+    if (showAddCategory) {
+        AlertDialog(
+            onDismissRequest = { showAddCategory = false },
+            title = { Text("Add POS Category") },
+            text = {
+                OutlinedTextField(
+                    value = newCategoryName,
+                    onValueChange = { newCategoryName = it },
+                    label = { Text("Category Name") },
+                    placeholder = { Text("e.g., Perfumes & Oud") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (newCategoryName.isNotBlank()) {
+                        onAddCategory(Category(AtelierLogic.uid("cat"), newCategoryName.trim(), "#C5A059"))
+                        showAddCategory = false
+                    }
+                }) { Text("Add") }
+            },
+            dismissButton = { TextButton(onClick = { showAddCategory = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun PosCategoryChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) NavyObsidian else MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.height(38.dp)
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                label,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun PosProductGridCard(
+    product: ProductItem,
+    currency: String,
+    qtyInCart: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(if (qtyInCart > 0) 1.5.dp else 1.dp, if (qtyInCart > 0) BurnishedGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
+        modifier = modifier
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(126.dp)
+                    .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
+            ) {
+                Image(
+                    painter = painterResource(AtelierConstants.drawableForKey(product.imageKey)),
+                    contentDescription = product.name,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (qtyInCart > 0) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = NavyObsidian,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                    ) {
+                        Text(
+                            "×$qtyInCart",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GoldLight,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+            }
+            Column(
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = product.sku,
+                    fontFamily = JetBrainsMonoFamily,
+                    fontSize = 10.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                Text(
+                    text = product.name,
+                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = AtelierLogic.formatMoney(product.price, currency),
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GoldDark
+                    )
+                    Text(
+                        text = "Stock ${product.stock}",
+                        fontSize = 11.sp,
+                        color = if (product.stock <= 5) CrimsonError else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosAmountRow(label: String, value: String) {
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, fontFamily = JetBrainsMonoFamily, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+    }
+}

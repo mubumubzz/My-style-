@@ -1,0 +1,419 @@
+package com.example.data
+
+import com.example.R
+
+data class KandooraStylePreset(
+    val value: String,
+    val label: String,
+    val labelAr: String,
+    val defaultCollar: String,
+    val defaultPlacket: String,
+    val defaultCuff: String,
+    val defaultTarboosha: String,
+    val defaultGuide: String,
+    val summary: String,
+    val imageRes: Int
+)
+
+data class VisualModelOption(
+    val value: String,
+    val label: String,
+    val labelAr: String,
+    val shape: String,
+    val photoRes: Int? = null
+)
+
+data class FabricSwatch(val name: String, val hex: String)
+
+data class EmiratiWorkOption(val value: String, val label: String, val labelAr: String, val note: String)
+
+data class MeasurementFieldSpec(
+    val key: String,
+    val index: String,
+    val label: String,
+    val ar: String,
+    val placeholder: String,
+    val required: Boolean = false
+)
+
+object AtelierConstants {
+    const val DEFAULT_WEBHOOK_URL =
+        "https://script.google.com/macros/s/AKfycbxfe08XgDmD3r7P64gvERAoVzcGoRtNCkhXtD5VeNY9WmS3zZTbwqsjzAvEAwGMJ1iR/exec"
+
+    fun drawableForKey(key: String): Int = when (key) {
+        "emirati_white" -> R.drawable.img_kandoora_emirati_white
+        "saudi_sand" -> R.drawable.img_kandoora_saudi_sand
+        "accessories_bisht" -> R.drawable.img_kandoora_accessories_bisht
+        "collar_round" -> R.drawable.img_kuwaiti_collar_round
+        "collar_single" -> R.drawable.img_collar_single_btn
+        "collar_double" -> R.drawable.img_collar_double_btn
+        "collar_no_btn" -> R.drawable.img_collar_no_btn
+        "collar_open" -> R.drawable.img_collar_open_neck
+        "brand_icon" -> R.drawable.img_my_style_icon
+        "brand_logo" -> R.drawable.img_my_style_logo
+        else -> R.drawable.img_kandoora_emirati_white
+    }
+
+    val KANDOORA_STYLES = listOf(
+        KandooraStylePreset(
+            "Emirati (UAE)", "Emirati", "إماراتي",
+            "Collarless Round (Emirati)", "Hidden Snap (Tich)", "Open Straight (Emirati)",
+            "Long Hanging (Emirati)", "EMIRATI_FRONT",
+            "Collarless round neck, signature hanging tarboosha, open straight sleeve.",
+            R.drawable.img_kandoora_emirati_white
+        ),
+        KandooraStylePreset(
+            "Saudi", "Saudi", "سعودي",
+            "Kuwaiti Double Button", "Hidden Button (In-Button)", "Buttoned Cuff (2-Btn)",
+            "None (Clean Placket)", "SAUDI_COLLAR",
+            "Structured upright 2-button collar, crisp placket, tailored barrel or French cuff.",
+            R.drawable.img_kandoora_saudi_sand
+        ),
+        KandooraStylePreset(
+            "Kuwaiti", "Kuwaiti", "كويتي",
+            "Kuwaiti Single Button", "Hidden Button (In-Button)", "Buttoned Cuff (1-Btn)",
+            "None (Clean Placket)", "SAUDI_COLLAR",
+            "Slim mandarin band collar, crisp front placket, single-button cuff.",
+            R.drawable.img_kandoora_saudi_sand
+        ),
+        KandooraStylePreset(
+            "Jallabiya", "Jallabiya", "جلابية",
+            "Kuwaiti Single Button", "Hidden Button (In-Button)", "Open Straight (Emirati)",
+            "None (Clean Placket)", "SAUDI_COLLAR",
+            "Same tailoring flow as Kuwaiti — collar, placket, pocket, pen & mobile pocket.",
+            R.drawable.img_kandoora_emirati_white
+        ),
+        KandooraStylePreset(
+            "Qatari", "Qatari", "قطري",
+            "Soft Shirt Collar (Qatari)", "Hidden Snap (Tich)", "Buttoned Cuff (1-Btn)",
+            "None (Clean Placket)", "SAUDI_COLLAR",
+            "Soft shirt-inspired collar, relaxed drape, subtle chest pocket option.",
+            R.drawable.img_kandoora_saudi_sand
+        ),
+        KandooraStylePreset(
+            "Omani", "Omani", "عماني",
+            "Omani Embroidered Neck", "Single Loop Closure", "Open Straight (Emirati)",
+            "Short Side Farkha (Omani)", "OMANI_NECK",
+            "Collarless round neck with curved embroidered placket and side farkha tassel.",
+            R.drawable.img_kandoora_emirati_white
+        ),
+        KandooraStylePreset(
+            "Bahraini", "Bahraini", "بحريني",
+            "Half-Collar V-Neck", "Tich + Hidden Zip", "Plain Single Cuff",
+            "None (Clean Placket)", "SAUDI_COLLAR",
+            "Soft minimal half-collar with clean neat single-stitch placket.",
+            R.drawable.img_kandoora_emirati_white
+        ),
+        KandooraStylePreset(
+            "Custom Half-Collar", "Custom", "تفصيل خاص",
+            "Half-Collar V-Neck", "Hidden Zip", "French Cuff (Cufflinks)",
+            "Detachable Tassel", "EMIRATI_FRONT",
+            "Bespoke collar, placket, and cuff combination specified below.",
+            R.drawable.img_kandoora_saudi_sand
+        )
+    )
+
+    val COLLAR_MODELS = listOf(
+        VisualModelOption("Kuwaiti Single Button", "Single Button", "زر واحد", "single", R.drawable.img_collar_single_btn),
+        VisualModelOption("Kuwaiti Double Button", "Double Button", "زرين", "double", R.drawable.img_collar_double_btn),
+        VisualModelOption("Kuwaiti Press 1 (ضغط واحد)", "Press 1", "ضغط واحد", "press_1"),
+        VisualModelOption("Kuwaiti Press 2 (ضغط اثنين)", "Press 2", "ضغط اثنين", "press_2"),
+        VisualModelOption("Kuwaiti Round Collar", "Round Collar", "كولر دائري", "round", R.drawable.img_kuwaiti_collar_round),
+        VisualModelOption("No Button Collar (بدون زر)", "No Button", "بدون زر", "no_btn", R.drawable.img_collar_no_btn),
+        VisualModelOption("Open Neck (رقبة مفتوحة)", "Open Neck", "رقبة مفتوحة", "open_neck", R.drawable.img_collar_open_neck),
+        VisualModelOption("Kuwaiti Square / Sharp Tip", "Square Tip", "كولر مربع", "square"),
+        VisualModelOption("Hidden Snap Collar", "Hidden Snap", "طقطق مخفي", "snap"),
+        VisualModelOption("Soft Shirt Collar (Qatari)", "Qatari Shirt", "ياقة قطري", "shirt"),
+        VisualModelOption("Half-Collar V-Neck", "Half Collar", "نصف ياقة", "half_v"),
+        VisualModelOption("None (بدون ياقة)", "None", "بدون ياقة", "none")
+    )
+
+    val COLLAR_SHAPES = listOf("Normal (عادي)", "Round (دائري)", "None (بدون)")
+
+    val PLACKET_MODELS = listOf(
+        VisualModelOption("Hidden Button (In-Button)", "In-Button", "أزرار مخفية", "in_button"),
+        VisualModelOption("Visible Shell Buttons", "Out-Button", "أزرار ظاهرة", "visible"),
+        VisualModelOption("Hidden Zip", "Chain / Zip", "سحاب / تشين", "zip"),
+        VisualModelOption("Saada Button (زر سادة)", "Saada Button", "زر سادة", "saada"),
+        VisualModelOption("Hidden Snap (Tich)", "Press Button", "طقطق مخفي", "tich"),
+        VisualModelOption("Double Buttons Placket", "Double Btn", "أزرار مزدوجة", "double"),
+        VisualModelOption("Fabric-Covered Buttons", "Covered Btn", "أزرار قماش", "covered"),
+        VisualModelOption("Tich + Hidden Zip", "Zip + Snap", "سحاب + طقطق", "combo"),
+        VisualModelOption("Single Loop Closure", "Omani Loop", "عروة عمانية", "loop"),
+        VisualModelOption("None (بدون أزرار / سحاب)", "None", "بدون", "none")
+    )
+
+    val CHEST_POCKET_MODELS = listOf(
+        VisualModelOption("Line Pocket (خط مستقيم)", "Straight Line", "خط مستقيم", "line"),
+        VisualModelOption("Side Line Pocket (خط جانبي)", "Curved Slant", "قوس مائل", "side_line"),
+        VisualModelOption("Cross Line Pocket (خط مائل)", "Curved Cross", "قوس كروس", "cross_line"),
+        VisualModelOption("Straight Cross Line (خط مائل مستقيم)", "Straight Cross", "كروس مستقيم", "straight_cross_line"),
+        VisualModelOption("Kuwaiti Rounded (دائري)", "Round", "كويتي دائري", "round"),
+        VisualModelOption("Kuwaiti V-Point (سبعة)", "V-Point", "كويتي سبعة", "vpoint"),
+        VisualModelOption("Straight Square (مربع)", "Square", "مربع سادة", "square"),
+        VisualModelOption("Bevel / Octagon (مشطوف)", "Bevel", "كويتي مشطوف", "bevel"),
+        VisualModelOption("Flapped Chest Pocket (بقلاب)", "Flapped", "بقلاب / غطاء", "flap"),
+        VisualModelOption("Hidden Welt Pocket (مخفي شق)", "Hidden Welt", "شق مخفي", "hidden"),
+        VisualModelOption("None (Clean Chest)", "None", "بدون جيب", "none")
+    )
+
+    val EMIRATI_WORKS = listOf(
+        EmiratiWorkOption("Tarboosha (طربوشة)", "Tarboosha", "طربوشة", "Traditional hanging tassel"),
+        EmiratiWorkOption("Mutharraqoon (مطرقون)", "Mutharraq", "مطرق", "Stitched & pressed trim"),
+        EmiratiWorkOption("Thabit (ثابت)", "Thabit", "ثابت", "Fixed stitched braid tassel"),
+        EmiratiWorkOption("Tawthoon (تاوتون)", "Tawthoon", "تاوتون", "Neck & placket braid work"),
+        EmiratiWorkOption("Farkha (فروخة)", "Farkha", "فروخة", "Short braided side tassel"),
+        EmiratiWorkOption("Hand Tatreez (تطريز يدوي)", "Tatreez", "تطريز", "Fine silk thread embroidery"),
+        EmiratiWorkOption("Talli / Zari (تلي / زري)", "Talli / Zari", "تلي / زري", "Metallic Emirati border"),
+        EmiratiWorkOption("Clean No Work (سادة بدون)", "None (Plain)", "بدون", "Minimal plain neck")
+    )
+
+    val SLEEVE_CUFF_TYPES = listOf(
+        "Open Straight (Emirati)",
+        "Plain Single Cuff",
+        "Buttoned Cuff (1-Btn)",
+        "Buttoned Cuff (2-Btn)",
+        "French Cuff (Cufflinks)",
+        "Double-Stitch Hem",
+        "None (بدون كف)"
+    )
+
+    val TARBOOSHA_TYPES = listOf(
+        "Long Hanging (Emirati)",
+        "Short Side Farkha (Omani)",
+        "Detachable Tassel",
+        "None (Clean Placket)"
+    )
+
+    val FINISH_STYLES = listOf("Sada (سادة)", "Bath (باث)", "None (بدون)")
+
+    val MEASUREMENT_SYSTEMS = listOf("Arabic (عربي)", "Kuwaiti (كويتي)")
+
+    val EMIRATI_BUTTON_TYPES = listOf(
+        "Press Button (طقطق)",
+        "Saada Button (زر سادة)",
+        "Dori Button (عروة / خيط)",
+        "Zip / Chain (سحاب / تشين)",
+        "Both (Press + Dori)",
+        "None (بدون أزرار)"
+    )
+
+    val EMIRATI_BUILD_MODES = listOf(
+        "Button Only (أزرار)",
+        "Stitching Only (خياطة)",
+        "Both: Button + Stitching (الاثنين)",
+        "None (بدون)"
+    )
+
+    val PEN_POCKETS = listOf("Yes (جيب قلم)", "None (بدون)")
+    val MOBILE_POCKETS = listOf("2 Side (جهتين)", "1 Side - Right (يمين)", "1 Side - Left (يسار)", "None (بدون)")
+    val PLEAT_TYPES = listOf("Front Only (أمام فقط)", "Back Only (خلف فقط)", "Front & Back (أمام وخلف)", "None (بدون)")
+
+    val FIT_PROFILES = listOf(
+        "Classic Traditional",
+        "Tailored Slim",
+        "Relaxed Comfort",
+        "Wide Gulf Cut"
+    )
+
+    val STITCHING_TYPES = listOf(
+        "None",
+        "Normal Single Stitch",
+        "Double Stitch (Heavy)",
+        "Hand-Stitch Edge (Tathrees)",
+        "Silk Thread Embroidery",
+        "Contrast Piping",
+        "Japanese Fine Stitch"
+    )
+
+    val FABRIC_SWATCHES = listOf(
+        FabricSwatch("Pure White", "#FFFFFF"),
+        FabricSwatch("Warm Cream", "#EFE6D2"),
+        FabricSwatch("Sand Beige", "#D8C3A5"),
+        FabricSwatch("Light Blue", "#93C5FD"),
+        FabricSwatch("Blue", "#1D4ED8"),
+        FabricSwatch("Royal Navy", "#1E2A44"),
+        FabricSwatch("Light Yellow", "#FEF08A"),
+        FabricSwatch("Charcoal", "#334155")
+    )
+
+    val COLOR_NUMBER_PRESETS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
+
+    val DEFAULT_FABRICS = listOf(
+        "Japanese Toyobo (Super 100)",
+        "Shikibo 100% Cotton",
+        "Sumitex Cool Linen",
+        "Korean Silk-Touch",
+        "Swiss Voile (Fual)",
+        "Egyptian Giza Cotton",
+        "Italian Wool Blend (Winter)",
+        "Semiramis Classic",
+        "Al Sado Winter Twill",
+        "Tokiwa Wrinkle-Free"
+    )
+
+    val DEFAULT_INNER_CLOTHS = listOf(
+        "None",
+        "Same as Kandoora",
+        "Light White Voile",
+        "Egyptian Soft Cotton",
+        "Emirati Wizar Cotton"
+    )
+
+    val DEFAULT_POCKETS = listOf(
+        "Hidden Side Pockets (جيب جنب مخفي)",
+        "Right Mobile Pocket (جيب جوال يمين)",
+        "Left Mobile Pocket (جيب جوال يسار)",
+        "Inner Coin / Pen Pocket (جيب داخلي صغير)",
+        "Inner Zip Wallet Pocket (جيب سحاب داخلي)",
+        "Double Side Zip Pocket (سحاب جانبي مزدوج)",
+        "Wide Kuwaiti Side Pocket (جيب كويتي واسع)",
+        "Split Phone + Keys Pocket (جيب مقسم للجوال)"
+    )
+
+    val DEFAULT_WORK_TAGS = listOf(
+        "Tathrees",
+        "Tarboosha (طربوشة)",
+        "Tawthoon (تاوتون)",
+        "Mutharraqoon (مطرقون)",
+        "Hand Stitch",
+        "Silk Embroidery",
+        "Heavy Pressing",
+        "Urgent",
+        "CP Fabric",
+        "Cufflinks Slot"
+    )
+
+    val EXPENSE_CATEGORIES = listOf(
+        "Fabric Rolls",
+        "Tarboosha & Trims",
+        "Tailor Wages",
+        "Shop Rent",
+        "Utilities & DEWA",
+        "Packaging & Bags",
+        "Marketing",
+        "Equipment & Maintenance",
+        "Other"
+    )
+
+    val PRIMARY_MEASUREMENTS = listOf(
+        MeasurementFieldSpec("length", "1", "Length (Thool)", "طول", "58", true),
+        MeasurementFieldSpec("shoulder", "2", "Shoulder (Katif)", "كتف", "18.5", true),
+        MeasurementFieldSpec("chest", "3", "Chest (Sadr)", "صدر", "23", true),
+        MeasurementFieldSpec("waist", "4", "Waist (Khosr)", "وسط", "22", true),
+        MeasurementFieldSpec("hip", "5", "Hip / Seat", "ورك", "24"),
+        MeasurementFieldSpec("bottomFlare", "6", "Bottom (Dheil)", "ذيل", "30", true),
+        MeasurementFieldSpec("sleeve", "7", "Sleeve (Kum)", "كم", "24.5", true),
+        MeasurementFieldSpec("armhole", "8", "Armhole", "حفرة الإبط", "10", true),
+        MeasurementFieldSpec("elbow", "9", "Mid-Sleeve", "وسط الكم", "8"),
+        MeasurementFieldSpec("cuff", "10", "Cuff / Wrist", "سوار", "5.5", true),
+        MeasurementFieldSpec("neck", "11", "Neck (Yaka)", "رقبة", "16.5", true),
+        MeasurementFieldSpec("placketLength", "12", "Placket (Fatha)", "جيب الصدر", "13")
+    )
+
+    val SKETCH_GUIDES = listOf(
+        "EMIRATI_FRONT" to "Emirati Front",
+        "SAUDI_COLLAR" to "Collar Spec",
+        "OMANI_NECK" to "Omani Neck",
+        "CUFF_POCKET" to "Cuff & Pocket",
+        "NONE" to "Blank Canvas"
+    )
+
+    val APPS_SCRIPT_SNIPPET = """
+// Paste this entire code into your Google Sheet:
+// Extensions -> Apps Script -> Code.gs -> Save -> Deploy -> New deployment -> Web app
+// Execute as: Me  |  Who has access: Anyone
+
+function doPost(e) {
+  try {
+    var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
+    var data = JSON.parse(raw);
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('Orders') || ss.getActiveSheet();
+
+    var headers = [
+      'Sent At', 'Event', 'Invoice', 'Piece #', 'Order Date', 'Due Date',
+      'Status', 'Customer Name', 'Mobile / WhatsApp', 'Style', 'Finish',
+      'Size Type', 'Qty', 'Collar', 'Placket', 'Chest Pocket',
+      'Fabric', 'Color', 'Assigned Tailor',
+      'Line Total', 'Order Total', 'Advance Paid', 'Balance Due',
+      'Length', 'Shoulder', 'Chest', 'Waist', 'Hip', 'Bottom',
+      'Sleeve', 'Armhole', 'Elbow', 'Cuff', 'Neck', 'Placket Len', 'Notes'
+    ];
+
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(headers);
+      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+    }
+
+    if (data.event === 'test_ping') {
+      return jsonResponse({ ok: true, message: 'Connected to ' + ss.getName() });
+    }
+
+    var rows = data.rows || [];
+    var output = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      output.push([
+        data.sentAt || new Date().toISOString(),
+        data.event || 'sync',
+        r.invoiceNo || '',
+        r.pieceIndex || 1,
+        r.createdAt || '',
+        r.deliveryDate || '',
+        r.status || '',
+        r.customerName || '',
+        r.customerPhone || '',
+        r.style || '',
+        r.finish || '',
+        r.measurementSystem || '',
+        r.quantity || 1,
+        r.collarType || '',
+        r.placketType || '',
+        r.chestPocket || '',
+        r.fabric || '',
+        r.colorName || '',
+        r.assignedTailor || '',
+        r.lineTotal || 0,
+        r.orderTotal || 0,
+        r.advancePaid || 0,
+        r.balanceDue || 0,
+        r.length || '',
+        r.shoulder || '',
+        r.chest || '',
+        r.waist || '',
+        r.hip || '',
+        r.bottom || '',
+        r.sleeve || '',
+        r.armhole || '',
+        r.elbow || '',
+        r.cuff || '',
+        r.neck || '',
+        r.placketLength || '',
+        r.notes || ''
+      ]);
+    }
+
+    if (output.length > 0) {
+      var startRow = sheet.getLastRow() + 1;
+      sheet.getRange(startRow, 1, output.length, headers.length).setValues(output);
+    }
+
+    return jsonResponse({ ok: true, rows: output.length });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err) });
+  }
+}
+
+function doGet() {
+  return jsonResponse({ ok: true, service: 'MY STYLE Kandoora Webhook Active' });
+}
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+""".trimIndent()
+}
