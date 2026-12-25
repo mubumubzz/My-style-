@@ -407,8 +407,15 @@ fun SlipPreviewDialog(
                                 Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} · ${s.fabric} (${s.fabricColorName} #${s.fabricColorNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
                                 Text("Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: ${s.chestPocketModel}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
                                 Text("Cuff: ${s.sleeveCuffType} | Tarboosha: ${s.tarbooshaType}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                val kotLenDisplay = if (conv.needed && conv.cutLength != null) {
+                                    val cl = conv.cutLength
+                                    val sCl = if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
+                                    "$sCl (Orig ${m.length})"
+                                } else {
+                                    m.length
+                                }
                                 Text(
-                                    "L:${m.length}  S:${m.shoulder}  Ch:${m.chest}  W:${m.waist}  H:${m.hip}  B:${m.bottomFlare}  Sl:${m.sleeve}  Arm:${m.armhole}  El:${m.elbow}  Cuff:${m.cuff}  Nk:${m.neck}  Pl:${m.placketLength}",
+                                    "Cut L:$kotLenDisplay  S:${m.shoulder}  Ch:${m.chest}  W:${m.waist}  H:${m.hip}  B:${m.bottomFlare}  Sl:${m.sleeve}  Arm:${m.armhole}  El:${m.elbow}  Cuff:${m.cuff}  Nk:${m.neck}  Pl:${m.placketLength}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = NavyObsidian,
                                     fontWeight = FontWeight.Bold

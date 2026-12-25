@@ -133,15 +133,20 @@ object AtelierLogic {
             return CutConversion(false, fromSystem, toSystem, 0.0, "0\"", isOver50, lenNum, lenNum, "")
         }
         val mag = if (isOver50) 0.75 else 0.5
-        val delta = if (fromSystem == "Kuwaiti" && toSystem == "Arabic") mag else -mag
+        // Model (top) = Arabic & Size (bottom) = Kuwaiti -> MINUS 3/4" (50+) or 1/2" (<50)
+        // Model (top) = Kuwaiti & Size (bottom) = Arabic -> PLUS 3/4" (50+) or 1/2" (<50)
+        val delta = if (toSystem == "Arabic" && fromSystem == "Kuwaiti") -mag else mag
         val sign = if (delta > 0) "+" else "−"
         val frac = if (isOver50) "¾\"" else "½\""
         val deltaLabel = String.format(Locale.US, "%s%.2f\" (%s%s)", sign, abs(delta), sign, frac)
         val cutLength = lenNum?.let { round((it + delta) * 100.0) / 100.0 }
-        val summary = if (hasLen && cutLength != null) {
-            "$fromSystem → $toSystem: $deltaLabel · Cut ${cutLength}\""
+        val cutStr = cutLength?.let {
+            if (it % 1.0 == 0.0) it.toInt().toString() else String.format(Locale.US, "%.2f", it).trimEnd('0').trimEnd('.')
+        }
+        val summary = if (hasLen && cutStr != null) {
+            "Size $fromSystem → Model $toSystem: $deltaLabel · Tailor Cut $cutStr\" (Orig ${lengthStr}\")"
         } else {
-            "$fromSystem → $toSystem: $deltaLabel (${if (isOver50) "50\"+" else "<50\""})"
+            "Size $fromSystem → Model $toSystem: $deltaLabel (${if (isOver50) "50\"+" else "<50\""})"
         }
         return CutConversion(true, fromSystem, toSystem, delta, deltaLabel, isOver50, lenNum, cutLength, summary)
     }

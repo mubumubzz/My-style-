@@ -713,8 +713,7 @@ private fun BespokePieceCard(
                                             placketType = preset.defaultPlacket,
                                             sleeveCuffType = preset.defaultCuff,
                                             tarbooshaType = preset.defaultTarboosha,
-                                            sketchGuide = preset.defaultGuide,
-                                            measurementSystem = if (AtelierLogic.getStyleSkillCategory(preset.value) == "kuwaiti") "Kuwaiti (كويتي)" else "Arabic (عربي)"
+                                            sketchGuide = preset.defaultGuide
                                         )
                                     )
                                 )

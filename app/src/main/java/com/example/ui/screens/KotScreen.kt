@@ -330,26 +330,37 @@ fun KotScreen(
                         }
 
                         // 4x3 Measurement Grid (Matches Screenshot 9 EXACTLY!)
+                        // Tailor KOT shows converted cutting length ONLY here when Size Type != Model System
+                        val kotCutLen = if (conv.needed && conv.cutLength != null) {
+                            val cl = conv.cutLength
+                            if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
+                        } else {
+                            m.length
+                        }
                         val cells = listOf(
-                            "Length" to m.length, "Shoulder" to m.shoulder, "Chest" to m.chest, "Waist" to m.waist,
+                            "Length" to kotCutLen, "Shoulder" to m.shoulder, "Chest" to m.chest, "Waist" to m.waist,
                             "Hip" to m.hip, "Bottom" to m.bottomFlare, "Sleeve" to m.sleeve, "Armhole" to m.armhole,
                             "Mid-Sleeve" to m.elbow, "Cuff" to m.cuff, "Neck" to m.neck, "Placket" to m.placketLength
                         )
                         cells.chunked(4).forEach { row ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 row.forEach { (lbl, value) ->
+                                    val isConvertedLen = lbl == "Length" && conv.needed && conv.cutLength != null
                                     Surface(
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(10.dp),
-                                        color = Color(0xFFF6F9FC),
-                                        border = BorderStroke(1.dp, Color(0xFFE2E8F0))
+                                        color = if (isConvertedLen) AmberSoft else Color(0xFFF6F9FC),
+                                        border = BorderStroke(if (isConvertedLen) 1.5.dp else 1.dp, if (isConvertedLen) AmberHighlight else Color(0xFFE2E8F0))
                                     ) {
                                         Column(
                                             modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
-                                            Text(lbl, fontSize = 9.5.sp, color = MutedSlate, maxLines = 1)
-                                            Text(value.ifEmpty { "—" }, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NavyObsidian)
+                                            Text(if (isConvertedLen) "Cut Len" else lbl, fontSize = 9.5.sp, color = if (isConvertedLen) AmberHighlight else MutedSlate, maxLines = 1)
+                                            Text(value.ifEmpty { "—" }, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (isConvertedLen) Color(0xFF92400E) else NavyObsidian)
+                                            if (isConvertedLen) {
+                                                Text("Orig ${m.length}\"", fontSize = 8.5.sp, color = AmberHighlight, maxLines = 1)
+                                            }
                                         }
                                     }
                                 }

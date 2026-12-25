@@ -660,8 +660,14 @@ object PdfPrintEngine {
         // HUGE 4x3 MEASUREMENT CHART (easy to read from cutting table)
         c.drawText("12-POINT MEASUREMENT CHART (INCHES)", margin, y + 16f, paint(GOLD_DARK, 13f, bold = true))
         y += 28f
+        val pdfCutLen = if (conv.needed && conv.cutLength != null) {
+            val cl = conv.cutLength
+            if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
+        } else {
+            m.length
+        }
         val chartItems = listOf(
-            "Length" to m.length, "Shoulder" to m.shoulder, "Chest" to m.chest, "Waist" to m.waist,
+            "Length" to pdfCutLen, "Shoulder" to m.shoulder, "Chest" to m.chest, "Waist" to m.waist,
             "Hip / Seat" to m.hip, "Bottom" to m.bottomFlare, "Sleeve" to m.sleeve, "Armhole" to m.armhole,
             "Mid-Sleeve" to m.elbow, "Cuff / Wrist" to m.cuff, "Neck" to m.neck, "Placket" to m.placketLength
         )
@@ -673,10 +679,29 @@ object PdfPrintEngine {
             val row = idx / 4
             val mx = margin + col * (mCellW + cellGap)
             val my = y + row * (mCellH + cellGap)
-            c.drawRoundRect(RectF(mx, my, mx + mCellW, my + mCellH), 10f, 10f, fillPaint(Color.WHITE))
-            c.drawRoundRect(RectF(mx, my, mx + mCellW, my + mCellH), 10f, 10f, strokePaint(NAVY, 1.8f))
-            c.drawText(lbl.uppercase(), mx + mCellW / 2f, my + 24f, paint(MUTED, 11f, bold = true).apply { textAlign = Paint.Align.CENTER })
-            c.drawText(valStr.ifBlank { "—" }, mx + mCellW / 2f, my + 64f, paint(NAVY, 30f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+            val isConverted = lbl == "Length" && conv.needed && conv.cutLength != null
+            c.drawRoundRect(RectF(mx, my, mx + mCellW, my + mCellH), 10f, 10f, fillPaint(if (isConverted) CRIMSON_BG else Color.WHITE))
+            c.drawRoundRect(RectF(mx, my, mx + mCellW, my + mCellH), 10f, 10f, strokePaint(if (isConverted) CRIMSON else NAVY, if (isConverted) 2.5f else 1.8f))
+            c.drawText(
+                if (isConverted) "CUT LENGTH (${conv.deltaLabel})" else lbl.uppercase(),
+                mx + mCellW / 2f,
+                my + 22f,
+                paint(if (isConverted) CRIMSON else MUTED, if (isConverted) 9f else 11f, bold = true).apply { textAlign = Paint.Align.CENTER }
+            )
+            c.drawText(
+                valStr.ifBlank { "—" },
+                mx + mCellW / 2f,
+                my + (if (isConverted) 56f else 64f),
+                paint(if (isConverted) CRIMSON else NAVY, if (isConverted) 28f else 30f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER }
+            )
+            if (isConverted) {
+                c.drawText(
+                    "ORIG: ${m.length}\"",
+                    mx + mCellW / 2f,
+                    my + 73f,
+                    paint(SLATE, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER }
+                )
+            }
         }
         y += (mCellH + cellGap) * 3 + 12f
 

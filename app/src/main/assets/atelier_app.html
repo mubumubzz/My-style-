@@ -620,6 +620,7 @@
       deliveryDate: new Date(Date.now() + 4*86400000).toISOString().slice(0,10),
       isUrgent: false,
       style: sp.style || 'Emirati (UAE)',
+      measurementSystem: sp.measurementSystem || 'Arabic (عربي)',
       finishStyle: sp.finishStyle || 'None',
       outStitch: !!sp.outStitch,
       handCuff: !!sp.handCuff,
@@ -636,6 +637,32 @@
         hip: m.hip || '', sleeve: m.sleeve || '', cuff: m.cuff || '', neck: m.neck || ''
       }
     };
+  }
+
+  function computeCutConversion(style, measurementSystem, lengthStr){
+    var stObj = STYLES.find(function(x){ return x.value === style; }) || STYLES[0];
+    var toSys = stObj.skill === 'kuwaiti' ? 'Kuwaiti' : 'Arabic';
+    var ms = String(measurementSystem || 'Arabic').toLowerCase();
+    var fromSys = (ms.indexOf('kuwait') !== -1 || ms.indexOf('كويتي') !== -1) ? 'Kuwaiti' : 'Arabic';
+    var num = parseFloat(lengthStr);
+    var hasLen = isFinite(num) && num > 0;
+    var isOver50 = !hasLen || num >= 50;
+    if(fromSys === toSys){
+      return { needed:false, fromSys:fromSys, toSys:toSys, delta:0, deltaLabel:'0"', cutStr:lengthStr||'', summary:'' };
+    }
+    var mag = isOver50 ? 0.75 : 0.5;
+    // Top (Model) = Arabic & Bottom (Size) = Kuwaiti -> MINUS 3/4" (50+) or 1/2" (<50)
+    // Top (Model) = Kuwaiti & Bottom (Size) = Arabic -> PLUS 3/4" (50+) or 1/2" (<50)
+    var delta = (toSys === 'Arabic' && fromSys === 'Kuwaiti') ? -mag : mag;
+    var sign = delta > 0 ? '+' : '−';
+    var frac = isOver50 ? '¾"' : '½"';
+    var deltaLabel = sign + mag.toFixed(2) + '" (' + sign + frac + ')';
+    var cutVal = hasLen ? Math.round((num + delta) * 100) / 100 : null;
+    var cutStr = cutVal !== null ? (cutVal % 1 === 0 ? String(cutVal) : cutVal.toFixed(2).replace(/0+$/,'').replace(/\.$/,'')) : '';
+    var summary = hasLen
+      ? ('Size ' + fromSys + ' → Model ' + toSys + ': ' + deltaLabel + ' · Tailor Cut ' + cutStr + '" (Orig ' + lengthStr + '")')
+      : ('Size ' + fromSys + ' → Model ' + toSys + ': ' + deltaLabel + ' (' + (isOver50 ? '50"+' : '<50"') + ')');
+    return { needed:true, fromSys:fromSys, toSys:toSys, delta:delta, deltaLabel:deltaLabel, cutStr:cutStr, summary:summary };
   }
 
   function save(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }catch(e){} }
@@ -905,6 +932,15 @@
 
       '<div class="card">'+
         '<div class="between" style="margin-bottom:10px"><div class="card-title">Measurements (inches)</div><span class="badge b-gold">1:1 Tailor Spec</span></div>'+
+        '<div class="row" style="margin-bottom:10px">'+
+          '<span class="lbl" style="margin:0">Size Type · نوع المقاس</span>'+
+          '<button type="button" class="pill '+(draft.measurementSystem==='Arabic (عربي)'?'active':'')+'" onclick="draft.measurementSystem=\'Arabic (عربي)\';render()">Arabic <span class="ar">عربي</span></button>'+
+          '<button type="button" class="pill '+(draft.measurementSystem==='Kuwaiti (كويتي)'?'active':'')+'" onclick="draft.measurementSystem=\'Kuwaiti (كويتي)\';render()">Kuwaiti <span class="ar">كويتي</span></button>'+
+        '</div>'+
+        (function(){
+          var c = computeCutConversion(draft.style, draft.measurementSystem, draft.m.length);
+          return c.needed ? '<div style="margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;font-weight:700">⚠ '+esc(c.summary)+' (Applied only on Tailor KOT)</div>' : '';
+        })()+
         '<div class="grid4">'+
           mField('length','Length','الطول','58')+
           mField('shoulder','Shoulder','الكتف','19')+
@@ -975,7 +1011,7 @@
       advancePaid:Math.max(0,Number(draft.advancePaid)||0), balancePaid:0,
       status:'In Cutting', isUrgent:!!draft.isUrgent, notes:draft.notes.trim(),
       items:[{
-        spec:{ id:'it-'+Date.now(), style:draft.style, finishStyle:draft.finishStyle, outStitch:draft.outStitch, handCuff:draft.handCuff, fabric:draft.fabric, fabricColorName:draft.fabricColorName, fabricColorHex:draft.fabricColorHex, assignedTailor:draft.assignedTailor, quantity:qty, price:rate, itemStatus:'In Cutting' },
+        spec:{ id:'it-'+Date.now(), style:draft.style, measurementSystem:draft.measurementSystem, finishStyle:draft.finishStyle, outStitch:draft.outStitch, handCuff:draft.handCuff, fabric:draft.fabric, fabricColorName:draft.fabricColorName, fabricColorHex:draft.fabricColorHex, assignedTailor:draft.assignedTailor, quantity:qty, price:rate, itemStatus:'In Cutting' },
         measurements:Object.assign({},draft.m)
       }]
     };
@@ -1218,8 +1254,11 @@
           if(nm.toLowerCase()!==lockName.toLowerCase() && nm.toLowerCase().indexOf(pref)===-1) return;
         } else if(kotTailor!=='ALL' && nm!==kotTailor) return;
         var st = sp.itemStatus || o.status;
-        var mGrid = [['Len',m.length],['Shld',m.shoulder],['Chst',m.chest],['Wst',m.waist],['Slv',m.sleeve],['Cuff',m.cuff],['Neck',m.neck]].map(function(pair){
-          return '<div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:10px;padding:6px 4px;text-align:center"><div style="font-size:9px;color:var(--muted);font-weight:700">'+pair[0]+'</div><div class="mono" style="font-size:12.5px;font-weight:700">'+esc(pair[1]||'-')+'</div></div>';
+        var conv = computeCutConversion(sp.style, sp.measurementSystem || 'Arabic (عربي)', m.length);
+        var kotLen = (conv.needed && conv.cutStr) ? conv.cutStr : m.length;
+        var mGrid = [['Len',kotLen],['Shld',m.shoulder],['Chst',m.chest],['Wst',m.waist],['Slv',m.sleeve],['Cuff',m.cuff],['Neck',m.neck]].map(function(pair){
+          var isConv = pair[0]==='Len' && conv.needed && conv.cutStr;
+          return '<div style="background:'+(isConv?'var(--amber-soft)':'var(--surface-soft)')+';border:'+(isConv?'1.5px solid var(--amber)':'1px solid var(--border)')+';border-radius:10px;padding:6px 4px;text-align:center"><div style="font-size:9px;color:'+(isConv?'var(--amber)':'var(--muted)')+';font-weight:700">'+(isConv?'Cut Len':pair[0])+'</div><div class="mono" style="font-size:12.5px;font-weight:700;color:'+(isConv?'#92400E':'var(--text)')+'">'+esc(pair[1]||'-')+'</div>'+(isConv?'<div style="font-size:8px;color:var(--amber)">Orig '+esc(m.length)+'"</div>':'')+'</div>';
         }).join('');
         cards.push('<div class="card piece-card">'+
           '<div class="piece-head">'+
@@ -1227,7 +1266,8 @@
             '<span class="badge '+(o.isUrgent?'b-red':'b-gold')+'">'+(o.isUrgent?'URGENT':(sp.quantity||1)+' PC')+'</span>'+
           '</div>'+
           '<div class="piece-body stack">'+
-            '<div class="row-nowrap"><span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#fff')+'"></span><strong>'+esc(sp.finishStyle||'Sada')+'</strong><span class="muted">· '+esc(sp.fabric||'')+'</span></div>'+
+            '<div class="row-nowrap"><span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#fff')+'"></span><strong>'+esc(sp.finishStyle||'Sada')+'</strong><span class="muted">· '+esc(sp.fabric||'')+' · '+esc(sp.measurementSystem||'Arabic (عربي)')+'</span></div>'+
+            (conv.needed?'<div style="padding:7px 10px;border-radius:10px;background:var(--amber-soft);color:var(--amber);font-size:11px;font-weight:700">⚠ '+esc(conv.summary)+'</div>':'')+
             '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">'+mGrid+'</div>'+
             (o.notes?'<div class="muted" style="background:var(--gold-soft);padding:7px 10px;border-radius:10px;color:var(--text)">Note: '+esc(o.notes)+'</div>':'')+
             '<div class="row">'+
@@ -1435,10 +1475,13 @@
       '<div><div style="font-size:10px;color:#64748B;font-weight:700">PIECES</div><strong class="mono" style="font-size:16px">'+pcs+' PCS</strong></div><div><div style="font-size:10px;color:#64748B;font-weight:700">BALANCE AMOUNT</div><strong class="mono" style="font-size:16px;color:'+(due>0.01?'#DC2626':'#059669')+'">'+esc(fmt(due))+'</strong></div></div>'+
       '<div class="codes-row">'+qrSvg(qrText)+'<div style="text-align:center">'+barcodeSvg(barText)+'</div></div></div>';
 
+    var kConv = computeCutConversion(sp.style, sp.measurementSystem || 'Arabic (عربي)', m.length);
+    var kLenTxt = (kConv.needed && kConv.cutStr) ? (kConv.cutStr + ' (Orig ' + (m.length||'-') + ')') : (m.length||'-');
     var kotHtml = '<div class="slip"><div class="slip-hdr"><div><div style="font-family:var(--serif);font-size:16px;font-weight:800">TAILOR WORKSHOP KOT</div><div style="font-size:11px;color:#475569">Tailor: <strong>'+esc(sp.assignedTailor||'Unassigned')+'</strong> · Due '+esc(o.deliveryDate||'')+'</div></div><span class="slip-badge">WORKSHOP · A3</span></div><hr>'+
       '<div style="font-size:12.5px"><strong class="mono">'+esc(o.invoiceNo)+'</strong> · '+esc(sp.style||'')+' · '+esc(sp.finishStyle||'')+' · '+pcs+' PCS · '+esc(sp.fabric||'')+' ('+esc(sp.fabricColorName||'')+')</div>'+
+      (kConv.needed?'<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:#FEF2F2;border:1px solid #DC2626;color:#991B1B;font-size:11.5px;font-weight:700">⚠ '+esc(kConv.summary)+'</div>':'')+
       '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;font-family:var(--mono);font-size:12px">'+
-        '<div>Len: <strong>'+esc(m.length||'-')+'</strong></div><div>Sh: <strong>'+esc(m.shoulder||'-')+'</strong></div><div>Ch: <strong>'+esc(m.chest||'-')+'</strong></div><div>Wa: <strong>'+esc(m.waist||'-')+'</strong></div>'+
+        '<div style="'+(kConv.needed?'color:#B91C1C;font-weight:800':'')+'">Cut Len: <strong>'+esc(kLenTxt)+'</strong></div><div>Sh: <strong>'+esc(m.shoulder||'-')+'</strong></div><div>Ch: <strong>'+esc(m.chest||'-')+'</strong></div><div>Wa: <strong>'+esc(m.waist||'-')+'</strong></div>'+
         '<div>Hip: <strong>'+esc(m.hip||'-')+'</strong></div><div>Sl: <strong>'+esc(m.sleeve||'-')+'</strong></div><div>Cf: <strong>'+esc(m.cuff||'-')+'</strong></div><div>Nk: <strong>'+esc(m.neck||'-')+'</strong></div>'+
       '</div>'+(o.notes?'<div style="margin-top:8px;font-size:11.5px;background:#FBF6EA;padding:6px 8px;border-radius:6px">Note: '+esc(o.notes)+'</div>':'')+'</div>';
 
