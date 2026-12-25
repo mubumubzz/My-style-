@@ -89,6 +89,7 @@ import com.example.ui.theme.AmberHighlight
 import com.example.ui.theme.AmberSoft
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonError
+import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
@@ -142,6 +143,8 @@ fun BespokeOrderScreen(
                                 id = AtelierLogic.uid("it"),
                                 assignedTailor = fairTailor?.name ?: src.spec.assignedTailor,
                                 itemStatus = OrderStatuses.IN_CUTTING,
+                                completedQty = 0,
+                                completedPieceNumbers = emptyList(),
                                 sketchStrokes = emptyList()
                             )
                         )
@@ -442,24 +445,19 @@ fun BespokeOrderScreen(
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
-                Text("Discount", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    AtelierDropdown(
-                        value = discountType,
-                        options = listOf("None", "Percent (%)", "Fixed (AED)"),
-                        onSelect = { discountType = it; if (it == "None") discountValueStr = "0" },
-                        modifier = Modifier.weight(1f)
-                    )
-                    OutlinedTextField(
-                        value = discountValueStr,
-                        onValueChange = { discountValueStr = it },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1.2f)
-                    )
-                }
+                com.example.ui.components.DiscountControl(
+                    discountType = if (discountType == "None") "None" else discountType,
+                    discountValueStr = discountValueStr,
+                    discountAmount = discountAmt,
+                    currency = db.settings.currency,
+                    onTypeChange = { next ->
+                        discountType = next
+                        if (next == "None") discountValueStr = "0"
+                        else if (discountValueStr == "0") discountValueStr = ""
+                    },
+                    onValueChange = { discountValueStr = it },
+                    testTagPrefix = "order_discount"
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -468,6 +466,22 @@ fun BespokeOrderScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Subtotal ($totalPieces pcs · incl. VAT)", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
                     MonoText(AtelierLogic.formatMoney(subtotal, db.settings.currency), fontSize = 13)
+                }
+                if (discountAmt > 0.0) {
+                    val discTag = AtelierLogic.formatDiscountTag(discTypeKey, discountVal)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            "Discount${if (discTag.isNotEmpty()) " ($discTag)" else ""}",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = EmeraldSuccess
+                        )
+                        MonoText(
+                            "-${AtelierLogic.formatMoney(discountAmt, db.settings.currency)}",
+                            fontSize = 13,
+                            fontWeight = FontWeight.Bold,
+                            color = EmeraldSuccess
+                        )
+                    }
                 }
                 Text(
                     "Net ${AtelierLogic.formatMoney(netExVat, db.settings.currency)} · 5% VAT ${AtelierLogic.formatMoney(vatAmount, db.settings.currency)}",

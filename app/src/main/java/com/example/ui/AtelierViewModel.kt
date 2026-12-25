@@ -241,13 +241,29 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             OrderStatuses.IN_STITCHING -> "In Stitching"
             else -> "Ready"
         }
+        val markAllDone = mappedItemStatus == "Ready"
+        val resetDone = mappedItemStatus == "In Cutting" || mappedItemStatus == "Cutting Done"
         updateDb { prev ->
             prev.copy(
                 orders = prev.orders.map { o ->
                     if (o.id == orderId) {
                         o.copy(
                             status = status,
-                            items = o.items.map { it.copy(spec = it.spec.copy(itemStatus = mappedItemStatus)) }
+                            items = o.items.map { item ->
+                                val qty = item.spec.quantity.coerceAtLeast(1)
+                                val nextNums = when {
+                                    markAllDone -> (1..qty).toList()
+                                    resetDone -> emptyList()
+                                    else -> item.spec.completedPieceNumbers.filter { it in 1..qty }
+                                }
+                                item.copy(
+                                    spec = item.spec.copy(
+                                        itemStatus = mappedItemStatus,
+                                        completedQty = nextNums.size,
+                                        completedPieceNumbers = nextNums
+                                    )
+                                )
+                            }
                         )
                     } else o
                 }
@@ -261,11 +277,25 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             prev.copy(
                 orders = prev.orders.map { o ->
                     if (o.id == orderId) {
-                        val updatedItems = o.items.map {
-                            if (it.spec.id == itemId) it.copy(spec = it.spec.copy(itemStatus = itemStatus)) else it
+                        val updatedItems = o.items.map { item ->
+                            if (item.spec.id == itemId) {
+                                val qty = item.spec.quantity.coerceAtLeast(1)
+                                val nextNums = when (itemStatus) {
+                                    "Ready" -> (1..qty).toList()
+                                    "In Cutting", "Cutting Done" -> emptyList()
+                                    else -> item.spec.completedPieceNumbers.filter { it in 1..qty }
+                                }
+                                item.copy(
+                                    spec = item.spec.copy(
+                                        itemStatus = itemStatus,
+                                        completedQty = nextNums.size,
+                                        completedPieceNumbers = nextNums
+                                    )
+                                )
+                            } else item
                         }
                         val allReady = updatedItems.all { it.spec.itemStatus == "Ready" }
-                        val anyStitch = updatedItems.any { it.spec.itemStatus == "In Stitching" }
+                        val anyStitch = updatedItems.any { it.spec.itemStatus == "In Stitching" || it.spec.itemStatus == "Ready" }
                         val anyCutDone = updatedItems.any { it.spec.itemStatus == "Cutting Done" }
                         val newOrderStatus = when {
                             allReady -> OrderStatuses.READY
@@ -280,6 +310,74 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun toggleOrderPieceCompleted(orderId: String, itemId: String, pieceNumber: Int) {
+        var toastMsg: String? = null
+        updateDb { prev ->
+            prev.copy(
+                orders = prev.orders.map { o ->
+                    if (o.id == orderId) {
+                        val updatedItems = o.items.map { item ->
+                            if (item.spec.id == itemId) {
+                                val qty = item.spec.quantity.coerceAtLeast(1)
+                                val safeNum = pieceNumber.coerceIn(1, qty)
+                                val current = AtelierLogic.effectiveCompletedPieceNumbers(item.spec).toMutableSet()
+                                val nowDone = if (current.contains(safeNum)) {
+                                    current.remove(safeNum)
+                                    false
+                                } else {
+                                    current.add(safeNum)
+                                    true
+                                }
+                                val sortedNums = current.sorted()
+                                val nextItemStatus = when {
+                                    sortedNums.size >= qty -> "Ready"
+                                    sortedNums.isNotEmpty() -> "In Stitching"
+                                    item.spec.itemStatus == "Ready" -> "In Stitching"
+                                    else -> item.spec.itemStatus
+                                }
+                                toastMsg = "Piece P$safeNum ${if (nowDone) "done ✓" else "pending"} (${sortedNums.size}/$qty)"
+                                item.copy(
+                                    spec = item.spec.copy(
+                                        itemStatus = nextItemStatus,
+                                        completedQty = sortedNums.size,
+                                        completedPieceNumbers = sortedNums
+                                    )
+                                )
+                            } else item
+                        }
+                        val allReady = updatedItems.all { it.spec.itemStatus == "Ready" }
+                        val anyInProgress = updatedItems.any {
+                            it.spec.itemStatus == "In Stitching" || it.spec.itemStatus == "Ready" || it.spec.completedQty > 0
+                        }
+                        val anyCutDone = updatedItems.any { it.spec.itemStatus == "Cutting Done" }
+                        val newOrderStatus = when {
+                            o.status == OrderStatuses.DELIVERED || o.status == OrderStatuses.REFUNDED || o.status == OrderStatuses.CANCELLED -> o.status
+                            allReady -> OrderStatuses.READY
+                            anyInProgress -> OrderStatuses.IN_STITCHING
+                            anyCutDone -> OrderStatuses.CUTTING_DONE
+                            else -> OrderStatuses.IN_CUTTING
+                        }
+                        o.copy(items = updatedItems, status = newOrderStatus)
+                    } else o
+                }
+            )
+        }
+        toastMsg?.let { showToast(it) }
+    }
+
+    fun stepOrderItemCompletedQty(orderId: String, itemId: String, delta: Int) {
+        val order = _uiState.value.db.orders.find { it.id == orderId } ?: return
+        val item = order.items.find { it.spec.id == itemId } ?: return
+        val qty = item.spec.quantity.coerceAtLeast(1)
+        val current = AtelierLogic.effectiveCompletedPieceNumbers(item.spec)
+        val targetPiece = if (delta > 0) {
+            (1..qty).firstOrNull { !current.contains(it) }
+        } else {
+            current.maxOrNull()
+        } ?: return
+        toggleOrderPieceCompleted(orderId, itemId, targetPiece)
+    }
+
     fun settleAndDeliver(orderId: String, balanceAmount: Double, mode: String) {
         updateDb { prev ->
             prev.copy(
@@ -289,7 +387,17 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                             balancePaid = o.balancePaid + balanceAmount,
                             balancePaymentMode = mode,
                             status = OrderStatuses.DELIVERED,
-                            deliveredAtIso = nowIso()
+                            deliveredAtIso = nowIso(),
+                            items = o.items.map { item ->
+                                val qty = item.spec.quantity.coerceAtLeast(1)
+                                item.copy(
+                                    spec = item.spec.copy(
+                                        itemStatus = "Ready",
+                                        completedQty = qty,
+                                        completedPieceNumbers = (1..qty).toList()
+                                    )
+                                )
+                            }
                         )
                     } else o
                 }

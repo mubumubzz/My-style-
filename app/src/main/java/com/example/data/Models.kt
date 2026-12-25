@@ -132,7 +132,9 @@ data class BespokeKandooraItem(
     val sketchStrokes: List<SketchStroke> = emptyList(),
     val imageKey: String = "emirati_white",
     val itemStatus: String = OrderStatuses.IN_CUTTING,
-    val handKuwaiti: Boolean = false
+    val handKuwaiti: Boolean = false,
+    val completedQty: Int = 0,
+    val completedPieceNumbers: List<Int> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)

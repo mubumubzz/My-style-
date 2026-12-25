@@ -57,7 +57,10 @@ data class TailorMonthlyRow(
     val handCuffCount: Int,
     val arabicPieces: Int,
     val kuwaitiPieces: Int,
-    val totalWages: Double
+    val totalWages: Double,
+    val completedPieces: Int = 0,
+    val pendingPieces: Int = 0,
+    val completedWages: Double = 0.0
 )
 
 object AtelierLogic {
@@ -92,6 +95,40 @@ object AtelierLogic {
     fun orderBalanceDue(order: BespokeOrder): Double {
         if (order.status == OrderStatuses.REFUNDED || order.status == OrderStatuses.CANCELLED) return 0.0
         return max(0.0, round((order.totalAmount - order.advancePaid - order.balancePaid) * 100.0) / 100.0)
+    }
+
+    fun formatDiscountTag(type: String, value: Double): String = when {
+        value <= 0.0 || type.isEmpty() -> ""
+        type == "percent" -> {
+            val v = if (value % 1.0 == 0.0) value.toInt().toString() else String.format(Locale.US, "%.1f", value)
+            "$v%"
+        }
+        else -> "Fixed"
+    }
+
+    fun effectiveCompletedPieceNumbers(spec: BespokeKandooraItem): Set<Int> {
+        val qty = max(1, spec.quantity)
+        if (spec.itemStatus == "Ready") return (1..qty).toSet()
+        if (spec.completedPieceNumbers.isNotEmpty()) {
+            return spec.completedPieceNumbers.filter { it in 1..qty }.toSet()
+        }
+        if (spec.completedQty > 0) {
+            return (1..spec.completedQty.coerceIn(0, qty)).toSet()
+        }
+        return emptySet()
+    }
+
+    fun effectiveCompletedQty(spec: BespokeKandooraItem): Int =
+        effectiveCompletedPieceNumbers(spec).size
+
+    fun orderTotalPieces(order: BespokeOrder): Int =
+        order.items.sumOf { max(1, it.spec.quantity) }
+
+    fun orderCompletedPieces(order: BespokeOrder): Int {
+        if (order.status == OrderStatuses.READY || order.status == OrderStatuses.DELIVERED) {
+            return orderTotalPieces(order)
+        }
+        return order.items.sumOf { effectiveCompletedQty(it.spec) }
     }
 
     fun normalizePhone(phone: String): String = phone.filter { it.isDigit() || it == '+' }
@@ -279,6 +316,12 @@ object AtelierLogic {
                     val name = item.spec.assignedTailor.trim().ifEmpty { "Unassigned" }
                     val cur = map[name] ?: TailorMonthlyRow(name, true, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0)
                     val qty = max(1, item.spec.quantity)
+                    val doneQty = if (order.status == OrderStatuses.READY || order.status == OrderStatuses.DELIVERED) {
+                        qty
+                    } else {
+                        effectiveCompletedQty(item.spec).coerceIn(0, qty)
+                    }
+                    val pendQty = (qty - doneQty).coerceAtLeast(0)
                     val bd = calculateTailorPieceRate(item, pricing)
                     val unitRate = if (item.spec.tailorPieceRate > 0) item.spec.tailorPieceRate else bd.total
                     val finish = item.spec.finishStyle.lowercase()
@@ -294,7 +337,10 @@ object AtelierLogic {
                         handCuffCount = cur.handCuffCount + if (bd.handCuff > 0 || item.spec.handCuff) qty else 0,
                         arabicPieces = cur.arabicPieces + if (!bd.isKuwaitiRate) qty else 0,
                         kuwaitiPieces = cur.kuwaitiPieces + if (bd.isKuwaitiRate) qty else 0,
-                        totalWages = cur.totalWages + (unitRate * qty)
+                        totalWages = cur.totalWages + (unitRate * qty),
+                        completedPieces = cur.completedPieces + doneQty,
+                        pendingPieces = cur.pendingPieces + pendQty,
+                        completedWages = cur.completedWages + (unitRate * doneQty)
                     )
                 }
             }
@@ -327,11 +373,12 @@ object AtelierLogic {
     }
 
     fun buildTailorReportCsv(rows: List<TailorMonthlyRow>, monthKey: String, currency: String = "AED"): String {
-        val lines = mutableListOf("Period,Tailor,Total Pieces,Bath,Out Stitch,Under 48,48+,Hand Cuff,Arabic Pcs,Kuwaiti Pcs,Total Wages ($currency)")
+        val lines = mutableListOf("Period,Tailor,Total Pieces,Done Pieces,Pending Pieces,Bath,Out Stitch,Under 48,48+,Hand Cuff,Arabic Pcs,Kuwaiti Pcs,Completed Wages ($currency),Total Wages ($currency)")
         for (r in rows) {
             lines += listOf(
-                monthKey, csvEscape(r.tailorName), r.totalPieces, r.bathCount, r.outStitchCount,
+                monthKey, csvEscape(r.tailorName), r.totalPieces, r.completedPieces, r.pendingPieces, r.bathCount, r.outStitchCount,
                 r.under48Count, r.over48Count, r.handCuffCount, r.arabicPieces, r.kuwaitiPieces,
+                String.format(Locale.US, "%.2f", r.completedWages),
                 String.format(Locale.US, "%.2f", r.totalWages)
             ).joinToString(",")
         }
@@ -352,7 +399,8 @@ object AtelierLogic {
         order.items.forEachIndexed { idx, item ->
             val s = item.spec
             val m = item.measurements
-            sb.appendLine("#${idx + 1} ${s.selectedModelLabel} (${s.style}) x${s.quantity}")
+            val done = effectiveCompletedQty(s)
+            sb.appendLine("#${idx + 1} ${s.selectedModelLabel} (${s.style}) x${s.quantity} [Done: $done/${max(1, s.quantity)}]")
             sb.appendLine("   Fabric: ${s.fabric} · ${s.fabricColorName} (#${s.fabricColorNumber})")
             sb.appendLine("   Collar: ${s.collarType} | Placket: ${s.placketType}")
             sb.appendLine("   Pocket: ${s.chestPocketModel} | Finish: ${s.finishStyle}")
@@ -364,7 +412,10 @@ object AtelierLogic {
         }
         sb.appendLine("--------------------------------")
         sb.appendLine("Subtotal: ${formatMoney(order.subtotal, settings.currency)}")
-        if (order.discountAmount > 0) sb.appendLine("Discount: -${formatMoney(order.discountAmount, settings.currency)}")
+        if (order.discountAmount > 0) {
+            val tag = formatDiscountTag(order.discountType, order.discountValue)
+            sb.appendLine("Discount${if (tag.isNotEmpty()) " ($tag)" else ""}: -${formatMoney(order.discountAmount, settings.currency)}")
+        }
         sb.appendLine("Total (incl. 5% VAT): ${formatMoney(order.totalAmount, settings.currency)}")
         sb.appendLine("VAT Included: ${formatMoney(order.vatAmount, settings.currency)}")
         sb.appendLine("Advance Paid: ${formatMoney(order.advancePaid, settings.currency)} (${order.advancePaymentMode})")

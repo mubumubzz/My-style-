@@ -326,6 +326,15 @@ fun PosRegisterScreen(
                         sale.items.forEach { line ->
                             Text("• ${line.name} x${line.qty} (${AtelierLogic.formatMoney(line.price * line.qty, db.settings.currency)})", style = MaterialTheme.typography.bodySmall)
                         }
+                        if (sale.discountAmount > 0.0) {
+                            val dTag = AtelierLogic.formatDiscountTag(sale.discountType, sale.discountValue)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}: -${AtelierLogic.formatMoney(sale.discountAmount, db.settings.currency)}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = EmeraldSuccess
+                            )
+                        }
                     }
                 }
             } else {
@@ -442,7 +451,15 @@ fun PosRegisterScreen(
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Column {
-                                Text("POS Cart", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                                Text(
+                                    if (discountAmt > 0.0) {
+                                        "POS Cart · Disc -${AtelierLogic.formatCompactMoney(discountAmt, db.settings.currency)}"
+                                    } else {
+                                        "POS Cart"
+                                    },
+                                    color = if (discountAmt > 0.0) Color(0xFF6EE7B7) else Color(0xFFCBD5E1),
+                                    fontSize = 11.sp
+                                )
                                 Text(
                                     AtelierLogic.formatMoney(total, db.settings.currency),
                                     fontFamily = JetBrainsMonoFamily,
@@ -590,36 +607,36 @@ fun PosRegisterScreen(
                         }
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        AtelierDropdown(
-                            value = discountLabel,
-                            options = listOf("No Discount", "Percent (%)", "Fixed (AED)"),
-                            onSelect = {
-                                discountLabel = it
-                                if (it == "No Discount") discountValStr = ""
-                            },
-                            modifier = Modifier.weight(1.2f)
-                        )
-                        OutlinedTextField(
-                            value = discountValStr,
-                            onValueChange = { discountValStr = it },
-                            placeholder = { Text("0") },
-                            enabled = discountLabel != "No Discount",
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    com.example.ui.components.DiscountControl(
+                        discountType = if (discountLabel == "No Discount") "None" else discountLabel,
+                        discountValueStr = discountValStr,
+                        discountAmount = discountAmt,
+                        currency = db.settings.currency,
+                        onTypeChange = { next ->
+                            discountLabel = if (next == "None") "No Discount" else next
+                            if (next == "None") discountValStr = ""
+                        },
+                        onValueChange = { discountValStr = it },
+                        testTagPrefix = "pos_discount"
+                    )
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         PosAmountRow("Subtotal", AtelierLogic.formatMoney(subtotal, db.settings.currency))
                         if (discountAmt > 0) {
-                            PosAmountRow("Discount", "-${AtelierLogic.formatMoney(discountAmt, db.settings.currency)}")
+                            val dTag = AtelierLogic.formatDiscountTag(discountType, discountValStr.toDoubleOrNull() ?: 0.0)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text(
+                                    "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                                    color = EmeraldSuccess
+                                )
+                                MonoText(
+                                    "-${AtelierLogic.formatMoney(discountAmt, db.settings.currency)}",
+                                    fontSize = 12,
+                                    fontWeight = FontWeight.Bold,
+                                    color = EmeraldSuccess
+                                )
+                            }
                         }
                         PosAmountRow("Taxable Net (Excl. VAT)", AtelierLogic.formatMoney(taxableNet, db.settings.currency))
                         PosAmountRow("Included 5% UAE VAT", AtelierLogic.formatMoney(vat, db.settings.currency))

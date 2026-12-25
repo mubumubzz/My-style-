@@ -8,6 +8,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -43,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,18 +73,35 @@ private data class KotItemEntry(
     val item: BespokeKandooraItemWithMeasurements
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KotScreen(
     db: AtelierDatabase,
     lockedTailorName: String? = null,
     onUpdateItemStatus: (String, String, String) -> Unit,
-    onOpenKotSlip: (BespokeOrder, String) -> Unit
+    onOpenKotSlip: (BespokeOrder, String) -> Unit,
+    onTogglePieceCompleted: (String, String, Int) -> Unit = { _, _, _ -> },
+    onStepCompletedQty: (String, String, Int) -> Unit = { _, _, _ -> }
 ) {
     var stageFilter by remember { mutableStateOf("All Active") }
     var tailorFilter by remember { mutableStateOf("All Master Tailors") }
 
     val effectiveTailorFilter = lockedTailorName?.takeIf { it.isNotBlank() } ?: tailorFilter
     val isTailorLocked = !lockedTailorName.isNullOrBlank()
+
+    val tailorStats = remember(db.orders, db.tailors, db.settings.tailorPricing) {
+        AtelierLogic.buildMonthlyTailorReport(db.orders, db.tailors, db.settings.tailorPricing, "ALL")
+    }
+    val lockedTailorStat = remember(tailorStats, lockedTailorName) {
+        if (lockedTailorName.isNullOrBlank()) null
+        else {
+            val prefix = lockedTailorName.substringBefore(" (")
+            tailorStats.find {
+                it.tailorName.equals(lockedTailorName, ignoreCase = true) ||
+                    it.tailorName.contains(prefix, ignoreCase = true)
+            }
+        }
+    }
 
     val tickets = remember(db.orders, stageFilter, effectiveTailorFilter) {
         val list = mutableListOf<KotItemEntry>()
@@ -127,26 +147,93 @@ fun KotScreen(
 
         if (isTailorLocked) {
             item {
+                val donePcs = lockedTailorStat?.completedPieces ?: 0
+                val pendPcs = lockedTailorStat?.pendingPieces ?: 0
+                val totPcs = lockedTailorStat?.totalPieces ?: 0
+                val earned = lockedTailorStat?.completedWages ?: 0.0
+                val pct = if (totPcs > 0) (donePcs.toFloat() / totPcs.toFloat()).coerceIn(0f, 1f) else 0f
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFFAF2DE),
+                    shape = RoundedCornerShape(16.dp),
+                    color = NavyObsidian,
                     border = BorderStroke(1.dp, BurnishedGold)
                 ) {
-                    Text(
-                        "🔒 Locked to $lockedTailorName — Other tailors' orders, measurements, and shop totals are hidden.",
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = GoldDark,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    )
+                    Column(modifier = Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            "My Stitching Count · ${lockedTailorName!!.substringBefore(" (")}",
+                            color = BurnishedGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp
+                        )
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TailorMiniStat("DONE", "$donePcs pcs", Color(0xFF6EE7B7), Modifier.weight(1f))
+                            TailorMiniStat("PENDING", "$pendPcs pcs", Color(0xFFFCD34D), Modifier.weight(1f))
+                            TailorMiniStat("TOTAL", "$totPcs pcs", Color.White, Modifier.weight(1f))
+                        }
+                        Box(modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)).background(NavySlate)) {
+                            Box(modifier = Modifier.fillMaxWidth(pct).height(6.dp).clip(RoundedCornerShape(4.dp)).background(EmeraldSuccess))
+                        }
+                        Text(
+                            "Earned (Done pcs): ${AtelierLogic.formatMoney(earned, db.settings.currency)} · Private view active",
+                            color = Color(0xFFCBD5E1),
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
         } else {
             item {
-                AtelierDropdown(
-                    value = tailorFilter,
-                    options = listOf("All Master Tailors") + db.tailors.map { it.name },
-                    onSelect = { tailorFilter = it }
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AtelierDropdown(
+                        value = tailorFilter,
+                        options = listOf("All Master Tailors") + db.tailors.map { it.name },
+                        onSelect = { tailorFilter = it }
+                    )
+                    if (tailorStats.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            tailorStats.forEach { st ->
+                                val selected = tailorFilter == st.tailorName
+                                val pct = if (st.totalPieces > 0) (st.completedPieces.toFloat() / st.totalPieces.toFloat()).coerceIn(0f, 1f) else 0f
+                                Surface(
+                                    onClick = {
+                                        tailorFilter = if (selected) "All Master Tailors" else st.tailorName
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = if (selected) NavyObsidian else Color.White,
+                                    border = BorderStroke(1.dp, if (selected) BurnishedGold else Color(0xFFDDE3EC)),
+                                    modifier = Modifier.width(156.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Text(
+                                            st.tailorName.substringBefore(" ("),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) Color.White else NavyObsidian,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            "Done ${st.completedPieces} / ${st.totalPieces} pcs",
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) Color(0xFF6EE7B7) else EmeraldSuccess
+                                        )
+                                        Text(
+                                            "Pending: ${st.pendingPieces} pcs",
+                                            fontSize = 10.sp,
+                                            color = if (selected) Color(0xFFCBD5E1) else MutedSlate
+                                        )
+                                        Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (selected) NavySlate else Color(0xFFE2E8F0))) {
+                                            Box(modifier = Modifier.fillMaxWidth(pct).height(5.dp).clip(RoundedCornerShape(3.dp)).background(if (st.pendingPieces == 0 && st.totalPieces > 0) EmeraldSuccess else BurnishedGold))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -230,9 +317,24 @@ fun KotScreen(
                                 Text("· ${o.customerName}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
                             }
                             Spacer(modifier = Modifier.height(5.dp))
+                            val hdrQty = s.quantity.coerceAtLeast(1)
+                            val hdrDone = AtelierLogic.effectiveCompletedPieceNumbers(s).size
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Surface(shape = RoundedCornerShape(6.dp), color = BurnishedGold) {
-                                    Text("${s.quantity} PCS", color = NavyObsidian, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                    Text("$hdrQty PCS", color = NavyObsidian, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (hdrDone >= hdrQty) EmeraldSuccess else Color(0xFF1E293B)
+                                ) {
+                                    Text(
+                                        "$hdrDone/$hdrQty DONE",
+                                        fontFamily = JetBrainsMonoFamily,
+                                        color = if (hdrDone >= hdrQty) Color.White else Color(0xFF6EE7B7),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                    )
                                 }
                                 if (o.isUrgent) {
                                     Text("URGENT", color = Color(0xFFFCA5A5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -377,6 +479,84 @@ fun KotScreen(
                             Text("Note: ${s.notes}", fontSize = 11.5.sp, color = MutedSlate)
                         }
 
+                        // Per-Piece Completion Tracker (P1, P2, ... PN) + quick +1 Done
+                        val totalQty = s.quantity.coerceAtLeast(1)
+                        val doneSet = AtelierLogic.effectiveCompletedPieceNumbers(s)
+                        val doneCount = doneSet.size
+                        val doneFrac = (doneCount.toFloat() / totalQty.toFloat()).coerceIn(0f, 1f)
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, if (doneCount >= totalQty) EmeraldSuccess.copy(alpha = 0.6f) else Color(0xFFE2E8F0))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "Completed Pieces: $doneCount / $totalQty",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (doneCount >= totalQty) EmeraldSuccess else NavyObsidian
+                                    )
+                                    if (doneCount < totalQty) {
+                                        Surface(
+                                            onClick = { onStepCompletedQty(o.id, s.id, 1) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = EmeraldSuccess,
+                                            modifier = Modifier.height(32.dp).testTag("kot_plus_one_${o.id}_${s.id}")
+                                        ) {
+                                            Box(modifier = Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                                Text("+1 Done", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                            }
+                                        }
+                                    } else {
+                                        Text("All Finished ✓", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EmeraldSuccess)
+                                    }
+                                }
+                                Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFE2E8F0))) {
+                                    Box(modifier = Modifier.fillMaxWidth(doneFrac).height(5.dp).clip(RoundedCornerShape(3.dp)).background(EmeraldSuccess))
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    (1..totalQty).forEach { pNum ->
+                                        val isDone = doneSet.contains(pNum)
+                                        Surface(
+                                            onClick = { onTogglePieceCompleted(o.id, s.id, pNum) },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isDone) EmeraldSuccess else Color.White,
+                                            border = BorderStroke(1.dp, if (isDone) EmeraldSuccess else Color(0xFFCBD5E1)),
+                                            modifier = Modifier.height(34.dp).testTag("kot_piece_${o.id}_${s.id}_$pNum")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                if (isDone) {
+                                                    Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
+                                                }
+                                                Text(
+                                                    "P$pNum",
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isDone) Color.White else NavyObsidian
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         // Stage Breadcrumb (Matches Screenshot 9)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.ContentCut, contentDescription = null, modifier = Modifier.size(14.dp), tint = MutedSlate)
@@ -400,6 +580,23 @@ fun KotScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TailorMiniStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = NavySlate
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(label, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = Color(0xFF94A3B8))
+            Text(value, fontFamily = JetBrainsMonoFamily, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
         }
     }
 }

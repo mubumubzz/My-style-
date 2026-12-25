@@ -539,6 +539,8 @@ object PdfReportsEngine {
         val cur = db.settings.currency
         val rows = AtelierLogic.buildMonthlyTailorReport(db.orders, db.tailors, db.settings.tailorPricing, monthKey)
         val totalPieces = rows.sumOf { it.totalPieces }
+        val totalDone = rows.sumOf { it.completedPieces }
+        val totalPending = rows.sumOf { it.pendingPieces }
         val totalWages = rows.sumOf { it.totalWages }
         val totalAr = rows.sumOf { it.arabicPieces }
         val totalKw = rows.sumOf { it.kuwaitiPieces }
@@ -549,8 +551,8 @@ object PdfReportsEngine {
         var y = drawHeader(c, db, "TAILOR WAGES REPORT (A4)", periodLabel, logo)
 
         val cardW = (CW - 18f) / 3f
-        drawKpiBox(c, M, y, cardW, "TOTAL PIECES", "$totalPieces PCS", "AR: $totalAr  ·  KW: $totalKw", NAVY, LIGHT_BG)
-        drawKpiBox(c, M + cardW + 9f, y, cardW, "MASTER TAILORS", "${rows.size}", "Active in report", GOLD_DARK, GOLD_BG)
+        drawKpiBox(c, M, y, cardW, "TOTAL PIECES", "$totalPieces PCS", "Done: $totalDone · Pending: $totalPending", NAVY, LIGHT_BG)
+        drawKpiBox(c, M + cardW + 9f, y, cardW, "STYLE SPLIT", "AR:$totalAr · KW:$totalKw", "${rows.size} active tailors", GOLD_DARK, GOLD_BG)
         drawKpiBox(c, M + (cardW + 9f) * 2, y, cardW, "TOTAL WAGES", AtelierLogic.formatMoney(totalWages, cur), "Payable for $periodLabel", EMERALD, EMERALD_BG)
         y += 74f
 
@@ -566,15 +568,16 @@ object PdfReportsEngine {
                 y = drawTailorTableHeader(c, y)
             }
             if (idx % 2 == 1) c.drawRect(RectF(M, y, W - M, y + 26f), fill(LIGHT_BG))
-            c.drawText(r.tailorName.substringBefore(" (").take(22), M + 8f, y + 16f, p(NAVY, 9.5f, bold = true))
-            c.drawText("${r.totalPieces}", M + 186f, y + 16f, p(NAVY, 9f, bold = true, mono = true, align = Paint.Align.CENTER))
-            c.drawText("${r.arabicPieces}", M + 226f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
-            c.drawText("${r.kuwaitiPieces}", M + 264f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
-            c.drawText("${r.bathCount}", M + 306f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
-            c.drawText("${r.outStitchCount}", M + 350f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
-            c.drawText("${r.over48Count}", M + 392f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
-            c.drawText("${r.handCuffCount}", M + 436f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
-            c.drawText(AtelierLogic.formatMoney(r.totalWages, cur), W - M - 8f, y + 16f, p(EMERALD, 9.5f, bold = true, mono = true, align = Paint.Align.RIGHT))
+            c.drawText(r.tailorName.substringBefore(" (").take(20), M + 8f, y + 16f, p(NAVY, 9.2f, bold = true))
+            c.drawText("${r.completedPieces}", M + 158f, y + 16f, p(EMERALD, 9f, bold = true, mono = true, align = Paint.Align.CENTER))
+            c.drawText("${r.pendingPieces}", M + 196f, y + 16f, p(CRIMSON, 9f, mono = true, align = Paint.Align.CENTER))
+            c.drawText("${r.totalPieces}", M + 234f, y + 16f, p(NAVY, 9f, bold = true, mono = true, align = Paint.Align.CENTER))
+            c.drawText("${r.arabicPieces}", M + 272f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
+            c.drawText("${r.kuwaitiPieces}", M + 308f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
+            c.drawText("${r.bathCount}", M + 344f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
+            c.drawText("${r.outStitchCount}", M + 382f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
+            c.drawText("${r.over48Count}", M + 418f, y + 16f, p(SLATE, 8.5f, mono = true, align = Paint.Align.CENTER))
+            c.drawText(AtelierLogic.formatMoney(r.totalWages, cur), W - M - 8f, y + 16f, p(EMERALD, 9.2f, bold = true, mono = true, align = Paint.Align.RIGHT))
             c.drawLine(M, y + 26f, W - M, y + 26f, stroke(Color.parseColor("#E2E8F0"), 0.6f))
             y += 26f
         }
@@ -582,7 +585,9 @@ object PdfReportsEngine {
         // Totals Bar
         c.drawRoundRect(RectF(M, y + 6f, W - M, y + 34f), 6f, 6f, fill(NAVY))
         c.drawText("TOTAL PAYABLE", M + 10f, y + 24f, p(Color.WHITE, 9.5f, bold = true))
-        c.drawText("$totalPieces", M + 186f, y + 24f, p(GOLD, 9.5f, bold = true, mono = true, align = Paint.Align.CENTER))
+        c.drawText("$totalDone", M + 158f, y + 24f, p(Color.parseColor("#6EE7B7"), 9f, bold = true, mono = true, align = Paint.Align.CENTER))
+        c.drawText("$totalPending", M + 196f, y + 24f, p(Color.parseColor("#FCA5A5"), 9f, bold = true, mono = true, align = Paint.Align.CENTER))
+        c.drawText("$totalPieces", M + 234f, y + 24f, p(GOLD, 9.5f, bold = true, mono = true, align = Paint.Align.CENTER))
         c.drawText(AtelierLogic.formatMoney(totalWages, cur), W - M - 10f, y + 24f, p(Color.WHITE, 10.5f, bold = true, mono = true, align = Paint.Align.RIGHT))
         y += 52f
 
@@ -602,15 +607,16 @@ object PdfReportsEngine {
 
     private fun drawTailorTableHeader(c: Canvas, y: Float): Float {
         c.drawRoundRect(RectF(M, y, W - M, y + 24f), 5f, 5f, fill(NAVY))
-        c.drawText("MASTER TAILOR", M + 8f, y + 15f, p(Color.WHITE, 8f, bold = true))
-        c.drawText("PCS", M + 186f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.CENTER))
-        c.drawText("AR", M + 226f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.CENTER))
-        c.drawText("KW", M + 264f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.CENTER))
-        c.drawText("BATH", M + 306f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.CENTER))
-        c.drawText("OUT", M + 350f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.CENTER))
-        c.drawText("48+", M + 392f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.CENTER))
-        c.drawText("CUFF", M + 436f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.CENTER))
-        c.drawText("WAGES", W - M - 8f, y + 15f, p(Color.WHITE, 8f, bold = true, align = Paint.Align.RIGHT))
+        c.drawText("MASTER TAILOR", M + 8f, y + 15f, p(Color.WHITE, 7.8f, bold = true))
+        c.drawText("DONE", M + 158f, y + 15f, p(Color.parseColor("#6EE7B7"), 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("PEND", M + 196f, y + 15f, p(Color.parseColor("#FCA5A5"), 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("TOT", M + 234f, y + 15f, p(Color.WHITE, 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("AR", M + 272f, y + 15f, p(Color.WHITE, 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("KW", M + 308f, y + 15f, p(Color.WHITE, 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("BATH", M + 344f, y + 15f, p(Color.WHITE, 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("OUT", M + 382f, y + 15f, p(Color.WHITE, 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("48+", M + 418f, y + 15f, p(Color.WHITE, 7.8f, bold = true, align = Paint.Align.CENTER))
+        c.drawText("WAGES", W - M - 8f, y + 15f, p(Color.WHITE, 7.8f, bold = true, align = Paint.Align.RIGHT))
         return y + 26f
     }
 

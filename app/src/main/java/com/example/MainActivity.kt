@@ -455,7 +455,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onOpenSlip = vm::openPrintSlip,
                                     onLogCall = vm::logCall,
                                     onNewOrder = { vm.navigate(AtelierWorkspace.BESPOKE) },
-                                    onReorderOrder = vm::startReorderWithMeasurements
+                                    onReorderOrder = vm::startReorderWithMeasurements,
+                                    onTogglePieceCompleted = vm::toggleOrderPieceCompleted
                                 )
                                 AtelierWorkspace.KOT -> KotScreen(
                                     db = state.db,
@@ -474,7 +475,9 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                             order
                                         }
                                         vm.openPrintSlip(scopedOrder, tab)
-                                    }
+                                    },
+                                    onTogglePieceCompleted = vm::toggleOrderPieceCompleted,
+                                    onStepCompletedQty = vm::stepOrderItemCompletedQty
                                 )
                                 AtelierWorkspace.CLIENTS -> ClientsScreen(
                                     db = state.db,

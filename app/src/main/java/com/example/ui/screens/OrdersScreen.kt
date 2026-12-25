@@ -94,7 +94,8 @@ fun OrdersScreen(
     onOpenSlip: (BespokeOrder, String) -> Unit,
     onLogCall: (String, String, String?, String, String) -> Unit,
     onNewOrder: () -> Unit = {},
-    onReorderOrder: (BespokeOrder) -> Unit = {}
+    onReorderOrder: (BespokeOrder) -> Unit = {},
+    onTogglePieceCompleted: (String, String, Int) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -371,7 +372,7 @@ fun OrdersScreen(
                 }
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Big Money Total + Balance Due
+                // Big Money Total + Discount + Balance Due
                 Text(
                     AtelierLogic.formatMoney(order.totalAmount, db.settings.currency),
                     fontFamily = JetBrainsMonoFamily,
@@ -379,6 +380,16 @@ fun OrdersScreen(
                     fontSize = 20.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+                if (order.discountAmount > 0.0) {
+                    val discTag = AtelierLogic.formatDiscountTag(order.discountType, order.discountValue)
+                    Text(
+                        "Discount${if (discTag.isNotEmpty()) " ($discTag)" else ""}: -${AtelierLogic.formatMoney(order.discountAmount, db.settings.currency)}",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = EmeraldSuccess
+                    )
+                }
                 Text(
                     if (bal > 0.01) "Balance ${AtelierLogic.formatMoney(bal, db.settings.currency)}" else "Paid in Full",
                     fontFamily = JetBrainsMonoFamily,
@@ -386,45 +397,160 @@ fun OrdersScreen(
                     fontWeight = FontWeight.SemiBold,
                     color = if (bal > 0.01) CrimsonError else EmeraldSuccess
                 )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // Overall Order Piece Progress Bar
+                val orderTotalPcs = AtelierLogic.orderTotalPieces(order)
+                val orderDonePcs = AtelierLogic.orderCompletedPieces(order)
+                val orderFrac = if (orderTotalPcs > 0) (orderDonePcs.toFloat() / orderTotalPcs.toFloat()).coerceIn(0f, 1f) else 0f
+                val allOrderDone = orderDonePcs >= orderTotalPcs && orderTotalPcs > 0
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Piece Progress",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (allOrderDone) EmeraldSuccess.copy(alpha = 0.14f) else AmberHighlight.copy(alpha = 0.14f)
+                    ) {
+                        Text(
+                            "$orderDonePcs / $orderTotalPcs Done",
+                            fontFamily = JetBrainsMonoFamily,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (allOrderDone) EmeraldSuccess else AmberHighlight,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(orderFrac)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(if (allOrderDone) EmeraldSuccess else BurnishedGold)
+                    )
+                }
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Piece summary box matching screenshot #7
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Piece summary box with individual piece completion chips (P1, P2, ... PN)
+                val canTogglePieces = order.status != OrderStatuses.REFUNDED && order.status != OrderStatuses.CANCELLED && order.status != OrderStatuses.DELIVERED
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     order.items.forEach { item ->
                         val dotColor = try {
                             Color(android.graphics.Color.parseColor(item.spec.fabricColorHex))
                         } catch (_: Exception) {
                             Color.White
                         }
+                        val qty = item.spec.quantity.coerceAtLeast(1)
+                        val doneNums = if (order.status == OrderStatuses.READY || order.status == OrderStatuses.DELIVERED) {
+                            (1..qty).toSet()
+                        } else {
+                            AtelierLogic.effectiveCompletedPieceNumbers(item.spec)
+                        }
+                        val itemAllDone = doneNums.size >= qty
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, if (itemAllDone) EmeraldSuccess.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(28.dp)
-                                        .clip(CircleShape)
-                                        .background(dotColor)
-                                        .border(1.dp, Color(0xFFCBD5E1), CircleShape)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        "${item.spec.style} × ${item.spec.quantity}",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(dotColor)
+                                            .border(1.dp, Color(0xFFCBD5E1), CircleShape)
                                     )
-                                    Text(
-                                        "${item.spec.fabric} · ${item.spec.assignedTailor.ifBlank { "Unassigned" }.substringBefore(" (")}",
-                                        fontSize = 11.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "${item.spec.style} × $qty",
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 13.sp
+                                        )
+                                        Text(
+                                            "${item.spec.fabric} · ${item.spec.assignedTailor.ifBlank { "Unassigned" }.substringBefore(" (")}",
+                                            fontSize = 11.5.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(8.dp),
+                                        color = if (itemAllDone) EmeraldSuccess.copy(alpha = 0.14f) else NavyObsidian.copy(alpha = 0.08f)
+                                    ) {
+                                        Text(
+                                            "${doneNums.size}/$qty",
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (itemAllDone) EmeraldSuccess else NavyObsidian,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        )
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    (1..qty).forEach { pNum ->
+                                        val isDone = doneNums.contains(pNum)
+                                        Surface(
+                                            onClick = {
+                                                if (canTogglePieces) onTogglePieceCompleted(order.id, item.spec.id, pNum)
+                                            },
+                                            shape = RoundedCornerShape(8.dp),
+                                            color = if (isDone) EmeraldSuccess else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (isDone) EmeraldSuccess else MaterialTheme.colorScheme.outline
+                                            ),
+                                            modifier = Modifier
+                                                .height(34.dp)
+                                                .testTag("order_piece_${order.id}_${item.spec.id}_$pNum")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                if (isDone) {
+                                                    Icon(
+                                                        Icons.Default.CheckCircle,
+                                                        contentDescription = null,
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(13.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    "P$pNum",
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isDone) Color.White else MaterialTheme.colorScheme.onSurface
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

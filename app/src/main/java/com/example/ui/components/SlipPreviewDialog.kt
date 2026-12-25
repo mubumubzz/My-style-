@@ -225,7 +225,11 @@ fun SlipPreviewDialog(
                         HorizontalDivider(color = Color(0xFFE2E8F0))
                         SlipAmountRow("Subtotal", AtelierLogic.formatMoney(order.subtotal, settings.currency))
                         if (order.discountAmount > 0) {
-                            SlipAmountRow("Discount", "-${AtelierLogic.formatMoney(order.discountAmount, settings.currency)}")
+                            val dTag = AtelierLogic.formatDiscountTag(order.discountType, order.discountValue)
+                            SlipAmountRow(
+                                "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}",
+                                "-${AtelierLogic.formatMoney(order.discountAmount, settings.currency)}"
+                            )
                         }
                         SlipAmountRow("Total (incl. 5% VAT)", AtelierLogic.formatMoney(order.totalAmount, settings.currency), bold = true)
                         SlipAmountRow("VAT Included (5%)", AtelierLogic.formatMoney(order.vatAmount, settings.currency))
@@ -391,8 +395,10 @@ fun SlipPreviewDialog(
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                val itemQty = s.quantity.coerceAtLeast(1)
+                                val itemDone = AtelierLogic.effectiveCompletedQty(s)
                                 Text(
-                                    "Piece #${idx + 1}: ${s.style} · ${s.finishStyle} · ${s.quantity} PCS",
+                                    "Piece #${idx + 1}: ${s.style} · ${s.finishStyle} · $itemQty PCS · Done: $itemDone/$itemQty",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = NavyObsidian,
                                     fontWeight = FontWeight.Bold

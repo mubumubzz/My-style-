@@ -69,6 +69,7 @@ import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonError
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldDark
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.NavyObsidian
 import com.example.util.PdfReportType
@@ -312,18 +313,41 @@ fun DashboardScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         tailorReport.forEach { r ->
+                            val pct = if (r.totalPieces > 0) (r.completedPieces.toFloat() / r.totalPieces.toFloat()).coerceIn(0f, 1f) else 0f
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 shape = RoundedCornerShape(14.dp),
                                 color = Color.White,
                                 border = BorderStroke(1.dp, Color(0xFFE6ECF4))
                             ) {
-                                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column {
-                                        Text(r.tailorName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                                        MonoText("${r.totalPieces} pc${if (r.totalPieces == 1) "" else "s"}", fontSize = 12, color = GoldDark)
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(r.tailorName, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                            Text(
+                                                "Done: ${r.completedPieces} / ${r.totalPieces} pcs · Pending: ${r.pendingPieces}",
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (r.pendingPieces == 0 && r.totalPieces > 0) EmeraldSuccess else GoldDark
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            MonoText(AtelierLogic.formatMoney(r.totalWages, db.settings.currency), fontSize = 13, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "Earned: ${AtelierLogic.formatCompactMoney(r.completedWages, db.settings.currency)}",
+                                                fontSize = 10.sp,
+                                                color = EmeraldSuccess
+                                            )
+                                        }
                                     }
-                                    MonoText(AtelierLogic.formatMoney(r.totalWages, db.settings.currency), fontSize = 14)
+                                    Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFEDF2F7))) {
+                                        Box(modifier = Modifier.fillMaxWidth(pct).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(if (r.pendingPieces == 0 && r.totalPieces > 0) EmeraldSuccess else BurnishedGold))
+                                    }
                                 }
                             }
                         }
@@ -360,18 +384,46 @@ fun DashboardScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         tailorReport.forEach { r ->
+                            val pct = if (r.totalPieces > 0) (r.completedPieces.toFloat() / r.totalPieces.toFloat()).coerceIn(0f, 1f) else 0f
                             Surface(
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color.White,
                                 border = BorderStroke(1.dp, Color(0xFFE6ECF4))
                             ) {
-                                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(r.tailorName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text("Total ${r.totalPieces} · AR:${r.arabicPieces} · KW:${r.kuwaitiPieces} · Bath:${r.bathCount} · 48+:${r.over48Count}", fontSize = 11.sp, color = MutedSlate)
+                                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(r.tailorName, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                            Text(
+                                                "Stitched: ${r.completedPieces} / ${r.totalPieces} pcs · Pending: ${r.pendingPieces}",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (r.pendingPieces == 0 && r.totalPieces > 0) EmeraldSuccess else GoldDark
+                                            )
+                                            Text(
+                                                "AR:${r.arabicPieces} · KW:${r.kuwaitiPieces} · Bath:${r.bathCount} · 48+:${r.over48Count}",
+                                                fontSize = 10.5.sp,
+                                                color = MutedSlate
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            MonoText(AtelierLogic.formatMoney(r.totalWages, db.settings.currency), fontSize = 13, color = NavyObsidian, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "Done: ${AtelierLogic.formatCompactMoney(r.completedWages, db.settings.currency)}",
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = EmeraldSuccess
+                                            )
+                                        }
                                     }
-                                    MonoText(AtelierLogic.formatMoney(r.totalWages, db.settings.currency), fontSize = 14, color = EmeraldSuccess)
+                                    Box(modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFFEDF2F7))) {
+                                        Box(modifier = Modifier.fillMaxWidth(pct).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(if (r.pendingPieces == 0 && r.totalPieces > 0) EmeraldSuccess else BurnishedGold))
+                                    }
                                 }
                             }
                         }
