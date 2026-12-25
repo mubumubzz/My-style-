@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
@@ -68,6 +69,7 @@ fun SheetsScreen(
     onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
     onTestWebhook: (String) -> Unit,
     onSyncOrders: (String) -> Unit,
+    onPullWebhook: (String) -> Unit = {},
     onShowToast: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -103,8 +105,8 @@ fun SheetsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Auto-backup new orders", style = MaterialTheme.typography.bodyMedium)
-                        Text("Automatically push when saving a bespoke order", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Auto-sync all updates", style = MaterialTheme.typography.bodyMedium)
+                        Text("Automatically saves orders, POS, settings & logo to Google Sheet", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = db.settings.autoWebhookBackup,
@@ -123,15 +125,25 @@ fun SheetsScreen(
                         Text("Test Ping")
                     }
                     GoldPrimaryButton(
-                        text = if (isSyncing) "Syncing..." else "Sync All (${db.orders.size})",
+                        text = if (isSyncing) "Syncing..." else "Push Full Sync",
                         onClick = { onSyncOrders(webhookUrl) },
                         enabled = !isSyncing,
-                        modifier = Modifier.weight(1.2f),
+                        modifier = Modifier.weight(1.25f),
                         leadingIcon = {
                             if (isSyncing) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                             else Icon(Icons.Default.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { onPullWebhook(webhookUrl) },
+                    enabled = !isSyncing,
+                    modifier = Modifier.fillMaxWidth().height(48.dp)
+                ) {
+                    Icon(Icons.Default.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Pull / Restore from Google Sheet (Android ↔ HTML)")
                 }
                 if (db.settings.lastWebhookStatus.isNotBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -261,7 +273,7 @@ fun SheetsScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "1. Open Google Sheet → Extensions → Apps Script\n2. Paste all code below into Code.gs & Save\n3. Deploy → New deployment → Web app → Execute as: Me → Who has access: Anyone",
+                    text = "1. Open Google Sheet → Extensions → Apps Script\n2. Replace all code in Code.gs with the script below & Save\n3. New URL: Deploy → New deployment → Web app → Execute as: Me → Anyone\n4. Existing URL: Deploy → Manage deployments → Edit → New version → Deploy\n(This enables two-way auto-sync of Orders, POS, Logo & Settings between Android and HTML.)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

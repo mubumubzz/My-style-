@@ -83,7 +83,8 @@ fun KotScreen(
     onUpdateItemStatus: (String, String, String) -> Unit,
     onOpenKotSlip: (BespokeOrder, String) -> Unit,
     onTogglePieceCompleted: (String, String, Int) -> Unit = { _, _, _ -> },
-    onStepCompletedQty: (String, String, Int) -> Unit = { _, _, _ -> }
+    onStepCompletedQty: (String, String, Int) -> Unit = { _, _, _ -> },
+    showTailorStatsAndWages: Boolean = true
 ) {
     var stageFilter by remember { mutableStateOf("All Active") }
     var tailorFilter by remember { mutableStateOf("All Master Tailors") }
@@ -190,7 +191,7 @@ fun KotScreen(
                         options = listOf("All Master Tailors") + db.tailors.map { it.name },
                         onSelect = { tailorFilter = it }
                     )
-                    if (tailorStats.isNotEmpty()) {
+                    if (showTailorStatsAndWages && tailorStats.isNotEmpty()) {
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -393,8 +394,13 @@ fun KotScreen(
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("${s.fabric} — ${s.fabricColorName} (#${s.fabricColorNumber})", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                                val tailorLabel = if (showTailorStatsAndWages || isTailorLocked) {
+                                    "Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} (AED ${unitWage.toInt()}/pc × ${s.quantity} = Total AED ${(unitWage * s.quantity).toInt()})"
+                                } else {
+                                    "Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }}"
+                                }
                                 Text(
-                                    "${s.fabricMeters} · ${s.fabricSource} · Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} (AED ${unitWage.toInt()}/pc × ${s.quantity} = Total AED ${(unitWage * s.quantity).toInt()})",
+                                    "${s.fabricMeters} · ${s.fabricSource} · $tailorLabel",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MutedSlate
                                 )

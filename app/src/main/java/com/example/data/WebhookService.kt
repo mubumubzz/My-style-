@@ -11,12 +11,18 @@ import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
 data class WebhookResult(val ok: Boolean, val message: String)
+data class PullStateResult(
+    val ok: Boolean,
+    val message: String,
+    val dbJson: String? = null,
+    val updatedAt: String? = null
+)
 
 object WebhookService {
     private val client = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(25, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
@@ -26,7 +32,8 @@ object WebhookService {
         webhookUrl: String,
         event: String,
         orders: List<BespokeOrder>,
-        shopName: String
+        shopName: String,
+        dbJson: String? = null
     ): WebhookResult = withContext(Dispatchers.IO) {
         val url = webhookUrl.trim()
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
@@ -88,6 +95,9 @@ object WebhookService {
                 put("sentAt", nowIso())
                 put("orderCount", orders.size)
                 put("rows", rows)
+                if (!dbJson.isNullOrBlank()) {
+                    put("dbJson", dbJson)
+                }
             }
             val req = Request.Builder()
                 .url(url)
@@ -95,10 +105,10 @@ object WebhookService {
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful || resp.code in 200..399) {
-                    val msg = if (event == "test_ping") {
-                        "Webhook connected! Ping accepted (${resp.code})."
-                    } else {
-                        "Sent ${rows.length()} row(s) to Google Sheets webhook."
+                    val msg = when {
+                        event == "test_ping" -> "Webhook connected! Ping accepted (${resp.code})."
+                        !dbJson.isNullOrBlank() -> "Synced full backup (${orders.size} orders + logo + settings) to Google Sheet."
+                        else -> "Sent ${rows.length()} row(s) to Google Sheets webhook."
                     }
                     WebhookResult(true, msg)
                 } else {
@@ -107,6 +117,46 @@ object WebhookService {
             }
         } catch (e: Exception) {
             WebhookResult(false, "Sync failed: ${e.message ?: "Check URL & connection"}")
+        }
+    }
+
+    suspend fun pullFullState(webhookUrl: String): PullStateResult = withContext(Dispatchers.IO) {
+        val url = webhookUrl.trim()
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            return@withContext PullStateResult(false, "Enter a valid http:// or https:// webhook URL.")
+        }
+        try {
+            val req = Request.Builder().url(url).get().build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return@withContext PullStateResult(false, "Pull failed: HTTP ${resp.code}.")
+                }
+                val body = resp.body?.string().orEmpty()
+                if (body.isBlank()) {
+                    return@withContext PullStateResult(false, "Empty response from Google Sheet.")
+                }
+                val obj = JSONObject(body)
+                if (!obj.optBoolean("ok", false)) {
+                    return@withContext PullStateResult(false, obj.optString("error", "Apps Script returned error."))
+                }
+                val hasState = obj.optBoolean("hasState", false)
+                val dbJson = obj.optString("dbJson", "")
+                val updatedAt = obj.optString("updatedAt", "")
+                if (!hasState || dbJson.isBlank()) {
+                    return@withContext PullStateResult(
+                        false,
+                        "No cloud backup found yet. Push Full Backup first (and make sure Apps Script is redeployed with the latest code)."
+                    )
+                }
+                PullStateResult(
+                    ok = true,
+                    message = "Pulled latest backup from Google Sheet${if (updatedAt.isNotBlank()) " ($updatedAt)" else ""}.",
+                    dbJson = dbJson,
+                    updatedAt = updatedAt
+                )
+            }
+        } catch (e: Exception) {
+            PullStateResult(false, "Pull failed: ${e.message ?: "Check URL & internet"}")
         }
     }
 }

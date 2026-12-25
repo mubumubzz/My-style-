@@ -56,14 +56,11 @@ object PdfPrintEngine {
         context: Context,
         order: BespokeOrder,
         settings: ShopSettings,
-        tab: String
+        tab: String,
+        showTailorWages: Boolean = true
     ): PdfDocument {
         val doc = PdfDocument()
-        val logo = try {
-            BitmapFactory.decodeResource(context.resources, R.drawable.img_my_style_icon)
-        } catch (_: Exception) {
-            null
-        }
+        val logo = LogoHelper.loadShopLogoBitmap(context, settings)
         var pageNum = 1
         when (tab.uppercase()) {
             "INVOICE" -> {
@@ -85,7 +82,7 @@ object PdfPrintEngine {
                 } else {
                     items.forEachIndexed { idx, item ->
                         val page = doc.startPage(PdfDocument.PageInfo.Builder(A3_WIDTH, A3_HEIGHT, pageNum++).create())
-                        drawKotA3(page.canvas, order, item, idx + 1, items.size, settings, logo)
+                        drawKotA3(page.canvas, order, item, idx + 1, items.size, settings, logo, showTailorWages)
                         doc.finishPage(page)
                     }
                 }
@@ -102,7 +99,7 @@ object PdfPrintEngine {
 
                 order.items.forEachIndexed { idx, item ->
                     val kotPage = doc.startPage(PdfDocument.PageInfo.Builder(A3_WIDTH, A3_HEIGHT, pageNum++).create())
-                    drawKotA3(kotPage.canvas, order, item, idx + 1, order.items.size, settings, logo)
+                    drawKotA3(kotPage.canvas, order, item, idx + 1, order.items.size, settings, logo, showTailorWages)
                     doc.finishPage(kotPage)
                 }
             }
@@ -165,7 +162,8 @@ object PdfPrintEngine {
         context: Context,
         order: BespokeOrder,
         settings: ShopSettings,
-        tab: String
+        tab: String,
+        showTailorWages: Boolean = true
     ) {
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
         val isA3 = tab.uppercase() == "KOT"
@@ -202,7 +200,7 @@ object PdfPrintEngine {
                 cancellationSignal: CancellationSignal?,
                 callback: WriteResultCallback
             ) {
-                val doc = buildOrderPdf(context, order, settings, tab)
+                val doc = buildOrderPdf(context, order, settings, tab, showTailorWages)
                 try {
                     FileOutputStream(destination.fileDescriptor).use { out ->
                         doc.writeTo(out)
@@ -277,14 +275,15 @@ object PdfPrintEngine {
         context: Context,
         order: BespokeOrder,
         settings: ShopSettings,
-        tab: String
+        tab: String,
+        showTailorWages: Boolean = true
     ): Boolean {
         return try {
             val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
             val safeInv = order.invoiceNo.replace(Regex("[^A-Za-z0-9_-]"), "")
             val paper = if (tab.uppercase() == "KOT") "A3" else "A4"
             val file = File(dir, "${safeInv}_${tab.uppercase()}_${paper}.pdf")
-            val doc = buildOrderPdf(context, order, settings, tab)
+            val doc = buildOrderPdf(context, order, settings, tab, showTailorWages)
             FileOutputStream(file).use { out -> doc.writeTo(out) }
             doc.close()
 
@@ -564,7 +563,8 @@ object PdfPrintEngine {
         pieceIndex: Int,
         pieceCount: Int,
         settings: ShopSettings,
-        logo: Bitmap?
+        logo: Bitmap?,
+        showTailorWages: Boolean = true
     ) {
         val s = item.spec
         val m = item.measurements
@@ -611,7 +611,9 @@ object PdfPrintEngine {
 
         c.drawText("MASTER TAILOR", A3_WIDTH - margin - 20f, y + 24f, paint(GOLD_DARK, 11f, bold = true).apply { textAlign = Paint.Align.RIGHT })
         c.drawText(s.assignedTailor.ifBlank { "Unassigned" }.substringBefore(" ("), A3_WIDTH - margin - 20f, y + 54f, paint(NAVY, 20f, bold = true).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText("Rate: ${settings.currency} ${"%.0f".format(s.tailorPieceRate)}/pc", A3_WIDTH - margin - 20f, y + 78f, paint(SLATE, 13f).apply { textAlign = Paint.Align.RIGHT })
+        if (showTailorWages) {
+            c.drawText("Rate: ${settings.currency} ${"%.0f".format(s.tailorPieceRate)}/pc", A3_WIDTH - margin - 20f, y + 78f, paint(SLATE, 13f).apply { textAlign = Paint.Align.RIGHT })
+        }
         y += 116f
 
         // Cut conversion warning banner if needed

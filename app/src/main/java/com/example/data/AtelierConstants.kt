@@ -341,37 +341,62 @@ object AtelierConstants {
 
     val APPS_SCRIPT_SNIPPET = """
 // Paste this entire code into your Google Sheet:
-// Extensions -> Apps Script -> Code.gs -> Save -> Deploy -> New deployment -> Web app
-// Execute as: Me  |  Who has access: Anyone
+// Extensions -> Apps Script -> Code.gs -> Save
+// First time: Deploy -> New deployment -> Web app -> Execute as: Me | Who has access: Anyone
+// Updating existing URL: Deploy -> Manage deployments -> Edit -> New version -> Deploy
+
+var CHUNK_SIZE = 38000;
+var BACKUP_SHEET = 'StateBackup';
 
 function doPost(e) {
   try {
     var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var data = JSON.parse(raw);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('Orders') || ss.getActiveSheet();
 
+    if (data.event === 'test_ping') {
+      return jsonResponse({ ok: true, message: 'Connected to ' + ss.getName() });
+    }
+
+    // 1) Save full JSON snapshot (orders, POS, expenses, tailors, staff, logo, settings)
+    if (data.dbJson) {
+      var bSheet = ss.getSheetByName(BACKUP_SHEET) || ss.insertSheet(BACKUP_SHEET);
+      bSheet.clearContents();
+      var fullStr = String(data.dbJson);
+      var chunks = [];
+      for (var p = 0; p < fullStr.length; p += CHUNK_SIZE) {
+        chunks.push([chunks.length + 1, fullStr.substring(p, p + CHUNK_SIZE)]);
+      }
+      bSheet.getRange(1, 1, 1, 3).setValues([['UpdatedAt', data.sentAt || new Date().toISOString(), chunks.length]]);
+      if (chunks.length > 0) {
+        bSheet.getRange(2, 1, chunks.length, 2).setValues(chunks);
+      }
+    }
+
+    // 2) Update human-readable Orders sheet rows
+    var sheet = ss.getSheetByName('Orders') || ss.getActiveSheet();
     var headers = [
       'Sent At', 'Event', 'Invoice', 'Piece #', 'Order Date', 'Due Date',
       'Status', 'Customer Name', 'Mobile / WhatsApp', 'Style', 'Finish',
       'Size Type', 'Qty', 'Collar', 'Placket', 'Chest Pocket',
       'Fabric', 'Color', 'Assigned Tailor',
       'Line Total', 'Order Total', 'Advance Paid', 'Balance Due',
-      'Length', 'Shoulder', 'Chest', 'Waist', 'Hip', 'Bottom',
-      'Sleeve', 'Armhole', 'Elbow', 'Cuff', 'Neck', 'Placket Len', 'Notes'
+      'Length', 'Shoulder', 'Body', 'Hip', 'Bottom',
+      'Hand Len', 'Righal', 'Hand Open', 'Neck', 'Neck Total', 'Seat', 'Body Full', 'Notes'
     ];
 
-    if (sheet.getLastRow() === 0) {
+    var rows = data.rows || [];
+    if (data.event === 'full_sync' && rows.length >= 0) {
+      sheet.clearContents();
+      sheet.appendRow(headers);
+      sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
+      sheet.setFrozenRows(1);
+    } else if (sheet.getLastRow() === 0) {
       sheet.appendRow(headers);
       sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
       sheet.setFrozenRows(1);
     }
 
-    if (data.event === 'test_ping') {
-      return jsonResponse({ ok: true, message: 'Connected to ' + ss.getName() });
-    }
-
-    var rows = data.rows || [];
     var output = [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
@@ -402,15 +427,15 @@ function doPost(e) {
         r.length || '',
         r.shoulder || '',
         r.chest || '',
-        r.waist || '',
         r.hip || '',
         r.bottom || '',
         r.sleeve || '',
         r.armhole || '',
-        r.elbow || '',
         r.cuff || '',
         r.neck || '',
-        r.placketLength || '',
+        r.neckTotal || '',
+        r.seat || '',
+        r.bodyFull || '',
         r.notes || ''
       ]);
     }
@@ -420,14 +445,31 @@ function doPost(e) {
       sheet.getRange(startRow, 1, output.length, headers.length).setValues(output);
     }
 
-    return jsonResponse({ ok: true, rows: output.length });
+    return jsonResponse({ ok: true, rows: output.length, savedBackup: !!data.dbJson, updatedAt: data.sentAt || new Date().toISOString() });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }
 }
 
-function doGet() {
-  return jsonResponse({ ok: true, service: 'MY STYLE Kandoora Webhook Active' });
+function doGet(e) {
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var bSheet = ss.getSheetByName(BACKUP_SHEET);
+    if (!bSheet || bSheet.getLastRow() < 2) {
+      return jsonResponse({ ok: true, hasState: false, service: 'MY STYLE Kandoora Webhook Active' });
+    }
+    var meta = bSheet.getRange(1, 1, 1, 3).getValues()[0];
+    var updatedAt = String(meta[1] || '');
+    var chunkCount = Number(meta[2] || (bSheet.getLastRow() - 1));
+    var values = bSheet.getRange(2, 2, Math.max(0, chunkCount), 1).getValues();
+    var assembled = '';
+    for (var i = 0; i < values.length; i++) {
+      assembled += String(values[i][0] || '');
+    }
+    return jsonResponse({ ok: true, hasState: assembled.length > 2, updatedAt: updatedAt, dbJson: assembled });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err) });
+  }
 }
 
 function jsonResponse(obj) {

@@ -66,6 +66,36 @@ data class TailorMonthlyRow(
 )
 
 object AtelierLogic {
+    fun isOwnerOrManager(staff: StaffMember?): Boolean {
+        val r = staff?.role?.lowercase()?.trim() ?: return true
+        return r == "owner" || r == "manager"
+    }
+
+    fun isTailorUser(staff: StaffMember?): Boolean =
+        staff?.role?.lowercase()?.trim() == "tailor"
+
+    fun canViewFinancials(staff: StaffMember?): Boolean =
+        isOwnerOrManager(staff)
+
+    fun canViewTailorStatsAndWages(staff: StaffMember?): Boolean =
+        isOwnerOrManager(staff)
+
+    fun canAccessWorkspace(staff: StaffMember?, workspace: AtelierWorkspace): Boolean = when {
+        isTailorUser(staff) -> workspace == AtelierWorkspace.KOT
+        isOwnerOrManager(staff) -> true
+        else -> workspace != AtelierWorkspace.DASHBOARD &&
+            workspace != AtelierWorkspace.SHEETS &&
+            workspace != AtelierWorkspace.SETTINGS
+    }
+
+    fun roleBadgeLabel(role: String): String = when (role.lowercase().trim()) {
+        "owner" -> "OWNER"
+        "manager" -> "MANAGER"
+        "tailor" -> "TAILOR"
+        "stylist", "staff", "shopper" -> "SHOP STAFF"
+        else -> role.uppercase()
+    }
+
     fun uid(prefix: String = "id"): String =
         "$prefix-${UUID.randomUUID().toString().take(8)}"
 

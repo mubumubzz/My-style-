@@ -24,7 +24,7 @@ fun createSeedDatabase(): AtelierDatabase {
         staff = listOf(
             StaffMember("st1", "Rashid Al Mansoori", "owner", "Atelier Owner", "1234", "RM"),
             StaffMember("st2", "Faisal Kareem", "manager", "Floor Manager", "2222", "FK"),
-            StaffMember("st3", "Nabeel Hassan", "stylist", "Master Measurer", "3333", "NH"),
+            StaffMember("st3", "Nabeel Hassan", "stylist", "Shop Staff (Entry Only)", "3333", "NH"),
             StaffMember("st4", "Master Raheem", "tailor", "Tailor (Assigned Only)", "4444", "TR", "Master Raheem (معلم رحيم)"),
             StaffMember("st5", "Master Saleem", "tailor", "Tailor (Assigned Only)", "5555", "TS", "Master Saleem (معلم سليم)")
         ),

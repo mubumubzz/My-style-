@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -77,6 +79,8 @@ import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.NavyObsidian
 import com.example.util.HtmlExportEngine
+import com.example.util.LogoHelper
+import com.example.util.ShopLogoImage
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -112,6 +116,19 @@ fun SettingsScreen(
             val html = HtmlExportEngine.buildOrdersReportHtml(db)
             val ok = HtmlExportEngine.writeHtmlToUri(context, uri, html)
             onShowToast(if (ok) "Saved ${HtmlExportEngine.ORDERS_REPORT_FILENAME}" else "Could not save HTML report.")
+        }
+    }
+    val pickLogoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val encoded = LogoHelper.encodePickedLogoToDataUrl(context, uri)
+            if (encoded != null) {
+                onUpdateSettings { it.copy(logoBase64 = encoded) }
+                onShowToast("Shop logo updated! Synced for App, PDF & HTML.")
+            } else {
+                onShowToast("Could not read selected image.")
+            }
         }
     }
     var shopName by remember(db.settings.name) { mutableStateOf(db.settings.name) }
@@ -244,7 +261,7 @@ fun SettingsScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("Require Staff PIN on launch", style = MaterialTheme.typography.bodyMedium)
-                        Text("Demo PINs: 1234 Owner · 2222 Mgr · 3333 Stylist · 4444 Raheem · 5555 Saleem", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Demo PINs: 1234 Owner · 2222 Mgr · 3333 Shop Staff · 4444 Raheem · 5555 Saleem", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = db.settings.pinLockEnabled, onCheckedChange = { p -> onUpdateSettings { it.copy(pinLockEnabled = p) } })
                 }
@@ -263,7 +280,7 @@ fun SettingsScreen(
         item {
             SectionHeader(
                 "Users & Login Accounts",
-                "${db.staff.size} users · Tailor accounts see only assigned KOT jobs",
+                "Owner/Manager: Full + Financials & Tailor Wages · Shop Staff: Entry only · Tailor: Assigned KOT only",
                 trailing = {
                     OutlinedButton(
                         onClick = {
@@ -346,7 +363,7 @@ fun SettingsScreen(
                                     color = if (isTailorRole) BurnishedGold.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerHigh
                                 ) {
                                     Text(
-                                        text = member.role.uppercase(),
+                                        text = AtelierLogic.roleBadgeLabel(member.role),
                                         fontSize = 9.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isTailorRole) NavyObsidian else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -389,6 +406,61 @@ fun SettingsScreen(
                                     contentDescription = "Delete user ${member.name}",
                                     tint = CrimsonError
                                 )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            AtelierCard {
+                Text("Shop Logo (App, PDF & HTML Sync)", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                    ) {
+                        ShopLogoImage(
+                            settings = db.settings,
+                            contentDescription = "Current shop logo",
+                            modifier = Modifier.size(64.dp).padding(6.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (db.settings.logoBase64.isNotBlank()) "Custom logo active (syncs with Google Sheet & HTML)"
+                            else "Using default MY STYLE emblem",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GoldPrimaryButton(
+                                text = "Update Logo",
+                                onClick = {
+                                    pickLogoLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                },
+                                modifier = Modifier.weight(1f).testTag("upload_logo_button"),
+                                leadingIcon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                            )
+                            if (db.settings.logoBase64.isNotBlank()) {
+                                OutlinedButton(
+                                    onClick = {
+                                        onUpdateSettings { it.copy(logoBase64 = "") }
+                                        onShowToast("Logo reset to default.")
+                                    },
+                                    modifier = Modifier.height(48.dp)
+                                ) {
+                                    Text("Reset")
+                                }
                             }
                         }
                     }
@@ -583,7 +655,7 @@ fun SettingsScreen(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             listOf(
                                 "tailor" to "Tailor",
-                                "stylist" to "Stylist",
+                                "stylist" to "Shop Staff",
                                 "manager" to "Manager",
                                 "owner" to "Owner"
                             ).forEach { (roleKey, label) ->
@@ -594,6 +666,15 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                        Text(
+                            when (newUserRole) {
+                                "owner", "manager" -> "Full access: Financials, Dashboard, Sheets, Tailor Wages & Settings."
+                                "stylist" -> "Entry only: Bespoke, Clients, POS, Orders & KOT. Cannot see Financials or Tailor Wages."
+                                else -> "Private view: Assigned KOT jobs, sizes & own stitched count only."
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                     if (newUserRole == "tailor") {
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -656,7 +737,7 @@ fun SettingsScreen(
                                 val roleLabel = when (newUserRole) {
                                     "owner" -> "Owner / Master"
                                     "manager" -> "Shop Manager"
-                                    "stylist" -> "Sales Stylist"
+                                    "stylist" -> "Shop Staff (Entry Only)"
                                     else -> "Tailor (Assigned Only)"
                                 }
                                 val linked = if (newUserRole == "tailor") {

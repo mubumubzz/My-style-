@@ -24,6 +24,8 @@ import com.example.data.WebhookService
 import com.example.data.createSeedDatabase
 import com.example.data.displayTimestamp
 import com.example.data.nowIso
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +55,9 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
 
     private val _uiState = MutableStateFlow(AtelierUiState())
     val uiState: StateFlow<AtelierUiState> = _uiState.asStateFlow()
+
+    private var autoSyncJob: Job? = null
+    private var suppressAutoSync = false
 
     val activeStaff: StaffMember?
         get() {
@@ -88,13 +93,41 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    private fun updateDb(transform: (AtelierDatabase) -> AtelierDatabase) {
+    private fun updateDb(triggerSync: Boolean = true, transform: (AtelierDatabase) -> AtelierDatabase) {
         val next = transform(_uiState.value.db)
         _uiState.update { it.copy(db = next) }
         viewModelScope.launch { repository.save(next) }
+        if (triggerSync && !suppressAutoSync && next.settings.autoWebhookBackup && next.settings.webhookUrl.isNotBlank()) {
+            scheduleAutoFullSync()
+        }
+    }
+
+    private fun scheduleAutoFullSync() {
+        autoSyncJob?.cancel()
+        autoSyncJob = viewModelScope.launch {
+            delay(2200)
+            val snapshot = _uiState.value.db
+            val url = snapshot.settings.webhookUrl.trim()
+            if (!snapshot.settings.autoWebhookBackup || url.isBlank()) return@launch
+            val json = repository.exportJson(snapshot)
+            val res = WebhookService.sendOrders(url, "full_sync", snapshot.orders, snapshot.settings.name, json)
+            updateDb(triggerSync = false) { prev ->
+                prev.copy(
+                    settings = prev.settings.copy(
+                        lastWebhookSyncIso = if (res.ok) nowIso() else prev.settings.lastWebhookSyncIso,
+                        lastWebhookStatus = if (res.ok) "Auto-synced ${nowIso().take(16).replace("T", " ")}" else res.message
+                    )
+                )
+            }
+        }
     }
 
     fun navigate(workspace: AtelierWorkspace) {
+        val staff = activeStaff
+        if (!AtelierLogic.canAccessWorkspace(staff, workspace)) {
+            showToast("Owner or Shop Manager access required.")
+            return
+        }
         _uiState.update { it.copy(workspace = workspace) }
     }
 
@@ -111,16 +144,16 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun unlockWithStaff(member: StaffMember) {
-        val dest = if (member.role == "tailor") AtelierWorkspace.KOT else AtelierWorkspace.BESPOKE
+        val dest = if (AtelierLogic.isTailorUser(member)) AtelierWorkspace.KOT else AtelierWorkspace.BESPOKE
         updateDb { it.copy(activeStaffId = member.id) }
         _uiState.update {
             it.copy(
                 isLocked = false,
                 workspace = dest,
-                toastMessage = if (member.role == "tailor") {
-                    "Tailor view: ${member.name}"
-                } else {
-                    "Welcome, ${member.name}"
+                toastMessage = when {
+                    AtelierLogic.isTailorUser(member) -> "Tailor view: ${member.name}"
+                    AtelierLogic.isOwnerOrManager(member) -> "Welcome, ${member.name} (${AtelierLogic.roleBadgeLabel(member.role)})"
+                    else -> "Shop Staff view: ${member.name}"
                 }
             )
         }
@@ -188,17 +221,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         if (settings.autoWebhookBackup && settings.webhookUrl.isNotBlank()) {
-            viewModelScope.launch {
-                val res = WebhookService.sendOrders(settings.webhookUrl, "new_order", listOf(order), settings.name)
-                updateDb { prev ->
-                    prev.copy(
-                        settings = prev.settings.copy(
-                            lastWebhookSyncIso = if (res.ok) nowIso() else prev.settings.lastWebhookSyncIso,
-                            lastWebhookStatus = res.message
-                        )
-                    )
-                }
-            }
+            scheduleAutoFullSync()
         }
     }
 
@@ -406,15 +429,17 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         showToast("Order settled & marked Delivered!")
     }
 
-    fun refundOrder(orderId: String, reason: String) {
+    fun refundOrder(orderId: String, amount: Double, reason: String) {
         updateDb { prev ->
             prev.copy(
                 orders = prev.orders.map { o ->
                     if (o.id == orderId) {
+                        val paid = o.advancePaid + o.balancePaid
+                        val safeRefund = if (amount >= 0.0) amount.coerceAtMost(o.totalAmount) else paid
                         o.copy(
                             status = OrderStatuses.REFUNDED,
-                            refundAmount = o.advancePaid + o.balancePaid,
-                            refundReason = reason,
+                            refundAmount = safeRefund,
+                            refundReason = reason.ifBlank { "Order refunded" },
                             refundedDateIso = nowIso().take(10)
                         )
                     } else o
@@ -422,6 +447,57 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         showToast("Order marked Refunded.")
+    }
+
+    fun cancelOrder(orderId: String, reason: String) {
+        updateDb { prev ->
+            prev.copy(
+                orders = prev.orders.map { o ->
+                    if (o.id == orderId) {
+                        o.copy(
+                            status = OrderStatuses.CANCELLED,
+                            refundReason = reason.ifBlank { "Order cancelled" },
+                            refundedDateIso = nowIso().take(10)
+                        )
+                    } else o
+                }
+            )
+        }
+        showToast("Order cancelled.")
+    }
+
+    fun cancelRetailSale(saleId: String, reason: String) {
+        updateDb { prev ->
+            val target = prev.retailSales.find { it.id == saleId } ?: return@updateDb prev
+            if (target.status == "Cancelled" || target.status == "Refunded") return@updateDb prev
+            prev.copy(
+                retailSales = prev.retailSales.map { s ->
+                    if (s.id == saleId) s.copy(status = "Cancelled", refundReason = reason.ifBlank { "Bill cancelled" }) else s
+                },
+                products = prev.products.map { p ->
+                    val line = target.items.find { it.productId == p.id }
+                    if (line != null) p.copy(stock = p.stock + line.qty) else p
+                }
+            )
+        }
+        showToast("Retail bill cancelled & stock restored.")
+    }
+
+    fun refundRetailSale(saleId: String, reason: String) {
+        updateDb { prev ->
+            val target = prev.retailSales.find { it.id == saleId } ?: return@updateDb prev
+            if (target.status == "Cancelled" || target.status == "Refunded") return@updateDb prev
+            prev.copy(
+                retailSales = prev.retailSales.map { s ->
+                    if (s.id == saleId) s.copy(status = "Refunded", refundReason = reason.ifBlank { "Customer refunded" }) else s
+                },
+                products = prev.products.map { p ->
+                    val line = target.items.find { it.productId == p.id }
+                    if (line != null) p.copy(stock = p.stock + line.qty) else p
+                }
+            )
+        }
+        showToast("Retail bill refunded & stock restored.")
     }
 
     fun deleteOrder(orderId: String) {
@@ -526,7 +602,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             val res: WebhookResult = WebhookService.sendOrders(
                 url, "test_ping", emptyList(), _uiState.value.db.settings.name
             )
-            updateDb { prev ->
+            updateDb(triggerSync = false) { prev ->
                 prev.copy(
                     settings = prev.settings.copy(
                         webhookUrl = url.trim(),
@@ -540,15 +616,49 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun syncAllOrdersToWebhook(url: String) {
-        val db = _uiState.value.db
+        val db = _uiState.value.db.copy(settings = _uiState.value.db.settings.copy(webhookUrl = url.trim()))
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncingWebhook = true) }
-            val res = WebhookService.sendOrders(url, "manual_sync", db.orders, db.settings.name)
-            updateDb { prev ->
+            val fullJson = repository.exportJson(db)
+            val res = WebhookService.sendOrders(url, "full_sync", db.orders, db.settings.name, fullJson)
+            updateDb(triggerSync = false) { prev ->
                 prev.copy(
                     settings = prev.settings.copy(
                         webhookUrl = url.trim(),
                         lastWebhookSyncIso = if (res.ok) nowIso() else prev.settings.lastWebhookSyncIso,
+                        lastWebhookStatus = res.message
+                    )
+                )
+            }
+            _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = res.message) }
+        }
+    }
+
+    fun pullFromWebhook(url: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingWebhook = true) }
+            val res = WebhookService.pullFullState(url)
+            if (res.ok && !res.dbJson.isNullOrBlank()) {
+                val parsed = repository.importJson(res.dbJson)
+                if (parsed != null) {
+                    suppressAutoSync = true
+                    val merged = parsed.copy(
+                        settings = parsed.settings.copy(
+                            webhookUrl = url.trim(),
+                            lastWebhookSyncIso = nowIso(),
+                            lastWebhookStatus = res.message
+                        )
+                    )
+                    updateDb(triggerSync = false) { merged }
+                    suppressAutoSync = false
+                    _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = "Synced from Google Sheet!") }
+                    return@launch
+                }
+            }
+            updateDb(triggerSync = false) { prev ->
+                prev.copy(
+                    settings = prev.settings.copy(
+                        webhookUrl = url.trim(),
                         lastWebhookStatus = res.message
                     )
                 )

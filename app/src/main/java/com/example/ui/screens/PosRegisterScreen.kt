@@ -101,6 +101,8 @@ fun PosRegisterScreen(
     activeStaffName: String,
     onCompleteSale: (RetailSale) -> Unit,
     onAddCategory: (Category) -> Unit,
+    onCancelSale: (String, String) -> Unit = { _, _ -> },
+    onRefundSale: (String, String) -> Unit = { _, _ -> },
     onShowToast: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -111,6 +113,9 @@ fun PosRegisterScreen(
     var showScanner by remember { mutableStateOf(false) }
     var showAddCategory by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
+    var posActionSale by remember { mutableStateOf<RetailSale?>(null) }
+    var posActionType by remember { mutableStateOf("CANCEL") }
+    var posActionReason by remember { mutableStateOf("") }
     val cart = remember { mutableStateListOf<RetailCartLine>() }
 
     var customerName by remember { mutableStateOf("") }
@@ -307,6 +312,7 @@ fun PosRegisterScreen(
 
             if (showHistory) {
                 items(db.retailSales, key = { it.id }) { sale ->
+                    val isClosed = sale.status == "Cancelled" || sale.status == "Refunded"
                     AtelierCard {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -317,9 +323,16 @@ fun PosRegisterScreen(
                                 Text(sale.billNo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text("${sale.customerName} · ${sale.dateIso.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                MonoText(AtelierLogic.formatMoney(sale.totalAmount, db.settings.currency), fontSize = 14, color = GoldDark, fontWeight = FontWeight.Bold)
-                                StatusPill(sale.paymentMode, EmeraldSoft, EmeraldSuccess)
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                MonoText(AtelierLogic.formatMoney(sale.totalAmount, db.settings.currency), fontSize = 14, color = if (isClosed) CrimsonError else GoldDark, fontWeight = FontWeight.Bold)
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    StatusPill(
+                                        sale.status.ifBlank { "Paid" },
+                                        if (isClosed) CrimsonError.copy(alpha = 0.14f) else EmeraldSoft,
+                                        if (isClosed) CrimsonError else EmeraldSuccess
+                                    )
+                                    StatusPill(sale.paymentMode, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
                             }
                         }
                         Spacer(modifier = Modifier.height(6.dp))
@@ -334,6 +347,41 @@ fun PosRegisterScreen(
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = EmeraldSuccess
                             )
+                        }
+                        if (isClosed && !sale.refundReason.isNullOrBlank()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                "${sale.status}: ${sale.refundReason}",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = CrimsonError
+                            )
+                        }
+                        if (!isClosed) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Surface(
+                                    onClick = { posActionSale = sale; posActionType = "CANCEL"; posActionReason = "" },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CrimsonError.copy(alpha = 0.1f),
+                                    border = BorderStroke(1.dp, CrimsonError.copy(alpha = 0.45f)),
+                                    modifier = Modifier.height(38.dp).testTag("pos_cancel_${sale.billNo}")
+                                ) {
+                                    Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                        Text("Cancel", color = CrimsonError, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                                Surface(
+                                    onClick = { posActionSale = sale; posActionType = "REFUND"; posActionReason = "" },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = BurnishedGold.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, BurnishedGold),
+                                    modifier = Modifier.height(38.dp).testTag("pos_refund_${sale.billNo}")
+                                ) {
+                                    Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                        Text("Refund", color = GoldDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -832,6 +880,42 @@ fun PosRegisterScreen(
                 }) { Text("Add") }
             },
             dismissButton = { TextButton(onClick = { showAddCategory = false }) { Text("Cancel") } }
+        )
+    }
+
+    posActionSale?.let { target ->
+        val isRefund = posActionType == "REFUND"
+        AlertDialog(
+            onDismissRequest = { posActionSale = null },
+            title = { Text("${if (isRefund) "Refund" else "Cancel"} Bill · ${target.billNo}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "${AtelierLogic.formatMoney(target.totalAmount, db.settings.currency)} · Stock will be restored automatically.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = posActionReason,
+                        onValueChange = { posActionReason = it },
+                        label = { Text(if (isRefund) "Refund reason" else "Cancel reason") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (isRefund) onRefundSale(target.id, posActionReason) else onCancelSale(target.id, posActionReason)
+                    posActionSale = null
+                }) {
+                    Text(
+                        if (isRefund) "Confirm Refund" else "Confirm Cancel",
+                        color = if (isRefund) GoldDark else CrimsonError,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = { TextButton(onClick = { posActionSale = null }) { Text("Keep Bill") } }
         )
     }
 }

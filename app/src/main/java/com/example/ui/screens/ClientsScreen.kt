@@ -71,7 +71,8 @@ fun ClientsScreen(
     onReorderClient: (BespokeOrder) -> Unit,
     onLogCall: (String, String, String?, String, String) -> Unit,
     onNewOrder: () -> Unit = {},
-    onOpenSlip: (BespokeOrder, String) -> Unit = { _, _ -> }
+    onOpenSlip: (BespokeOrder, String) -> Unit = { _, _ -> },
+    showFinancialTotals: Boolean = true
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -147,12 +148,21 @@ fun ClientsScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     ClientKpiCard("In Cutting / Stitching", "$pendingCount", GoldDark, Modifier.weight(1f))
-                    ClientKpiCard(
-                        "Pending Balance",
-                        AtelierLogic.formatMoney(totalPendingBal, db.settings.currency),
-                        CrimsonError,
-                        Modifier.weight(1f)
-                    )
+                    if (showFinancialTotals) {
+                        ClientKpiCard(
+                            "Pending Balance",
+                            AtelierLogic.formatMoney(totalPendingBal, db.settings.currency),
+                            CrimsonError,
+                            Modifier.weight(1f)
+                        )
+                    } else {
+                        ClientKpiCard(
+                            "VIP Clients",
+                            "${allCustomers.count { it.vipTier == "Platinum" || it.vipTier == "Gold" || it.ordersCount >= 2 }}",
+                            GoldDark,
+                            Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -164,13 +174,13 @@ fun ClientsScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    listOf(
-                        "ALL" to "All (${allCustomers.size})",
-                        "READY" to "Ready ($readyCount)",
-                        "PENDING" to "Not Ready ($pendingCount)",
-                        "VIP" to "VIP",
-                        "DUE" to "Balance Due"
-                    ).forEach { (key, label) ->
+                    buildList {
+                        add("ALL" to "All (${allCustomers.size})")
+                        add("READY" to "Ready ($readyCount)")
+                        add("PENDING" to "Not Ready ($pendingCount)")
+                        add("VIP" to "VIP")
+                        if (showFinancialTotals) add("DUE" to "Balance Due")
+                    }.forEach { (key, label) ->
                         val sel = filterTab == key
                         Surface(
                             onClick = { filterTab = key },
@@ -238,8 +248,13 @@ fun ClientsScreen(
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         ClientMiniStat("Orders", "${c.ordersCount}", MaterialTheme.colorScheme.onSurface)
-                        ClientMiniStat("Spent", "${c.totalSpent.toInt()}", GoldDark)
-                        ClientMiniStat("Due", "${c.outstandingDue.toInt()}", if (c.outstandingDue > 0) CrimsonError else EmeraldSuccess)
+                        if (showFinancialTotals) {
+                            ClientMiniStat("Spent", "${c.totalSpent.toInt()}", GoldDark)
+                            ClientMiniStat("Due", "${c.outstandingDue.toInt()}", if (c.outstandingDue > 0) CrimsonError else EmeraldSuccess)
+                        } else {
+                            ClientMiniStat("Ready", if (c.readinessTone == "ready") "Yes" else "No", if (c.readinessTone == "ready") EmeraldSuccess else GoldDark)
+                            ClientMiniStat("Tier", c.vipTier, GoldDark)
+                        }
                     }
                 }
 
@@ -359,7 +374,11 @@ fun ClientsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text("${o.invoiceNo} · ${o.status}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                     Text(
-                                        "${o.createdAtIso.take(10)} · ${AtelierLogic.formatMoney(o.totalAmount, db.settings.currency)}",
+                                        if (showFinancialTotals) {
+                                            "${o.createdAtIso.take(10)} · ${AtelierLogic.formatMoney(o.totalAmount, db.settings.currency)}"
+                                        } else {
+                                            "${o.createdAtIso.take(10)} · Due ${o.deliveryDate}"
+                                        },
                                         fontSize = 11.5.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -375,8 +394,10 @@ fun ClientsScreen(
                             }
                         }
                     }
-                    HorizontalDivider()
-                    Text("Total Spent: ${AtelierLogic.formatMoney(client.totalSpent, db.settings.currency)}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    if (showFinancialTotals) {
+                        HorizontalDivider()
+                        Text("Total Spent: ${AtelierLogic.formatMoney(client.totalSpent, db.settings.currency)}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
                 }
             },
             confirmButton = {

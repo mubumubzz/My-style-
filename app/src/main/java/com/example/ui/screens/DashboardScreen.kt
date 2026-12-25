@@ -99,11 +99,14 @@ fun DashboardScreen(
     val validOrders = remember(db.orders) {
         db.orders.filter { it.status != OrderStatuses.REFUNDED && it.status != OrderStatuses.CANCELLED }
     }
+    val validRetailSales = remember(db.retailSales) {
+        db.retailSales.filter { it.status != "Refunded" && it.status != "Cancelled" }
+    }
     val bespokeRevenue = validOrders.sumOf { it.totalAmount }
-    val retailRevenue = db.retailSales.sumOf { it.totalAmount }
+    val retailRevenue = validRetailSales.sumOf { it.totalAmount }
     val totalRevenue = bespokeRevenue + retailRevenue
     val bespokePieces = validOrders.sumOf { o -> o.items.sumOf { it.spec.quantity } }
-    val totalVat = validOrders.sumOf { it.vatAmount } + db.retailSales.sumOf { it.vatAmount }
+    val totalVat = validOrders.sumOf { it.vatAmount } + validRetailSales.sumOf { it.vatAmount }
     val totalExpenses = db.expenses.sumOf { it.amount }
     val expenseVat = db.expenses.sumOf { it.vatAmount }
     val netVatPayable = (totalVat - expenseVat).coerceAtLeast(0.0)
@@ -112,15 +115,15 @@ fun DashboardScreen(
     val cashCollected = validOrders.sumOf {
         (if (it.advancePaymentMode == PaymentModes.CASH) it.advancePaid else 0.0) +
             (if (it.balancePaymentMode == PaymentModes.CASH) it.balancePaid else 0.0)
-    } + db.retailSales.sumOf { it.cashAmount }
+    } + validRetailSales.sumOf { it.cashAmount }
     val cardCollected = validOrders.sumOf {
         (if (it.advancePaymentMode == PaymentModes.CARD) it.advancePaid else 0.0) +
             (if (it.balancePaymentMode == PaymentModes.CARD) it.balancePaid else 0.0)
-    } + db.retailSales.sumOf { it.cardAmount }
+    } + validRetailSales.sumOf { it.cardAmount }
     val transferCollected = validOrders.sumOf {
         (if (it.advancePaymentMode == PaymentModes.BANK_TRANSFER) it.advancePaid else 0.0) +
             (if (it.balancePaymentMode == PaymentModes.BANK_TRANSFER) it.balancePaid else 0.0)
-    } + db.retailSales.sumOf { it.transferAmount }
+    } + validRetailSales.sumOf { it.transferAmount }
 
     val topStyles = remember(validOrders) {
         val qtyMap = mutableMapOf<String, Int>()

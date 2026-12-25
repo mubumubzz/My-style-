@@ -40,8 +40,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.AtelierLogic
 import com.example.data.ShopSettings
 import com.example.data.StaffMember
+import com.example.util.ShopLogoImage
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonError
 import com.example.ui.theme.NavyObsidian
@@ -85,8 +87,8 @@ fun PinLockScreen(
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(R.drawable.img_my_style_icon),
+            ShopLogoImage(
+                settings = settings,
                 contentDescription = settings.name,
                 modifier = Modifier
                     .size(72.dp)
@@ -97,7 +99,7 @@ fun PinLockScreen(
             Spacer(modifier = Modifier.height(14.dp))
             Text(settings.name, style = MaterialTheme.typography.headlineSmall, color = Color.White)
             Text(
-                selected?.let { "Enter 4-digit PIN for ${it.name} (${it.role.uppercase()})" }
+                selected?.let { "Enter 4-digit PIN for ${it.name} (${AtelierLogic.roleBadgeLabel(it.role)})" }
                     ?: "Enter 4-digit user PIN to unlock",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color(0xFFCBD5E1)
@@ -133,7 +135,7 @@ fun PinLockScreen(
                                 color = if (active) NavyObsidian else Color(0xFFCBD5E1)
                             )
                             Text(
-                                member.role.uppercase(),
+                                AtelierLogic.roleBadgeLabel(member.role),
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (active) NavyObsidian.copy(alpha = 0.75f) else BurnishedGold

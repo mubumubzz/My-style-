@@ -93,7 +93,8 @@ fun OrdersScreen(
     db: AtelierDatabase,
     onUpdateStatus: (String, String) -> Unit,
     onSettleAndDeliver: (String, Double, String) -> Unit,
-    onRefundOrder: (String, String) -> Unit,
+    onRefundOrder: (String, Double, String) -> Unit,
+    onCancelOrder: (String, String) -> Unit = { _, _ -> },
     onDeleteOrder: (String) -> Unit,
     onOpenSlip: (BespokeOrder, String) -> Unit,
     onLogCall: (String, String, String?, String, String) -> Unit,
@@ -114,6 +115,9 @@ fun OrdersScreen(
     var settleMode by remember { mutableStateOf(PaymentModes.CASH) }
     var refundTarget by remember { mutableStateOf<BespokeOrder?>(null) }
     var refundReason by remember { mutableStateOf("") }
+    var refundAmountStr by remember { mutableStateOf("") }
+    var cancelTarget by remember { mutableStateOf<BespokeOrder?>(null) }
+    var cancelReason by remember { mutableStateOf("") }
 
     fun daysAgo(iso: String): Long = try {
         ChronoUnit.DAYS.between(Instant.parse(iso), Instant.now()).coerceAtLeast(0)
@@ -132,7 +136,12 @@ fun OrdersScreen(
         AtelierLogic.readyOrdersNeedingReminder(db.orders, reminderInterval)
     }
     val oldPendingCount = remember(db.orders) {
-        db.orders.count { it.status != OrderStatuses.DELIVERED && it.status != OrderStatuses.REFUNDED && daysAgo(it.createdAtIso) >= 7 }
+        db.orders.count {
+            it.status != OrderStatuses.DELIVERED &&
+                it.status != OrderStatuses.REFUNDED &&
+                it.status != OrderStatuses.CANCELLED &&
+                daysAgo(it.createdAtIso) >= 7
+        }
     }
 
     val filtered = remember(db.orders, search, activeTab, filterStatus, vipPhones, reminderInterval) {
@@ -141,7 +150,10 @@ fun OrdersScreen(
             val tabOk = when (activeTab) {
                 "REMINDERS" -> o.status == OrderStatuses.READY
                 "VIP" -> vipPhones.contains(o.customerPhone)
-                "OLD" -> o.status != OrderStatuses.DELIVERED && o.status != OrderStatuses.REFUNDED && daysAgo(o.createdAtIso) >= 7
+                "OLD" -> o.status != OrderStatuses.DELIVERED &&
+                    o.status != OrderStatuses.REFUNDED &&
+                    o.status != OrderStatuses.CANCELLED &&
+                    daysAgo(o.createdAtIso) >= 7
                 else -> true
             }
             val stOk = activeTab == "REMINDERS" || filterStatus == "All Statuses" || o.status == filterStatus
@@ -448,6 +460,7 @@ fun OrdersScreen(
                 OrderStatuses.READY -> "Ready"
                 OrderStatuses.DELIVERED -> "Delivered"
                 OrderStatuses.REFUNDED -> "Refunded"
+                OrderStatuses.CANCELLED -> "Cancelled"
                 else -> "Not Ready · ${order.status}"
             }
 
@@ -491,6 +504,27 @@ fun OrdersScreen(
                     Text("· ${age}d ago", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (order.isUrgent) {
                         Text("Urgent", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CrimsonError)
+                    }
+                }
+                if ((order.status == OrderStatuses.REFUNDED || order.status == OrderStatuses.CANCELLED) && !order.refundReason.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = CrimsonError.copy(alpha = 0.1f),
+                        border = BorderStroke(1.dp, CrimsonError.copy(alpha = 0.35f))
+                    ) {
+                        val prefix = if (order.status == OrderStatuses.REFUNDED) {
+                            "Refunded ${AtelierLogic.formatMoney(order.refundAmount, db.settings.currency)}"
+                        } else {
+                            "Cancelled"
+                        }
+                        Text(
+                            "$prefix · ${order.refundReason}${order.refundedDateIso?.let { " ($it)" } ?: ""}",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = CrimsonError,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
                     }
                 }
                 if (order.status == OrderStatuses.READY) {
@@ -765,30 +799,28 @@ fun OrdersScreen(
                 }
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Bottom action row: -> Ready | Settle & Deliver | Refund | Trash
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
+                // Bottom action row: Ready | Settle & Deliver | Cancel | Refund | Delete
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val isClosed = order.status == OrderStatuses.REFUNDED || order.status == OrderStatuses.CANCELLED
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        if (order.status != OrderStatuses.READY && order.status != OrderStatuses.DELIVERED && order.status != OrderStatuses.REFUNDED) {
+                        if (!isClosed && order.status != OrderStatuses.READY && order.status != OrderStatuses.DELIVERED) {
                             Button(
                                 onClick = { onUpdateStatus(order.id, OrderStatuses.READY) },
                                 colors = ButtonDefaults.buttonColors(containerColor = EmeraldSuccess, contentColor = Color.White),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier.height(40.dp)
+                                modifier = Modifier.height(40.dp).testTag("order_ready_${order.invoiceNo}")
                             ) {
                                 Icon(Icons.Default.ArrowForward, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Text("Ready", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
-                        if (order.status != OrderStatuses.DELIVERED && order.status != OrderStatuses.REFUNDED) {
+                        if (!isClosed && order.status != OrderStatuses.DELIVERED) {
                             Button(
                                 onClick = {
                                     settleTarget = order
@@ -797,7 +829,7 @@ fun OrdersScreen(
                                 colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = Color.White),
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
-                                modifier = Modifier.height(40.dp)
+                                modifier = Modifier.height(40.dp).testTag("order_settle_${order.invoiceNo}")
                             ) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -805,10 +837,40 @@ fun OrdersScreen(
                             }
                         }
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (order.status != OrderStatuses.REFUNDED && order.status != OrderStatuses.CANCELLED) {
-                            TextButton(onClick = { refundTarget = order; refundReason = "" }) {
-                                Text("Refund", color = AmberHighlight, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (!isClosed) {
+                                Surface(
+                                    onClick = { cancelTarget = order; cancelReason = "" },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CrimsonError.copy(alpha = 0.1f),
+                                    border = BorderStroke(1.dp, CrimsonError.copy(alpha = 0.45f)),
+                                    modifier = Modifier.height(38.dp).testTag("order_cancel_${order.invoiceNo}")
+                                ) {
+                                    Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                        Text("Cancel", color = CrimsonError, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
+                                Surface(
+                                    onClick = {
+                                        val paid = order.advancePaid + order.balancePaid
+                                        refundTarget = order
+                                        refundAmountStr = if (paid > 0) (if (paid % 1.0 == 0.0) paid.toInt().toString() else "%.2f".format(paid)) else "0"
+                                        refundReason = ""
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = AmberHighlight.copy(alpha = 0.12f),
+                                    border = BorderStroke(1.dp, AmberHighlight.copy(alpha = 0.55f)),
+                                    modifier = Modifier.height(38.dp).testTag("order_refund_${order.invoiceNo}")
+                                ) {
+                                    Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                        Text("Refund", color = AmberHighlight, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
                             }
                         }
                         IconButton(onClick = { onDeleteOrder(order.id) }) {
@@ -868,25 +930,73 @@ fun OrdersScreen(
     }
 
     refundTarget?.let { order ->
+        val paid = order.advancePaid + order.balancePaid
         AlertDialog(
             onDismissRequest = { refundTarget = null },
             title = { Text("Refund Order · ${order.invoiceNo}") },
             text = {
-                OutlinedTextField(
-                    value = refundReason,
-                    onValueChange = { refundReason = it },
-                    label = { Text("Refund reason") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Client: ${order.customerName}")
+                    Text("Total Paid: ${AtelierLogic.formatMoney(paid, db.settings.currency)}", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = refundAmountStr,
+                        onValueChange = { refundAmountStr = it },
+                        label = { Text("Refund Amount (${db.settings.currency})") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("refund_amount_input")
+                    )
+                    OutlinedTextField(
+                        value = refundReason,
+                        onValueChange = { refundReason = it },
+                        label = { Text("Refund reason") },
+                        placeholder = { Text("e.g., Customer returned / fabric issue") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("refund_reason_input")
+                    )
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onRefundOrder(order.id, refundReason.ifBlank { "Client cancelled" })
-                    refundTarget = null
-                }) { Text("Confirm Refund", color = CrimsonError) }
+                TextButton(
+                    onClick = {
+                        val amt = refundAmountStr.toDoubleOrNull() ?: paid
+                        onRefundOrder(order.id, amt, refundReason.ifBlank { "Customer refunded" })
+                        refundTarget = null
+                    },
+                    modifier = Modifier.testTag("confirm_refund_button")
+                ) { Text("Confirm Refund", color = AmberHighlight, fontWeight = FontWeight.Bold) }
             },
-            dismissButton = { TextButton(onClick = { refundTarget = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { refundTarget = null }) { Text("Close") } }
+        )
+    }
+
+    cancelTarget?.let { order ->
+        AlertDialog(
+            onDismissRequest = { cancelTarget = null },
+            title = { Text("Cancel Order · ${order.invoiceNo}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Cancel order for ${order.customerName}? It will be removed from revenue, pending balance, and tailor counts.")
+                    OutlinedTextField(
+                        value = cancelReason,
+                        onValueChange = { cancelReason = it },
+                        label = { Text("Cancel reason") },
+                        placeholder = { Text("e.g., Client cancelled / wrong entry") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("cancel_reason_input")
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onCancelOrder(order.id, cancelReason.ifBlank { "Order cancelled" })
+                        cancelTarget = null
+                    },
+                    modifier = Modifier.testTag("confirm_cancel_order_button")
+                ) { Text("Confirm Cancel", color = CrimsonError, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { cancelTarget = null }) { Text("Keep Order") } }
         )
     }
 }

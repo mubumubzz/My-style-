@@ -186,7 +186,8 @@ data class ShopSettings(
     val hiddenPlacketModels: List<String> = emptyList(),
     val customPlacketModels: List<String> = emptyList(),
     val renamedPlacketLabels: Map<String, String> = emptyMap(),
-    val reminderIntervalDays: Int = 7
+    val reminderIntervalDays: Int = 7,
+    val logoBase64: String = ""
 )
 
 @JsonClass(generateAdapter = true)

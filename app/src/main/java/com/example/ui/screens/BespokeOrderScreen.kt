@@ -118,7 +118,8 @@ fun BespokeOrderScreen(
     onAddFabric: (String) -> Unit,
     onAddWorkTag: (String) -> Unit,
     onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    showTailorWages: Boolean = true
 ) {
     var clientSearch by rememberSaveable { mutableStateOf("") }
     var customerName by rememberSaveable { mutableStateOf("") }
@@ -400,7 +401,8 @@ fun BespokeOrderScreen(
                     onAddFabric = { showAddFabricDialog = true },
                     onAddWorkTag = { showAddTagDialog = true },
                     onUpdateSettings = onUpdateSettings,
-                    onShowToast = onShowToast
+                    onShowToast = onShowToast,
+                    showTailorWages = showTailorWages
                 )
             }
         }
@@ -523,10 +525,12 @@ fun BespokeOrderScreen(
                     Text("Balance Due", style = MaterialTheme.typography.titleSmall, color = CrimsonError)
                     MonoText(AtelierLogic.formatMoney(balanceDue, db.settings.currency), fontSize = 14, color = CrimsonError)
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Tailor Total ($totalPieces pc)", style = MaterialTheme.typography.titleSmall, color = GoldDark)
-                    MonoText(AtelierLogic.formatMoney(tailorTotalAll, db.settings.currency), fontSize = 14, color = GoldDark)
+                if (showTailorWages) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Tailor Total ($totalPieces pc)", style = MaterialTheme.typography.titleSmall, color = GoldDark)
+                        MonoText(AtelierLogic.formatMoney(tailorTotalAll, db.settings.currency), fontSize = 14, color = GoldDark)
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -639,7 +643,8 @@ private fun BespokePieceCard(
     onAddFabric: () -> Unit,
     onAddWorkTag: () -> Unit,
     onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    showTailorWages: Boolean = true
 ) {
     val spec = piece.spec
     val meas = piece.measurements
@@ -823,7 +828,10 @@ private fun BespokePieceCard(
                                 onUpdate(piece.copy(spec = spec.copy(outStitch = !spec.outStitch)))
                             }) {
                                 Checkbox(checked = spec.outStitch, onCheckedChange = { onUpdate(piece.copy(spec = spec.copy(outStitch = it))) })
-                                Text("Out Stitch (+${db.settings.tailorPricing.outStitchExtra.toInt()})", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    if (showTailorWages) "Out Stitch (+${db.settings.tailorPricing.outStitchExtra.toInt()})" else "Out Stitch",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
                     }
@@ -1415,12 +1423,14 @@ private fun BespokePieceCard(
                         modifier = Modifier.weight(0.9f)
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF6F4EE)).padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(rateBd.parts.joinToString(" · "), fontSize = 11.sp, color = MutedSlate)
-                    MonoText("Tailor Total: ${AtelierLogic.formatCompactMoney(rateBd.total * spec.quantity, db.settings.currency)}", fontSize = 11, color = GoldDark)
+                if (showTailorWages) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFF6F4EE)).padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(rateBd.parts.joinToString(" · "), fontSize = 11.sp, color = MutedSlate)
+                        MonoText("Tailor Total: ${AtelierLogic.formatCompactMoney(rateBd.total * spec.quantity, db.settings.currency)}", fontSize = 11, color = GoldDark)
+                    }
                 }
 
                 // Live under-48" fair monthly split indicator

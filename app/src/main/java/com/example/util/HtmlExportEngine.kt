@@ -93,14 +93,14 @@ object HtmlExportEngine {
             it.status != OrderStatuses.CANCELLED && it.status != OrderStatuses.REFUNDED
         }
         val bespokeRev = activeOrders.sumOf { it.totalAmount }
-        val retailRev = db.retailSales.filter { it.status != "Refunded" }.sumOf { it.totalAmount }
+        val retailRev = db.retailSales.filter { it.status != "Refunded" && it.status != "Cancelled" }.sumOf { it.totalAmount }
         val totalRev = bespokeRev + retailRev
         val bespokePaid = activeOrders.sumOf { it.advancePaid + it.balancePaid }
         val balanceDue = activeOrders.sumOf { AtelierLogic.orderBalanceDue(it) }
         val totalPieces = activeOrders.sumOf { o -> o.items.sumOf { it.spec.quantity.coerceAtLeast(1) } }
         val totalExpenses = db.expenses.sumOf { it.amount }
         val outputVat = activeOrders.sumOf { it.vatAmount } +
-            db.retailSales.filter { it.status != "Refunded" }.sumOf { it.vatAmount }
+            db.retailSales.filter { it.status != "Refunded" && it.status != "Cancelled" }.sumOf { it.vatAmount }
         val inputVat = db.expenses.sumOf { it.vatAmount }
         val netVat = outputVat - inputVat
         val netProfit = totalRev - totalExpenses
@@ -150,7 +150,7 @@ object HtmlExportEngine {
               <td><div class="fw">${esc(r.customerName)}</div><div class="muted">${esc(r.customerPhone)}</div></td>
               <td>$itemsSummary</td>
               <td>${esc(r.paymentMode)}</td>
-              <td><span class="badge ${if (r.status == "Refunded") "b-red" else "b-green"}">${esc(r.status)}</span></td>
+              <td><span class="badge ${if (r.status == "Refunded" || r.status == "Cancelled") "b-red" else "b-green"}">${esc(r.status)}</span></td>
               <td class="num fw">${esc(fmt(r.totalAmount, cur))}</td>
               <td class="num muted">${esc(fmt(r.vatAmount, cur))}</td>
             </tr>
@@ -242,10 +242,13 @@ object HtmlExportEngine {
 <body>
 <div class="wrap">
   <div class="hero">
-    <div>
-      <h1>${esc(s.name)}</h1>
-      ${if (s.nameAr.isNotBlank()) "<div class='ar'>${esc(s.nameAr)}</div>" else ""}
-      <div class="meta">TRN: ${esc(s.trn)} · ${esc(s.phone)}<br>${esc(s.address)}</div>
+    <div style="display:flex;align-items:center;gap:14px">
+      ${if (s.logoBase64.isNotBlank()) "<img src='${esc(s.logoBase64)}' alt='Logo' style='width:56px;height:56px;object-fit:contain;border-radius:12px;background:#fff;padding:4px'>" else ""}
+      <div>
+        <h1>${esc(s.name)}</h1>
+        ${if (s.nameAr.isNotBlank()) "<div class='ar'>${esc(s.nameAr)}</div>" else ""}
+        <div class="meta">TRN: ${esc(s.trn)} · ${esc(s.phone)}<br>${esc(s.address)}</div>
+      </div>
     </div>
     <div style="text-align:right">
       <div style="font-size:12px;color:#E6D2A2;font-weight:700">ORDERS &amp; BUSINESS REPORT</div>
@@ -330,9 +333,11 @@ function filterOrders(q){
             return buildOrdersReportHtml(db)
         }
         val embeddedJson = safeJsonForScript(dbJson)
+        val defaultLogoJson = safeJsonForScript("\"" + LogoHelper.defaultIconDataUrl(context) + "\"")
         val safeTitle = esc(db.settings.name)
         return template
             .replace("MY STYLE Gents Garments — Atelier", "$safeTitle — Atelier")
             .replace("/*__SEED_DATA__*/null", embeddedJson)
+            .replace("/*__DEFAULT_LOGO__*/null", defaultLogoJson)
     }
 }

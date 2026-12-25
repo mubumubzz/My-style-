@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.AtelierLogic
 import com.example.data.AtelierWorkspace
 import com.example.ui.AtelierViewModel
 import com.example.ui.components.PinLockScreen
@@ -84,6 +85,7 @@ import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.MyStyleTheme
 import com.example.ui.theme.NavyObsidian
+import com.example.util.ShopLogoImage
 
 private data class DockEntry(
     val workspace: AtelierWorkspace,
@@ -140,15 +142,20 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
     }
 
     val activeStaff = vm.activeStaff
-    val isTailorUser = activeStaff?.role == "tailor"
+    val isTailorUser = AtelierLogic.isTailorUser(activeStaff)
+    val canViewFinancials = AtelierLogic.canViewFinancials(activeStaff)
     val lockedTailorName = if (isTailorUser) {
         activeStaff?.linkedTailorName?.ifBlank { activeStaff.name }
     } else {
         null
     }
-    val effectiveWorkspace = if (isTailorUser) AtelierWorkspace.KOT else state.workspace
+    val effectiveWorkspace = when {
+        isTailorUser -> AtelierWorkspace.KOT
+        !AtelierLogic.canAccessWorkspace(activeStaff, state.workspace) -> AtelierWorkspace.BESPOKE
+        else -> state.workspace
+    }
 
-    if (!isTailorUser && state.workspace != AtelierWorkspace.BESPOKE) {
+    if (!isTailorUser && effectiveWorkspace != AtelierWorkspace.BESPOKE) {
         BackHandler { vm.navigate(AtelierWorkspace.BESPOKE) }
     }
 
@@ -205,8 +212,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     color = Color.White,
                                     border = BorderStroke(1.dp, Color(0xFFDDE3EC))
                                 ) {
-                                    Image(
-                                        painter = painterResource(R.drawable.img_my_style_icon),
+                                    ShopLogoImage(
+                                        settings = state.db.settings,
                                         contentDescription = state.db.settings.name,
                                         modifier = Modifier
                                             .size(34.dp)
@@ -223,13 +230,13 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = if (isTailorUser) {
-                                            "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
-                                        } else {
-                                            activeStaffName
+                                        text = when {
+                                            isTailorUser -> "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
+                                            canViewFinancials -> "${AtelierLogic.roleBadgeLabel(activeStaff?.role ?: "owner")} · $activeStaffName"
+                                            else -> "Shop Staff · $activeStaffName"
                                         },
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isTailorUser) BurnishedGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isTailorUser || !canViewFinancials) BurnishedGold else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -239,7 +246,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                if (!isTailorUser) {
+                                if (canViewFinancials) {
                                     HEADER_DOCK_ENTRIES.forEach { entry ->
                                         val selected = effectiveWorkspace == entry.workspace
                                         IconButton(
@@ -457,7 +464,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     label = { Text("Switch") }
                                 )
                             } else {
-                                ALL_DOCK_ENTRIES.forEach { entry ->
+                                val railEntries = if (canViewFinancials) ALL_DOCK_ENTRIES else BOTTOM_DOCK_ENTRIES
+                                railEntries.forEach { entry ->
                                     val selected = effectiveWorkspace == entry.workspace
                                     NavigationRailItem(
                                         selected = selected,
@@ -482,13 +490,16 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onAddFabric = vm::addFabricOption,
                                     onAddWorkTag = vm::addWorkTagOption,
                                     onUpdateSettings = vm::updateSettings,
-                                    onShowToast = vm::showToast
+                                    onShowToast = vm::showToast,
+                                    showTailorWages = canViewFinancials
                                 )
                                 AtelierWorkspace.POS -> PosRegisterScreen(
                                     db = state.db,
                                     activeStaffName = activeStaffName,
                                     onCompleteSale = vm::completeRetailSale,
                                     onAddCategory = vm::addCategory,
+                                    onCancelSale = vm::cancelRetailSale,
+                                    onRefundSale = vm::refundRetailSale,
                                     onShowToast = vm::showToast
                                 )
                                 AtelierWorkspace.ORDERS -> OrdersScreen(
@@ -496,6 +507,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onUpdateStatus = vm::updateOrderStatus,
                                     onSettleAndDeliver = vm::settleAndDeliver,
                                     onRefundOrder = vm::refundOrder,
+                                    onCancelOrder = vm::cancelOrder,
                                     onDeleteOrder = vm::deleteOrder,
                                     onOpenSlip = vm::openPrintSlip,
                                     onLogCall = vm::logCall,
@@ -524,14 +536,16 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                         vm.openPrintSlip(scopedOrder, tab)
                                     },
                                     onTogglePieceCompleted = vm::toggleOrderPieceCompleted,
-                                    onStepCompletedQty = vm::stepOrderItemCompletedQty
+                                    onStepCompletedQty = vm::stepOrderItemCompletedQty,
+                                    showTailorStatsAndWages = canViewFinancials
                                 )
                                 AtelierWorkspace.CLIENTS -> ClientsScreen(
                                     db = state.db,
                                     onReorderClient = vm::startReorderWithMeasurements,
                                     onLogCall = vm::logCall,
                                     onNewOrder = { vm.navigate(AtelierWorkspace.BESPOKE) },
-                                    onOpenSlip = vm::openPrintSlip
+                                    onOpenSlip = vm::openPrintSlip,
+                                    showFinancialTotals = canViewFinancials
                                 )
                                 AtelierWorkspace.DASHBOARD -> DashboardScreen(
                                     db = state.db,
@@ -545,6 +559,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onUpdateSettings = vm::updateSettings,
                                     onTestWebhook = vm::testWebhook,
                                     onSyncOrders = vm::syncAllOrdersToWebhook,
+                                    onPullWebhook = vm::pullFromWebhook,
                                     onShowToast = vm::showToast
                                 )
                                 AtelierWorkspace.SETTINGS -> SettingsScreen(
@@ -573,6 +588,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                     order = slip.order,
                     settings = state.db.settings,
                     initialTab = slip.tab,
+                    showTailorWages = canViewFinancials,
                     onDismiss = vm::closePrintSlip
                 )
             }

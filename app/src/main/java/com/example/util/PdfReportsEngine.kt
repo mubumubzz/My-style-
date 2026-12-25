@@ -69,11 +69,7 @@ object PdfReportsEngine {
         monthKey: String = "ALL"
     ): PdfDocument {
         val doc = PdfDocument()
-        val logo = try {
-            BitmapFactory.decodeResource(context.resources, R.drawable.img_my_style_icon)
-        } catch (_: Exception) {
-            null
-        }
+        val logo = LogoHelper.loadShopLogoBitmap(context, db.settings)
         val periodLabel = if (monthKey == "ALL") "All Time" else monthKey
         when (type) {
             PdfReportType.EXPENSES -> drawExpenseReport(doc, db, monthKey, periodLabel, logo)
@@ -277,7 +273,10 @@ object PdfReportsEngine {
             it.status != OrderStatuses.REFUNDED && it.status != OrderStatuses.CANCELLED &&
                 (monthKey == "ALL" || it.createdAtIso.startsWith(monthKey))
         }
-        val retail = db.retailSales.filter { monthKey == "ALL" || it.dateIso.startsWith(monthKey) }
+        val retail = db.retailSales.filter {
+            it.status != "Refunded" && it.status != "Cancelled" &&
+                (monthKey == "ALL" || it.dateIso.startsWith(monthKey))
+        }
         val expenses = db.expenses.filter { monthKey == "ALL" || it.dateIso.startsWith(monthKey) }
 
         val bespokeSales = validOrders.sumOf { it.totalAmount }
@@ -421,7 +420,10 @@ object PdfReportsEngine {
             it.status != OrderStatuses.REFUNDED && it.status != OrderStatuses.CANCELLED &&
                 (monthKey == "ALL" || it.createdAtIso.startsWith(monthKey))
         }
-        val retail = db.retailSales.filter { monthKey == "ALL" || it.dateIso.startsWith(monthKey) }
+        val retail = db.retailSales.filter {
+            it.status != "Refunded" && it.status != "Cancelled" &&
+                (monthKey == "ALL" || it.dateIso.startsWith(monthKey))
+        }
         val expenses = db.expenses.filter { monthKey == "ALL" || it.dateIso.startsWith(monthKey) }
 
         val bespokeRev = validOrders.sumOf { it.totalAmount }
@@ -506,7 +508,7 @@ object PdfReportsEngine {
         y += 26f
         months.forEachIndexed { idx, mk ->
             val mo = db.orders.filter { it.status != OrderStatuses.REFUNDED && it.status != OrderStatuses.CANCELLED && it.createdAtIso.startsWith(mk) }
-            val mr = db.retailSales.filter { it.dateIso.startsWith(mk) }
+            val mr = db.retailSales.filter { it.status != "Refunded" && it.status != "Cancelled" && it.dateIso.startsWith(mk) }
             val me = db.expenses.filter { it.dateIso.startsWith(mk) }
             val mBes = mo.sumOf { it.totalAmount }
             val mRet = mr.sumOf { it.totalAmount }

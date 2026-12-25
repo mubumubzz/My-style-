@@ -65,12 +65,14 @@ import com.example.ui.theme.NavyObsidian
 import com.example.util.PdfPrintEngine
 import com.example.util.RealBarcode128Image
 import com.example.util.RealQrCodeImage
+import com.example.util.ShopLogoImage
 
 @Composable
 fun SlipPreviewDialog(
     order: BespokeOrder,
     settings: ShopSettings,
     initialTab: String = "ALL",
+    showTailorWages: Boolean = true,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -169,8 +171,8 @@ fun SlipPreviewDialog(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(R.drawable.img_my_style_icon),
+                        ShopLogoImage(
+                            settings = settings,
                             contentDescription = settings.name,
                             modifier = Modifier
                                 .size(44.dp)
@@ -475,7 +477,7 @@ fun SlipPreviewDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Button(
-                        onClick = { PdfPrintEngine.printOrder(context, order, settings, tab) },
+                        onClick = { PdfPrintEngine.printOrder(context, order, settings, tab, showTailorWages) },
                         colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = Color.White),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
@@ -492,7 +494,7 @@ fun SlipPreviewDialog(
                         )
                     }
                     OutlinedButton(
-                        onClick = { PdfPrintEngine.shareOrderPdf(context, order, settings, tab) },
+                        onClick = { PdfPrintEngine.shareOrderPdf(context, order, settings, tab, showTailorWages) },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
