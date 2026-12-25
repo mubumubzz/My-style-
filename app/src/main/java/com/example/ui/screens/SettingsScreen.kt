@@ -100,7 +100,7 @@ fun SettingsScreen(
         contract = ActivityResultContracts.CreateDocument("text/html")
     ) { uri ->
         if (uri != null) {
-            val html = HtmlExportEngine.buildStandaloneAppHtml(db, onExportJson())
+            val html = HtmlExportEngine.buildStandaloneAppHtml(context, db, onExportJson())
             val ok = HtmlExportEngine.writeHtmlToUri(context, uri, html)
             onShowToast(if (ok) "Saved ${HtmlExportEngine.FULL_APP_FILENAME}" else "Could not save HTML file.")
         }
@@ -167,7 +167,7 @@ fun SettingsScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
-                            val html = HtmlExportEngine.buildStandaloneAppHtml(db, onExportJson())
+                            val html = HtmlExportEngine.buildStandaloneAppHtml(context, db, onExportJson())
                             HtmlExportEngine.shareHtmlFile(
                                 context,
                                 HtmlExportEngine.FULL_APP_FILENAME,
@@ -183,7 +183,7 @@ fun SettingsScreen(
                     }
                     OutlinedButton(
                         onClick = {
-                            val html = HtmlExportEngine.buildStandaloneAppHtml(db, onExportJson())
+                            val html = HtmlExportEngine.buildStandaloneAppHtml(context, db, onExportJson())
                             HtmlExportEngine.openHtmlInBrowser(
                                 context,
                                 HtmlExportEngine.FULL_APP_FILENAME,

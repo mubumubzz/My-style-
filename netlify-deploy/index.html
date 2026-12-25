@@ -2,640 +2,1553 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#0B1426">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F172A">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>MY STYLE Gents Garments — Atelier POS &amp; KOT</title>
+<meta name="apple-mobile-web-app-title" content="MY STYLE">
+<title>MY STYLE Gents Garments — Atelier</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root{--navy:#0B1426;--navy2:#162441;--gold:#C5A059;--gold-light:#E8D39E;--bg:#EEF2F7;--card:#FFFFFF;--border:#DCE3EC;--text:#0F172A;--muted:#64748B;--green:#047857;--red:#B91C1C}
-  *{box-sizing:border-box}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:linear-gradient(160deg,#F5F7FB,#E7EEF7 55%,#F4EFE4);color:var(--text);min-height:100vh;padding-bottom:88px}
-  header{background:var(--navy);color:#fff;padding:13px 16px;position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:3px solid var(--gold)}
-  header .brand{font-weight:800;font-size:16px;letter-spacing:.3px}
-  header .sub{font-size:11px;color:var(--gold-light)}
-  main{max-width:1120px;margin:0 auto;padding:14px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 4px 18px rgba(11,20,38,.05)}
-  .title{font-size:17px;font-weight:800;color:var(--navy);margin:0 0 4px}
-  .muted{color:var(--muted);font-size:12px}
-  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-  .grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
-  label{display:block;font-size:11px;font-weight:700;color:#475569;margin:0 0 4px}
-  input,select,textarea{width:100%;padding:10px 11px;border:1px solid var(--border);border-radius:10px;font-size:13px;background:#fff;color:var(--text)}
-  input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
-  .btn{border:none;border-radius:10px;padding:10px 14px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
-  .btn-gold{background:linear-gradient(135deg,#D4B26A,#B88E3E);color:var(--navy)}
-  .btn-navy{background:var(--navy);color:#fff}
-  .btn-outline{background:#fff;color:var(--navy);border:1px solid var(--border)}
-  .btn-red{background:#FEE2E2;color:var(--red)}
-  .btn-green{background:#D1FAE5;color:#065F46}
-  .btn-sm{padding:6px 10px;font-size:11px;border-radius:8px}
-  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  .between{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700}
-  .b-navy{background:#E2E8F0;color:var(--navy)}
-  .b-gold{background:#FEF3C7;color:#92400E}
-  .b-green{background:#D1FAE5;color:#065F46}
-  .b-red{background:#FEE2E2;color:var(--red)}
-  .kpi{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px}
-  .kpi .k{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
-  .kpi .v{font-size:18px;font-weight:800;color:var(--navy);margin-top:4px}
+  :root{
+    --navy:#0F172A; --navy-2:#1E293B; --navy-3:#334155;
+    --gold:#C5A059; --gold-light:#E7CFA0; --gold-dark:#9A742E; --gold-soft:#F7F0E0;
+    --bg-a:#E7F0FA; --bg-b:#F4F1EA; --bg-c:#FAF8F5;
+    --surface:rgba(255,255,255,.88); --surface-solid:#FFFFFF; --surface-soft:rgba(248,250,252,.92);
+    --border:#E2DDD2; --border-strong:rgba(15,23,42,.12);
+    --text:#0F172A; --text-2:#475569; --muted:#64748B;
+    --green:#059669; --green-soft:#D1FAE5;
+    --red:#DC2626; --red-soft:#FEE2E2;
+    --amber:#D97706; --amber-soft:#FEF3C7;
+    --blue:#1D4ED8; --blue-soft:#DBEAFE;
+    --shadow:0 8px 28px rgba(15,23,42,.06);
+    --shadow-lg:0 14px 36px rgba(15,23,42,.14);
+    --radius:22px; --radius-md:16px; --radius-sm:12px;
+    --serif:'Playfair Display',Georgia,serif;
+    --sans:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  body.dark{
+    --bg-a:#080E1B; --bg-b:#0B1120; --bg-c:#0F172A;
+    --surface:rgba(22,32,50,.9); --surface-solid:#162032; --surface-soft:rgba(30,41,59,.92);
+    --border:#2D3B52; --border-strong:rgba(226,232,240,.14);
+    --text:#F8FAFC; --text-2:#CBD5E1; --muted:#94A3B8;
+    --gold-soft:#3A2D15; --green-soft:rgba(5,150,105,.18); --red-soft:rgba(220,38,38,.18);
+    --amber-soft:rgba(217,119,6,.2); --blue-soft:rgba(29,78,216,.22);
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+    --shadow-lg:0 16px 40px rgba(0,0,0,.5);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;min-height:100%}
+  body{
+    font-family:var(--sans); color:var(--text);
+    background:
+      radial-gradient(circle at 12% 10%, rgba(191,219,254,.55), transparent 42%),
+      radial-gradient(circle at 88% 18%, rgba(231,207,160,.36), transparent 40%),
+      linear-gradient(170deg, var(--bg-a), var(--bg-b) 48%, var(--bg-c));
+    background-attachment:fixed;
+    padding-bottom:112px;
+    font-size:13.5px; line-height:1.42;
+  }
+  body.dark{
+    background:
+      radial-gradient(circle at 10% 8%, rgba(30,64,175,.18), transparent 38%),
+      radial-gradient(circle at 90% 14%, rgba(197,160,89,.12), transparent 36%),
+      linear-gradient(170deg, var(--bg-a), var(--bg-b) 55%, var(--bg-c));
+  }
+
+  /* Sticky Frosted Top Bar */
+  .topbar{
+    position:sticky; top:0; z-index:40;
+    background:var(--surface);
+    backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border-bottom:1px solid var(--border);
+    padding:10px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .brand-wrap{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-icon{
+    width:40px;height:40px;border-radius:12px;flex-shrink:0;
+    background:#fff;border:1.5px solid var(--border);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 3px 10px rgba(15,23,42,.08);
+  }
+  body.dark .brand-icon{background:#0F172A;border-color:rgba(197,160,89,.45)}
+  .brand-title{
+    font-family:var(--serif); font-weight:700; font-size:16px;
+    letter-spacing:.15px; color:var(--text);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .brand-sub{font-size:10px;color:var(--gold-dark);font-weight:700;letter-spacing:.4px}
+  body.dark .brand-sub{color:var(--gold-light)}
+  .top-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+  .icon-btn{
+    width:42px;height:42px;border-radius:13px;border:1px solid var(--border);
+    background:var(--surface-solid);color:var(--text);
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;
+    box-shadow:0 2px 8px rgba(15,23,42,.05); transition:transform .12s;
+  }
+  .icon-btn:active{transform:scale(.95)}
+
+  main{max-width:760px;margin:0 auto;padding:12px 13px 20px}
+  @media(min-width:960px){main{max-width:1020px;padding:16px 20px 24px}}
+
+  /* Page Heading Row */
+  .page-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:4px 2px 12px}
+  .page-title-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .page-title{font-family:var(--serif);font-size:25px;font-weight:700;margin:0;color:var(--text);letter-spacing:-.2px}
+  .inv-tag{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--gold-dark)}
+  body.dark .inv-tag{color:var(--gold-light)}
+  .page-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+
+  /* Glass Cards */
+  .card{
+    background:var(--surface); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    border:1px solid var(--border); border-radius:var(--radius);
+    padding:14px; margin-bottom:12px; box-shadow:var(--shadow);
+  }
+  .card-flat{background:var(--surface-solid);border:1px solid var(--border);border-radius:var(--radius-md);padding:12px}
+  .card-title{font-family:var(--serif);font-size:16px;font-weight:700;color:var(--text);margin:0 0 2px}
+
+  /* Navy Obsidian Piece Card */
+  .piece-card{padding:0;overflow:hidden;border-radius:var(--radius)}
+  .piece-head{
+    background:linear-gradient(135deg,#0F172A,#1A2942); color:#fff;
+    padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .piece-idx{
+    width:28px;height:28px;border-radius:9px;background:var(--gold);color:#0F172A;
+    font-weight:800;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;
+  }
+  .piece-name{font-family:var(--serif);font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stepper{
+    display:inline-flex;align-items:center;background:#1E293B;border:1px solid rgba(255,255,255,.12);
+    border-radius:11px;padding:2px;gap:2px;flex-shrink:0;
+  }
+  .stepper button{
+    width:32px;height:32px;border:none;border-radius:9px;background:transparent;color:#fff;
+    font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  }
+  .stepper span{font-family:var(--mono);font-size:11.5px;font-weight:700;padding:0 5px;color:#E7CFA0;white-space:nowrap}
+  .piece-body{padding:14px}
+
+  /* Inputs & Selects */
+  .field{width:100%;height:44px;border-radius:13px;border:1px solid var(--border);background:var(--surface-solid);color:var(--text);padding:0 13px;font-family:var(--sans);font-size:13px;font-weight:500;outline:none;transition:border-color .15s,box-shadow .15s}
+  .field-lg{height:48px}
+  textarea.field{height:auto;padding:10px 13px;resize:vertical}
+  .field:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(197,160,89,.18)}
+  .field::placeholder{color:var(--muted)}
+  .search-wrap{position:relative}
+  .search-wrap svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+  .search-wrap .field{padding-left:38px}
+  .lbl{display:block;font-size:10.5px;font-weight:700;color:var(--text-2);margin:0 0 4px;letter-spacing:.25px;text-transform:uppercase}
+  .lbl-ar{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:var(--text-2);margin-bottom:4px}
+  .lbl-ar .ar{color:var(--gold-dark);font-weight:600}
+  body.dark .lbl-ar .ar{color:var(--gold-light)}
+
+  .stack{display:flex;flex-direction:column;gap:9px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .grid4{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+  @media(min-width:600px){.grid4{grid-template-columns:repeat(4,1fr)}}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .row-nowrap{display:flex;align-items:center;gap:8px}
+  .between{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+
+  /* Buttons & Pills */
+  .btn{
+    min-height:44px;padding:0 15px;border-radius:13px;border:1px solid var(--border);
+    background:var(--surface-solid);color:var(--text);font-family:var(--sans);font-size:12.5px;font-weight:700;
+    cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;
+    transition:transform .12s,background .15s;white-space:nowrap;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn-sm{min-height:36px;padding:0 11px;border-radius:11px;font-size:11.5px}
+  .btn-gold{background:linear-gradient(135deg,#D4B26A,#B88E3E);color:#0F172A;border:none;box-shadow:0 6px 16px rgba(197,160,89,.3)}
+  .btn-navy{background:var(--navy);color:#fff;border:none}
+  body.dark .btn-navy{background:#E7CFA0;color:#0F172A}
+  .btn-green{background:var(--green-soft);color:var(--green);border-color:transparent}
+  .btn-red{background:var(--red-soft);color:var(--red);border-color:transparent}
+  .btn-ghost{background:transparent;border:1px solid var(--border)}
+  .btn-urgent.on{background:var(--red);color:#fff;border-color:var(--red)}
+
+  /* Horizontal Pill Scrollers (Exact Android Match) */
+  .pill-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .pill-scroll::-webkit-scrollbar{display:none}
+  .pill{
+    min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--border);
+    background:var(--surface-solid);color:var(--text);font-family:var(--sans);font-size:12px;font-weight:700;
+    cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;flex-shrink:0;
+  }
+  .pill .ar{font-weight:600;opacity:.72;font-size:11.5px}
+  .pill.active{background:var(--navy);color:#fff;border-color:var(--navy);box-shadow:0 4px 12px rgba(15,23,42,.2)}
+  .pill.active .ar{color:var(--gold-light);opacity:1}
+  body.dark .pill.active{background:var(--gold);color:#0F172A;border-color:var(--gold)}
+  body.dark .pill.active .ar{color:#0F172A}
+
+  /* Segmented Finish Control */
+  .seg-box{background:var(--surface-soft);border:1px solid var(--border);border-radius:16px;padding:8px}
+  .seg-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .seg-btn{
+    min-height:40px;border-radius:11px;border:1px solid transparent;background:transparent;color:var(--text);
+    font-family:var(--sans);font-size:12px;font-weight:700;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;gap:5px;
+  }
+  .seg-btn .ar{font-weight:500;opacity:.7;font-size:11px}
+  .seg-btn.active{background:var(--navy);color:#fff;box-shadow:0 3px 10px rgba(15,23,42,.18)}
+  .seg-btn.active .ar{color:var(--gold-light);opacity:1}
+  body.dark .seg-btn.active{background:var(--gold);color:#0F172A}
+  body.dark .seg-btn.active .ar{color:#0F172A}
+  .check-pill{
+    display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:10px;
+    border:1px solid var(--border);background:var(--surface-solid);font-size:11.5px;font-weight:600;
+    cursor:pointer;color:var(--text-2);margin-top:8px;
+  }
+  .check-pill input{accent-color:var(--navy);width:15px;height:15px;margin:0}
+
+  /* Swatches */
+  .swatch-dot{width:14px;height:14px;border-radius:50%;border:1px solid rgba(15,23,42,.22);display:inline-block;flex-shrink:0}
+  .swatch-btn{
+    display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;
+    border:1.5px solid var(--border);background:var(--surface-solid);color:var(--text);font-size:11px;font-weight:600;cursor:pointer;flex-shrink:0;
+  }
+  .swatch-btn.active{border-color:var(--navy);background:var(--gold-soft)}
+  body.dark .swatch-btn.active{border-color:var(--gold)}
+
+  /* Badges & KPI */
+  .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+  .b-navy{background:rgba(15,23,42,.08);color:var(--navy)}
+  body.dark .b-navy{background:rgba(226,232,240,.14);color:#E2E8F0}
+  .b-gold{background:var(--gold-soft);color:var(--gold-dark)}
+  body.dark .b-gold{color:var(--gold-light)}
+  .b-green{background:var(--green-soft);color:var(--green)}
+  .b-red{background:var(--red-soft);color:var(--red)}
+  .b-blue{background:var(--blue-soft);color:var(--blue)}
+
+  .kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  @media(min-width:720px){.kpi-grid.cols4{grid-template-columns:repeat(4,1fr)}}
+  .kpi{
+    background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:13px 14px;box-shadow:var(--shadow);
+  }
+  .kpi-lbl{font-size:10px;font-weight:700;text-transform:uppercase;color:var(--muted);letter-spacing:.4px}
+  .kpi-val{font-family:var(--mono);font-size:17px;font-weight:700;color:var(--text);margin-top:4px}
+  .kpi-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
+
+  /* POS 2-Column Grid + Sticky Dark Cart Bar */
+  .pos-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media(min-width:760px){.pos-grid{grid-template-columns:repeat(3,1fr)}}
+  .pos-card{
+    background:var(--surface-solid);border:1px solid var(--border);border-radius:18px;overflow:hidden;
+    display:flex;flex-direction:column;box-shadow:var(--shadow);
+  }
+  .pos-art{
+    height:88px;padding:10px;display:flex;flex-direction:column;justify-content:space-between;
+    background:linear-gradient(135deg,#0F172A,#223452);color:#fff;position:relative;
+  }
+  .pos-art .sku{font-family:var(--mono);font-size:9.5px;color:var(--gold-light);opacity:.95}
+  .pos-art .cat{align-self:flex-start;background:rgba(255,255,255,.16);backdrop-filter:blur(6px);padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:700}
+  .pos-body{padding:10px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+  .pos-name{font-weight:700;font-size:12.5px;line-height:1.25}
+  .pos-price{font-family:var(--mono);font-weight:700;font-size:13.5px;color:var(--text)}
+  .pos-cart-bar{
+    position:fixed;bottom:78px;left:50%;transform:translateX(-50%);width:min(calc(100% - 24px),736px);
+    background:var(--navy);color:#fff;border-radius:18px;padding:10px 12px 10px 15px;
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    box-shadow:var(--shadow-lg);border:1px solid rgba(231,207,160,.28);z-index:45;
+  }
+
+  /* Orders Piece Chip */
+  .piece-chip{
+    display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:12px;
+    background:var(--surface-soft);border:1px solid var(--border);margin-top:6px;
+  }
+  .stat-strip{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:9px;
+    padding:8px 10px;border-radius:12px;background:var(--surface-soft);border:1px solid var(--border);
+  }
+  .stat-strip .sl{font-size:9.5px;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .stat-strip .sv{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--text);margin-top:1px}
+
+  /* Floating Glass 8-Tab Bottom Dock (Exact Android Match) */
+  .dock{
+    position:fixed;bottom:10px;left:50%;transform:translateX(-50%);
+    width:min(calc(100% - 14px),760px);
+    background:rgba(255,255,255,.92); backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+    border:1px solid var(--border-strong); border-radius:22px; padding:5px;
+    display:flex; gap:2px; box-shadow:var(--shadow-lg); z-index:50;
+  }
+  body.dark .dock{background:rgba(22,32,50,.94);border-color:#2D3B52}
+  .dock button{
+    flex:1; min-width:0; min-height:50px; border:none; background:transparent;
+    border-radius:15px; padding:5px 2px; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+    color:var(--text-2); font-family:var(--sans); font-size:8.5px; font-weight:600;
+    transition:background .15s,color .15s;
+  }
+  .dock button svg{width:19px;height:19px;stroke-width:1.9}
+  .dock button span{white-space:nowrap;overflow:hidden;text-overflow:clip;max-width:100%}
+  .dock button.active{background:var(--navy);color:#fff;font-weight:700;box-shadow:0 4px 12px rgba(15,23,42,.25)}
+  .dock button.active svg{color:var(--gold-light)}
+  body.dark .dock button.active{background:var(--gold);color:#0F172A}
+  body.dark .dock button.active svg{color:#0F172A}
+
+  /* Avatar */
+  .avatar{
+    width:40px;height:40px;border-radius:50%;flex-shrink:0;
+    background:var(--navy);color:var(--gold-light);
+    font-weight:800;font-size:13px;display:inline-flex;align-items:center;justify-content:center;
+  }
+  .avatar.gold{background:var(--gold-soft);color:var(--gold-dark);border:1.5px solid var(--gold)}
+
+  /* Tables & Bars */
   .tbl-wrap{overflow-x:auto}
   table{width:100%;border-collapse:collapse;font-size:12px}
-  th,td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
-  th{background:#F8FAFC;font-size:11px;text-transform:uppercase;color:#475569;white-space:nowrap}
-  .num{text-align:right;white-space:nowrap}
-  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
-  .nav{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:min(98%,780px);background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border:1px solid var(--border);border-radius:18px;padding:5px;display:flex;gap:2px;box-shadow:0 8px 28px rgba(11,20,38,.16);z-index:50}
-  .nav button{flex:1;border:none;background:transparent;border-radius:12px;padding:8px 3px;font-size:10px;font-weight:700;color:#475569;cursor:pointer;min-height:46px}
-  .nav button.active{background:var(--navy);color:var(--gold-light)}
-  .toast{position:fixed;top:68px;right:14px;background:var(--navy);color:#fff;padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;border-left:4px solid var(--gold);box-shadow:0 8px 24px rgba(0,0,0,.22);z-index:100;display:none}
-  .modal-bg{position:fixed;inset:0;background:rgba(11,20,38,.58);display:none;align-items:center;justify-content:center;padding:14px;z-index:90}
-  .modal{background:#fff;border-radius:16px;padding:18px;max-width:720px;width:100%;max-height:92vh;overflow:auto}
-  .slip{border:1px dashed #94A3B8;border-radius:12px;padding:14px;margin-top:10px}
-  .pos-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px}
-  .pos-item{border:1px solid var(--border);border-radius:12px;padding:12px;background:#fff;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+  th,td{padding:8px 9px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+  th{font-size:10px;text-transform:uppercase;color:var(--muted);font-weight:700;white-space:nowrap}
+  .num{text-align:right;font-family:var(--mono);white-space:nowrap}
+  .bar-track{height:10px;border-radius:999px;background:var(--surface-soft);border:1px solid var(--border);overflow:hidden;margin-top:4px}
+  .bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--navy),var(--gold))}
+  .bar-fill.red{background:linear-gradient(90deg,#B91C1C,#F87171)}
+  .bar-fill.green{background:linear-gradient(90deg,#047857,#34D399)}
+
+  /* Code Box */
+  .code-box{
+    background:#0F172A;color:#E2E8F0;font-family:var(--mono);font-size:11px;line-height:1.55;
+    padding:12px;border-radius:14px;overflow:auto;max-height:220px;white-space:pre;
+  }
+
+  /* Toast & Modal */
+  .toast{
+    position:fixed;top:68px;left:50%;transform:translateX(-50%);
+    background:var(--navy);color:#fff;padding:10px 16px;border-radius:999px;
+    font-size:12px;font-weight:700;border:1px solid rgba(231,207,160,.45);
+    box-shadow:var(--shadow-lg);z-index:120;display:none;white-space:nowrap;
+  }
+  .modal-bg{
+    position:fixed;inset:0;background:rgba(11,17,32,.62);backdrop-filter:blur(6px);
+    display:none;align-items:flex-end;justify-content:center;padding:0;z-index:100;
+  }
+  @media(min-width:680px){.modal-bg{align-items:center;padding:16px}}
+  .modal{
+    background:var(--surface-solid);color:var(--text);width:100%;max-width:720px;max-height:92vh;overflow:auto;
+    border-radius:24px 24px 0 0;padding:16px;border:1px solid var(--border);box-shadow:var(--shadow-lg);
+  }
+  @media(min-width:680px){.modal{border-radius:22px}}
+  .slip{
+    background:#fff;color:#0F172A;border:1.5px solid #0F172A;border-radius:14px;
+    padding:14px;margin-top:10px;
+  }
+  .slip hr{border:none;border-top:1px dashed #94A3B8;margin:9px 0}
+  .slip-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .slip-badge{background:#0F172A;color:#E7CFA0;font-size:10px;font-weight:800;padding:3px 9px;border-radius:6px;letter-spacing:.4px}
+  .codes-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed #CBD5E1;flex-wrap:wrap}
+
+  /* PIN Lock Screen */
+  .lock-bg{
+    position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:16px;
+    background:radial-gradient(circle at 20% 15%,rgba(197,160,89,.22),transparent 45%),linear-gradient(160deg,#0B1120,#162032);
+    color:#fff;
+  }
+  .lock-card{
+    width:100%;max-width:360px;background:rgba(22,32,50,.9);backdrop-filter:blur(18px);
+    border:1px solid rgba(231,207,160,.25);border-radius:26px;padding:24px;text-align:center;box-shadow:var(--shadow-lg);
+  }
+  .pin-dots{display:flex;justify-content:center;gap:12px;margin:16px 0}
+  .pin-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--gold);background:transparent}
+  .pin-dot.fill{background:var(--gold)}
+  .keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+  .keypad button{
+    height:56px;border-radius:16px;border:1px solid rgba(255,255,255,.12);
+    background:rgba(255,255,255,.07);color:#fff;font-family:var(--mono);font-size:20px;font-weight:700;cursor:pointer;
+  }
+  .keypad button:active{background:rgba(197,160,89,.3)}
+  .user-chip{
+    padding:7px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.05);color:#E2E8F0;font-size:11.5px;font-weight:600;cursor:pointer;
+  }
+  .user-chip.active{border-color:var(--gold);background:rgba(197,160,89,.22);color:#fff}
+
   @media print{
-    header,.nav,.no-print,.toast{display:none!important}
-    body{background:#fff;padding:0}
-    .modal-bg{position:static;background:none;display:block!important;padding:0}
-    .modal{max-height:none;box-shadow:none;padding:0;max-width:100%}
-    #appMain{display:none!important}
+    .topbar,.dock,.pos-cart-bar,.toast,.no-print,.lock-bg{display:none!important}
+    body{background:#fff!important;color:#0F172A!important;padding:0!important}
+    .modal-bg{position:static!important;background:none!important;display:block!important;padding:0!important}
+    .modal{max-height:none!important;border:none!important;box-shadow:none!important;padding:0!important;max-width:100%!important;background:#fff!important}
+    body.printing-modal #appMain{display:none!important}
+    .slip{break-inside:avoid;page-break-inside:avoid;margin-bottom:14px}
   }
 </style>
 </head>
 <body>
-<header>
-  <div>
-    <div class="brand" id="hdrShop">MY STYLE Gents Garments</div>
-    <div class="sub">ماي ستايل للملابس الرجالية · Netlify Ready Web App</div>
+
+<header class="topbar">
+  <div class="brand-wrap">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 36 36" fill="none">
+        <path d="M18 3L31 10.5V25.5L18 33L5 25.5V10.5L18 3Z" stroke="#0F172A" stroke-width="2.2" fill="#FBF6EA"/>
+        <path d="M18 7.5L27 12.7V23.3L18 28.5L9 23.3V12.7L18 7.5Z" stroke="#C5A059" stroke-width="1.4" fill="none"/>
+        <text x="18" y="21.5" text-anchor="middle" font-family="Georgia,serif" font-weight="800" font-size="11.5" fill="#0F172A">MS</text>
+      </svg>
+    </div>
+    <div style="min-width:0">
+      <div class="brand-title" id="hdrShop">MY STYLE Gents Garments</div>
+      <div class="brand-sub" id="hdrRole">OWNER · ABU DHABI ATELIER</div>
+    </div>
   </div>
-  <div class="row">
-    <button class="btn btn-gold btn-sm" onclick="downloadJsonBackup()">Backup</button>
-    <button class="btn btn-outline btn-sm" onclick="window.print()">Print</button>
+  <div class="top-actions">
+    <button class="icon-btn" title="Switch User / Lock" onclick="lockScreen()" aria-label="Switch User">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+    </button>
+    <button class="icon-btn" title="Toggle Dark Mode" onclick="toggleDark()" aria-label="Toggle Dark Mode" id="themeBtn">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+    </button>
   </div>
 </header>
+
 <div class="toast" id="toast"></div>
 <main id="appMain"></main>
-
-<nav class="nav">
-  <button data-tab="bespoke" class="active" onclick="goTab('bespoke')">Bespoke</button>
-  <button data-tab="orders" onclick="goTab('orders')">Orders</button>
-  <button data-tab="pos" onclick="goTab('pos')">POS</button>
-  <button data-tab="kot" onclick="goTab('kot')">KOT</button>
-  <button data-tab="clients" onclick="goTab('clients')">Clients</button>
-  <button data-tab="dashboard" onclick="goTab('dashboard')">Reports</button>
-  <button data-tab="sheets" onclick="goTab('sheets')">Sheets</button>
-</nav>
+<div id="posCartFloat"></div>
+<nav class="dock" id="bottomDock" aria-label="Primary Navigation"></nav>
 
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
   <div class="modal" id="modalContent"></div>
 </div>
 
+<div class="lock-bg" id="lockBg">
+  <div class="lock-card">
+    <div class="brand-icon" style="margin:0 auto 10px;width:52px;height:52px;border-radius:16px">
+      <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+        <path d="M18 3L31 10.5V25.5L18 33L5 25.5V10.5L18 3Z" stroke="#0F172A" stroke-width="2.2" fill="#FBF6EA"/>
+        <text x="18" y="21.5" text-anchor="middle" font-family="Georgia,serif" font-weight="800" font-size="11.5" fill="#0F172A">MS</text>
+      </svg>
+    </div>
+    <div style="font-family:var(--serif);font-size:20px;font-weight:700" id="lockShop">MY STYLE Gents Garments</div>
+    <div style="font-size:11.5px;color:#94A3B8;margin-top:3px">Select staff account &amp; enter 4-digit PIN</div>
+    <div class="row" style="justify-content:center;margin-top:12px" id="lockUsers"></div>
+    <div class="pin-dots" id="pinDots"></div>
+    <div style="font-size:11px;color:#FCA5A5;min-height:16px" id="pinErr"></div>
+    <div class="keypad" id="keypad"></div>
+  </div>
+</div>
+
 <script>
 (function(){
-  var STORAGE_KEY = 'mystyle_netlify_db_v1';
+  var EMBEDDED_SEED = /*__SEED_DATA__*/null;
+  var STORAGE_KEY = 'mystyle_atelier_luxury_v2';
   var DEFAULT_WEBHOOK = 'https://script.google.com/macros/s/AKfycbxfe08XgDmD3r7P64gvERAoVzcGoRtNCkhXtD5VeNY9WmS3zZTbwqsjzAvEAwGMJ1iR/exec';
 
-  var seed = {
-    settings: {
-      name: 'MY STYLE Gents Garments',
-      nameAr: 'ماي ستايل للملابس الرجالية',
-      trn: '100365353000003',
-      phone: '050 449 4169',
-      address: 'New Al Falah Village 2 B Block, Near Starbucks, Shop No. V2 G7, Abu Dhabi - U.A.E',
-      currency: 'AED',
-      vatRate: 0.05,
-      nextOrderNumber: 1005,
-      nextRetailBillNumber: 503,
-      webhookUrl: DEFAULT_WEBHOOK,
-      autoWebhookBackup: true,
-      lastWebhookStatus: ''
-    },
-    tailors: [
-      { id: 'tl1', name: 'Master Raheem', specialty: 'Emirati & Arabic', skills: ['arabic'], active: true },
-      { id: 'tl2', name: 'Master Saleem', specialty: 'Kuwaiti & Saudi', skills: ['kuwaiti'], active: true }
-    ],
-    products: [
-      { id: 'p1', sku: 'FAB-TOY-01', name: 'Japanese Toyobo White (3.5m)', price: 185, stock: 24 },
-      { id: 'p2', sku: 'FAB-SHI-02', name: 'Shikibo Cotton Cream (3.5m)', price: 165, stock: 18 },
-      { id: 'p3', sku: 'GHU-SWI-01', name: 'Swiss Cotton Ghutra', price: 95, stock: 30 },
-      { id: 'p4', sku: 'IQG-BR-01', name: 'Royal Braided Iqal', price: 75, stock: 15 },
-      { id: 'p5', sku: 'TAR-EM-01', name: 'Handmade Emirati Tarboosha', price: 45, stock: 40 },
-      { id: 'p6', sku: 'PRF-OUD-01', name: 'Pure Oud Atelier Spray', price: 120, stock: 12 }
-    ],
-    orders: [
-      {
-        id: 'ord-1001',
-        invoiceNo: '#K-1001',
-        customerName: 'Rashid Al Mansoori',
-        customerPhone: '050 112 3344',
-        createdAtIso: new Date().toISOString(),
-        deliveryDate: new Date(Date.now() + 4 * 86400000).toISOString().slice(0, 10),
-        subtotal: 420,
-        totalAmount: 420,
-        vatAmount: 20,
-        advancePaid: 200,
-        balancePaid: 0,
-        status: 'In Stitching',
-        isUrgent: false,
-        notes: 'Classic Emirati tarboosha, clean chest',
-        items: [{
-          spec: { id: 'it-1', style: 'Emirati (UAE)', finishStyle: 'Sada (سادة)', assignedTailor: 'Master Raheem', fabric: 'Japanese Toyobo (Super 100)', quantity: 1, price: 420 },
-          measurements: { length: '58', shoulder: '19', chest: '24', waist: '23', sleeve: '25', neck: '16.5', cuff: '9' }
-        }]
-      }
-    ],
-    retailSales: [],
-    expenses: []
-  };
+  var STYLES = [
+    { value:'Emirati (UAE)', label:'Emirati', ar:'إماراتي', skill:'arabic', collar:'Collarless Round (Emirati)', placket:'Hidden Snap (Tich)', cuff:'Open Straight (Emirati)', tarboosha:'Long Hanging (Emirati)' },
+    { value:'Saudi', label:'Saudi', ar:'سعودي', skill:'kuwaiti', collar:'Kuwaiti Double Button', placket:'Hidden Button (In-Button)', cuff:'Buttoned Cuff (2-Btn)', tarboosha:'None (Clean Placket)' },
+    { value:'Kuwaiti', label:'Kuwaiti', ar:'كويتي', skill:'kuwaiti', collar:'Kuwaiti Single Button', placket:'Hidden Button (In-Button)', cuff:'Buttoned Cuff (1-Btn)', tarboosha:'None (Clean Placket)' },
+    { value:'Jallabiya', label:'Jallabiya', ar:'جلابية', skill:'kuwaiti', collar:'Kuwaiti Single Button', placket:'Hidden Button (In-Button)', cuff:'Open Straight (Emirati)', tarboosha:'None (Clean Placket)' },
+    { value:'Qatari', label:'Qatari', ar:'قطري', skill:'kuwaiti', collar:'Soft Shirt Collar (Qatari)', placket:'Hidden Snap (Tich)', cuff:'Buttoned Cuff (1-Btn)', tarboosha:'None (Clean Placket)' },
+    { value:'Omani', label:'Omani', ar:'عماني', skill:'arabic', collar:'Omani Embroidered Neck', placket:'Single Loop Closure', cuff:'Open Straight (Emirati)', tarboosha:'Short Side Farkha (Omani)' },
+    { value:'Bahraini', label:'Bahraini', ar:'بحريني', skill:'kuwaiti', collar:'Half-Collar V-Neck', placket:'Tich + Hidden Zip', cuff:'Plain Single Cuff', tarboosha:'None (Clean Placket)' }
+  ];
+  var FINISHES = [
+    { value:'None', label:'None', ar:'بدون' },
+    { value:'Sada (سادة)', label:'Saada', ar:'سادة' },
+    { value:'Bath (باث)', label:'Bath', ar:'باث' }
+  ];
+  var SWATCHES = [
+    { name:'Pure White', hex:'#FFFFFF' },
+    { name:'Pearl Cream', hex:'#F4EFE4' },
+    { name:'Sand Beige', hex:'#D8C3A5' },
+    { name:'Stone Grey', hex:'#94A3B8' },
+    { name:'Midnight Navy', hex:'#1E293B' },
+    { name:'Charcoal', hex:'#334155' },
+    { name:'Olive Sage', hex:'#5B6E5C' },
+    { name:'Espresso', hex:'#4A3426' }
+  ];
+  var FABRICS = [
+    'Japanese Toyobo (Super 100)',
+    'Shikibo Royal Cotton',
+    'Kurabo Linen Blend',
+    'Swiss Voile Summer',
+    'Cashmere Winter Wool',
+    'Customer Own Fabric'
+  ];
+  var APPS_SCRIPT = [
+    'function doPost(e) {',
+    '  try {',
+    '    var data = JSON.parse(e.postData.contents);',
+    '    var ss = SpreadsheetApp.getActiveSpreadsheet();',
+    '    var sh = ss.getSheetByName("Orders") || ss.insertSheet("Orders");',
+    '    if (sh.getLastRow() === 0) {',
+    '      sh.appendRow(["Invoice","Date","Delivery","Customer","Phone","Style","Pieces","Tailor","Length","Shoulder","Chest","Sleeve","Neck","Total","Paid","Balance","Status"]);',
+    '    }',
+    '    var rows = data.rows || [];',
+    '    rows.forEach(function(r) {',
+    '      sh.appendRow([r.invoiceNo,r.date,r.deliveryDate,r.customerName,r.phone,r.style,r.pieces,r.tailor,r.length,r.shoulder,r.chest,r.sleeve,r.neck,r.total,r.paid,r.balance,r.status]);',
+    '    });',
+    '    return ContentService.createTextOutput(JSON.stringify({ ok: true, added: rows.length })).setMimeType(ContentService.MimeType.JSON);',
+    '  } catch (err) {',
+    '    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: err.message })).setMimeType(ContentService.MimeType.JSON);',
+    '  }',
+    '}'
+  ].join('\n');
 
+  function makeDemoSeed() {
+    var todayStr = new Date().toISOString().slice(0,10);
+    var dPlus = function(n){ return new Date(Date.now()+n*86400000).toISOString().slice(0,10); };
+    var dMinus = function(n){ return new Date(Date.now()-n*86400000).toISOString(); };
+    return {
+      settings: {
+        name:'MY STYLE Gents Garments', nameAr:'ماي ستايل للملابس الرجالية',
+        trn:'100365353000003', phone:'050 449 4169',
+        address:'New Al Falah Village 2 B Block, Near Starbucks, Shop No. V2 G7, Abu Dhabi - U.A.E',
+        nextOrderNumber:1005, nextRetailBillNumber:503, vatRate:0.05, currency:'AED',
+        darkMode:false, pinLockEnabled:false,
+        tailorPricing:{ arabicOver48:22, arabicUnder48:16, kuwaitiOver48:18, kuwaitiUnder48:14, bathExtra:4, outStitchExtra:3, handCuffExtra:4 },
+        webhookUrl:DEFAULT_WEBHOOK, autoWebhookBackup:true, lastWebhookStatus:''
+      },
+      activeStaffId:'st1',
+      staff:[
+        { id:'st1', name:'Rashid Al Mansoori', role:'owner', roleLabel:'Owner / Master', pin:'1234', avatar:'RM', linkedTailorName:'' },
+        { id:'st2', name:'Faisal Al Kaabi', role:'manager', roleLabel:'Shop Manager', pin:'2222', avatar:'FK', linkedTailorName:'' },
+        { id:'st3', name:'Omar Al Zaheri', role:'stylist', roleLabel:'Sales Stylist', pin:'3333', avatar:'OZ', linkedTailorName:'' },
+        { id:'st4', name:'Master Raheem', role:'tailor', roleLabel:'Tailor (Assigned Only)', pin:'4444', avatar:'MR', linkedTailorName:'Master Raheem' },
+        { id:'st5', name:'Master Saleem', role:'tailor', roleLabel:'Tailor (Assigned Only)', pin:'5555', avatar:'MS', linkedTailorName:'Master Saleem' }
+      ],
+      tailors:[
+        { id:'tl1', name:'Master Raheem', specialty:'Emirati & Arabic', skills:['arabic'], active:true },
+        { id:'tl2', name:'Master Saleem', specialty:'Kuwaiti & Saudi', skills:['kuwaiti'], active:true },
+        { id:'tl3', name:'Master Farooq', specialty:'Omani & Fine Stitch', skills:['arabic','kuwaiti'], active:true }
+      ],
+      categories:[
+        { id:'cat1', name:'Fabrics', colorHex:'#0F172A' },
+        { id:'cat2', name:'Accessories', colorHex:'#C5A059' },
+        { id:'cat3', name:'Perfumes', colorHex:'#1E3A5F' }
+      ],
+      products:[
+        { id:'p1', sku:'FAB-TOY-01', barcode:'629100010001', name:'Japanese Toyobo White (3.5m)', categoryId:'cat1', price:185, stock:24 },
+        { id:'p2', sku:'FAB-SHI-02', barcode:'629100010002', name:'Shikibo Cotton Cream (3.5m)', categoryId:'cat1', price:165, stock:18 },
+        { id:'p3', sku:'ACC-GHU-01', barcode:'629100010003', name:'Swiss Cotton Ghutra', categoryId:'cat2', price:95, stock:30 },
+        { id:'p4', sku:'ACC-IQL-01', barcode:'629100010004', name:'Royal Braided Iqal', categoryId:'cat2', price:75, stock:15 },
+        { id:'p5', sku:'ACC-TAR-01', barcode:'629100010005', name:'Handmade Emirati Tarboosha', categoryId:'cat2', price:45, stock:40 },
+        { id:'p6', sku:'PRF-OUD-01', barcode:'629100010006', name:'Pure Oud Atelier Spray', categoryId:'cat3', price:120, stock:12 }
+      ],
+      orders:[
+        {
+          id:'ord-1001', invoiceNo:'#K-1001', customerName:'Sheikh Hamdan Al Falasi', customerPhone:'050 412 8890',
+          staffName:'Rashid Al Mansoori', createdAtIso:dMinus(2), deliveryDate:dPlus(3),
+          subtotal:840, totalAmount:840, vatAmount:40, advancePaid:400, balancePaid:0,
+          status:'In Stitching', isUrgent:false, notes:'Double fine stitch, hanging long tarboosha',
+          items:[{
+            spec:{ id:'i1', style:'Emirati (UAE)', finishStyle:'Sada (سادة)', outStitch:false, handCuff:false, fabric:'Japanese Toyobo (Super 100)', fabricColorName:'Pure White', fabricColorHex:'#FFFFFF', assignedTailor:'Master Raheem', quantity:2, price:420, itemStatus:'In Stitching' },
+            measurements:{ length:'58.5', shoulder:'19.5', chest:'24', waist:'23', hip:'25', sleeve:'25', cuff:'9', neck:'16.5' }
+          }]
+        },
+        {
+          id:'ord-1002', invoiceNo:'#K-1002', customerName:'Tariq Al Suwaidi', customerPhone:'055 771 3342',
+          staffName:'Omar Al Zaheri', createdAtIso:dMinus(1), deliveryDate:dPlus(1),
+          subtotal:460, totalAmount:460, vatAmount:21.90, advancePaid:200, balancePaid:0,
+          status:'In Cutting', isUrgent:true, notes:'Express pickup tomorrow evening',
+          items:[{
+            spec:{ id:'i2', style:'Saudi', finishStyle:'Bath (باث)', outStitch:true, handCuff:true, fabric:'Shikibo Royal Cotton', fabricColorName:'Sand Beige', fabricColorHex:'#D8C3A5', assignedTailor:'Master Saleem', quantity:1, price:460, itemStatus:'In Cutting' },
+            measurements:{ length:'57', shoulder:'18.5', chest:'22.5', waist:'21.5', hip:'23.5', sleeve:'24.5', cuff:'8.5', neck:'16' }
+          }]
+        },
+        {
+          id:'ord-1003', invoiceNo:'#K-1003', customerName:'Salim Al Balushi', customerPhone:'052 908 1120',
+          staffName:'Faisal Al Kaabi', createdAtIso:dMinus(9), deliveryDate:todayStr,
+          subtotal:500, totalAmount:500, vatAmount:23.81, advancePaid:250, balancePaid:0,
+          status:'Ready for Dispatch', isUrgent:false, notes:'Steam pressed and hung in cover',
+          items:[{
+            spec:{ id:'i3', style:'Omani', finishStyle:'Sada (سادة)', outStitch:false, handCuff:false, fabric:'Kurabo Linen Blend', fabricColorName:'Pearl Cream', fabricColorHex:'#F4EFE4', assignedTailor:'Master Farooq', quantity:1, price:500, itemStatus:'Ready for Dispatch' },
+            measurements:{ length:'56', shoulder:'18', chest:'22', waist:'21', hip:'23', sleeve:'24', cuff:'8.5', neck:'15.5' }
+          }]
+        },
+        {
+          id:'ord-1004', invoiceNo:'#K-1004', customerName:'Sheikh Hamdan Al Falasi', customerPhone:'050 412 8890',
+          staffName:'Rashid Al Mansoori', createdAtIso:dMinus(16), deliveryDate:dMinus(11).slice(0,10),
+          subtotal:840, totalAmount:840, vatAmount:40, advancePaid:400, balancePaid:440,
+          status:'Delivered', deliveredAtIso:dMinus(10), isUrgent:false, notes:'Regular VIP measurement profile',
+          items:[{
+            spec:{ id:'i4', style:'Emirati (UAE)', finishStyle:'Sada (سادة)', outStitch:false, handCuff:false, fabric:'Japanese Toyobo (Super 100)', fabricColorName:'Midnight Navy', fabricColorHex:'#1E293B', assignedTailor:'Master Raheem', quantity:2, price:420, itemStatus:'Delivered' },
+            measurements:{ length:'58.5', shoulder:'19.5', chest:'24', waist:'23', hip:'25', sleeve:'25', cuff:'9', neck:'16.5' }
+          }]
+        }
+      ],
+      retailSales:[
+        { id:'pos-501', billNo:'#POS-501', customerName:'Walk-in Client', customerPhone:'', staffName:'Omar Al Zaheri', dateIso:dMinus(1), items:[{name:'Swiss Cotton Ghutra',qty:2,price:95}], subtotal:190, totalAmount:190, vatAmount:9.05, paymentMode:'Card', status:'Paid' }
+      ],
+      expenses:[
+        { id:'exp-1', title:'Toyobo Japan Roll Purchase', category:'Fabric', amount:1250, vatIncluded:true, vatAmount:59.52, paymentMode:'Bank Transfer', staff:'Rashid Al Mansoori', dateIso:dMinus(5) },
+        { id:'exp-2', title:'Shop Electricity & AC (ADDC)', category:'Utilities', amount:480, vatIncluded:true, vatAmount:22.86, paymentMode:'Card', staff:'Faisal Al Kaabi', dateIso:dMinus(3) }
+      ]
+    };
+  }
+
+  var seed = EMBEDDED_SEED && typeof EMBEDDED_SEED === 'object' ? EMBEDDED_SEED : makeDemoSeed();
   var db;
   try {
     var saved = localStorage.getItem(STORAGE_KEY);
     db = saved ? JSON.parse(saved) : seed;
-  } catch (e) {
-    db = seed;
-  }
-  db.settings = Object.assign({}, seed.settings, db.settings || {});
+  } catch (e) { db = seed; }
+  db.settings = Object.assign(makeDemoSeed().settings, db.settings || {});
   if (!db.settings.webhookUrl) db.settings.webhookUrl = DEFAULT_WEBHOOK;
+  db.staff = (db.staff && db.staff.length) ? db.staff : makeDemoSeed().staff;
+  db.tailors = db.tailors || makeDemoSeed().tailors;
+  db.categories = (db.categories && db.categories.length) ? db.categories : makeDemoSeed().categories;
+  db.products = db.products || makeDemoSeed().products;
   db.orders = db.orders || [];
   db.retailSales = db.retailSales || [];
-  db.products = db.products || [];
-  db.tailors = db.tailors || [];
   db.expenses = db.expenses || [];
+  db.activeStaffId = db.activeStaffId || db.staff[0].id;
 
+  // UI state
   var activeTab = 'bespoke';
-  var orderFilter = 'ALL';
-  var orderSearch = '';
+  var orderFilter = 'ALL', orderSearch = '';
+  var clientFilter = 'ALL', clientSearch = '';
+  var posCat = 'ALL', posSearch = '', cart = [];
   var kotTailor = 'ALL';
-  var cart = [];
+  var dashMonth = 'ALL', dashSub = 'overview';
+  var lockTargetId = db.activeStaffId, lockPin = '';
+  var draft = newDraft();
 
-  function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+  function newDraft(prefill){
+    var o = prefill || {};
+    var it = (o.items && o.items[0]) || {};
+    var sp = it.spec || {};
+    var m = it.measurements || {};
+    var defTailor = sp.assignedTailor || pickFairTailor(sp.style || 'Emirati (UAE)');
+    return {
+      customerName: o.customerName || '',
+      customerPhone: o.customerPhone || '',
+      deliveryDate: new Date(Date.now() + 4*86400000).toISOString().slice(0,10),
+      isUrgent: false,
+      style: sp.style || 'Emirati (UAE)',
+      finishStyle: sp.finishStyle || 'None',
+      outStitch: !!sp.outStitch,
+      handCuff: !!sp.handCuff,
+      fabric: sp.fabric || FABRICS[0],
+      fabricColorName: sp.fabricColorName || 'Pure White',
+      fabricColorHex: sp.fabricColorHex || '#FFFFFF',
+      assignedTailor: defTailor,
+      quantity: 1,
+      price: Number(sp.price) || 420,
+      advancePaid: 0,
+      notes: '',
+      m: {
+        length: m.length || '', shoulder: m.shoulder || '', chest: m.chest || '', waist: m.waist || '',
+        hip: m.hip || '', sleeve: m.sleeve || '', cuff: m.cuff || '', neck: m.neck || ''
+      }
+    };
   }
-  function esc(v) {
-    return String(v == null ? '' : v)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  function save(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }catch(e){} }
+  function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+  function cur(){ return db.settings.currency || 'AED'; }
+  function fmt(n){ var x=Number(n); if(!isFinite(x)) x=0; return cur()+' '+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function fmt0(n){ var x=Number(n); if(!isFinite(x)) x=0; return cur()+' '+Math.round(x).toLocaleString('en-US'); }
+  function today(){ return new Date().toISOString().slice(0,10); }
+  function vatOf(gross){ var r=Number(db.settings.vatRate)||0.05; return Math.round((gross*r/(1+r))*100)/100; }
+  function orderDue(o){ if(o.status==='Refunded'||o.status==='Cancelled') return 0; return Math.max(0, Math.round(((Number(o.totalAmount)||0)-(Number(o.advancePaid)||0)-(Number(o.balancePaid)||0))*100)/100); }
+  function orderPieces(o){ return (o.items||[]).reduce(function(s,it){ return s+Math.max(1,Number((it.spec||{}).quantity)||1); },0); }
+  function activeUser(){ return db.staff.find(function(s){ return s.id===db.activeStaffId; }) || db.staff[0]; }
+  function isTailorUser(){ var u=activeUser(); return u && u.role==='tailor'; }
+  function lockedTailorName(){ var u=activeUser(); return isTailorUser() ? (u.linkedTailorName || u.name) : ''; }
+  function daysOld(iso){ if(!iso) return 0; return Math.floor((Date.now() - new Date(iso).getTime())/86400000); }
+  function initials(name){ var p=String(name||'').trim().split(/\s+/); return ((p[0]?p[0][0]:'')+(p[1]?p[1][0]:(p[0]?p[0][1]||'':''))).toUpperCase()||'MS'; }
+  function shortTailor(n){ return String(n||'Unassigned').split(' (')[0].trim(); }
+
+  function pickFairTailor(style){
+    var stObj = STYLES.find(function(x){ return x.value===style; }) || STYLES[0];
+    var active = db.tailors.filter(function(t){ return t.active; });
+    if(!active.length) return (db.tailors[0]&&db.tailors[0].name)||'';
+    var pool = active.filter(function(t){ return (t.skills||[]).indexOf(stObj.skill)!==-1; });
+    if(!pool.length) pool = active;
+    var counts = {};
+    db.orders.forEach(function(o){
+      if(o.status==='Cancelled'||o.status==='Refunded') return;
+      (o.items||[]).forEach(function(it){
+        var nm = (it.spec||{}).assignedTailor||'';
+        counts[nm] = (counts[nm]||0) + Math.max(1,Number((it.spec||{}).quantity)||1);
+      });
+    });
+    pool.sort(function(a,b){ return (counts[a.name]||0) - (counts[b.name]||0); });
+    return pool[0].name;
   }
-  function cur() { return db.settings.currency || 'AED'; }
-  function money(n) {
-    var x = Number(n);
-    if (!isFinite(x)) x = 0;
-    return cur() + ' ' + x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  function calcPieceRate(spec, m){
+    var p = db.settings.tailorPricing || makeDemoSeed().settings.tailorPricing;
+    var stObj = STYLES.find(function(x){ return x.value===spec.style; }) || STYLES[0];
+    var isKw = stObj.skill === 'kuwaiti';
+    var len = parseFloat((m&&m.length)||'');
+    var over48 = !isFinite(len) || len<=0 || len>=48;
+    var base = isKw ? (over48?p.kuwaitiOver48:p.kuwaitiUnder48) : (over48?p.arabicOver48:p.arabicUnder48);
+    var fin = String(spec.finishStyle||'').toLowerCase();
+    var isBath = fin.indexOf('bath')!==-1 || fin.indexOf('باث')!==-1;
+    var bath = isBath ? p.bathExtra : 0;
+    var outS = spec.outStitch ? p.outStitchExtra : 0;
+    var hCuff = (isKw && spec.handCuff) ? p.handCuffExtra : 0;
+    return { isKw:isKw, isBath:isBath, over48:over48, total: base+bath+outS+hCuff };
   }
-  function today() { return new Date().toISOString().slice(0, 10); }
-  function toast(msg) {
-    var el = document.getElementById('toast');
-    el.textContent = msg;
-    el.style.display = 'block';
-    clearTimeout(toast._t);
-    toast._t = setTimeout(function() { el.style.display = 'none'; }, 2800);
-  }
-  function orderDue(o) {
-    if (o.status === 'Refunded' || o.status === 'Cancelled') return 0;
-    return Math.max(0, (Number(o.totalAmount) || 0) - (Number(o.advancePaid) || 0) - (Number(o.balancePaid) || 0));
-  }
-  function vatOf(gross) {
-    var r = Number(db.settings.vatRate) || 0.05;
-    return Math.round((gross * r / (1 + r)) * 100) / 100;
-  }
-  function statusBadge(st) {
-    if (st === 'Delivered') return 'b-green';
-    if (st === 'Ready for Dispatch') return 'b-gold';
-    if (st === 'Refunded' || st === 'Cancelled') return 'b-red';
+
+  function statusBadge(st){
+    if(st==='Delivered') return 'b-green';
+    if(st==='Ready for Dispatch') return 'b-gold';
+    if(st==='In Stitching') return 'b-blue';
+    if(st==='Refunded'||st==='Cancelled') return 'b-red';
     return 'b-navy';
   }
-  window.goTab = function(t) {
-    activeTab = t;
-    document.querySelectorAll('.nav button').forEach(function(b) {
-      b.classList.toggle('active', b.getAttribute('data-tab') === t);
-    });
-    render();
-  };
-  window.closeModal = function() {
-    document.getElementById('modalBg').style.display = 'none';
-  };
-  function openModal(html) {
-    document.getElementById('modalContent').innerHTML = html;
-    document.getElementById('modalBg').style.display = 'flex';
+
+  function toast(msg){
+    var el = document.getElementById('toast');
+    el.textContent = msg; el.style.display = 'block';
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function(){ el.style.display='none'; }, 2600);
   }
 
-  function buildOrderRowsForWebhook(orders) {
-    return orders.map(function(o) {
-      var item = (o.items && o.items[0]) || { spec: {}, measurements: {} };
-      var sp = item.spec || {};
-      var m = item.measurements || {};
-      var pcs = (o.items || []).reduce(function(s, it) { return s + (Number((it.spec || {}).quantity) || 1); }, 0);
+  // SVG Icons matching Android Material icons
+  var ICONS = {
+    bespoke: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>',
+    clients: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    pos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>',
+    orders: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>',
+    kot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>',
+    sheets: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>',
+    dashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>'
+  };
+  var TABS = [
+    { id:'bespoke', label:'Bespoke' },
+    { id:'clients', label:'Clients' },
+    { id:'pos', label:'POS' },
+    { id:'orders', label:'Orders' },
+    { id:'kot', label:'KOT' },
+    { id:'sheets', label:'Sheets' },
+    { id:'dashboard', label:'Dashboard' },
+    { id:'settings', label:'Settings' }
+  ];
+
+  // Deterministic Barcode & QR SVGs for print slips (works 100% offline!)
+  function barcodeSvg(code){
+    var str = String(code||'MYSTYLE'), x = 4, bars = [];
+    for(var i=0;i<str.length;i++){
+      var c = str.charCodeAt(i);
+      for(var b=0;b<5;b++){
+        var w = ((c>>b)&1) ? 2.4 : 1.1;
+        if((b+i)%2===0) bars.push('<rect x="'+x.toFixed(1)+'" y="2" width="'+w+'" height="38" fill="#0F172A"/>');
+        x += w + 1.2;
+      }
+    }
+    return '<svg width="'+Math.min(200,Math.ceil(x+4))+'" height="54" viewBox="0 0 '+Math.ceil(x+4)+' 54" xmlns="http://www.w3.org/2000/svg">'+
+      bars.join('')+'<text x="'+((x+4)/2).toFixed(1)+'" y="51" text-anchor="middle" font-family="monospace" font-size="9" fill="#0F172A">'+esc(str)+'</text></svg>';
+  }
+  function qrSvg(text){
+    var n = 21, cell = 4, h = 2166136261, s = String(text||'MYSTYLE');
+    for(var k=0;k<s.length;k++){ h ^= s.charCodeAt(k); h = Math.imul(h, 16777619); }
+    var rects = [];
+    function finder(ox,oy){
+      rects.push('<rect x="'+ox*cell+'" y="'+oy*cell+'" width="'+7*cell+'" height="'+7*cell+'" fill="#0F172A"/>');
+      rects.push('<rect x="'+(ox+1)*cell+'" y="'+(oy+1)*cell+'" width="'+5*cell+'" height="'+5*cell+'" fill="#fff"/>');
+      rects.push('<rect x="'+(ox+2)*cell+'" y="'+(oy+2)*cell+'" width="'+3*cell+'" height="'+3*cell+'" fill="#0F172A"/>');
+    }
+    finder(0,0); finder(n-7,0); finder(0,n-7);
+    for(var y=0;y<n;y++){
+      for(var x=0;x<n;x++){
+        var inF = (x<8&&y<8)||(x>=n-8&&y<8)||(x<8&&y>=n-8);
+        if(inF) continue;
+        h ^= (x*37 + y*17 + s.charCodeAt((x+y)%s.length));
+        h = Math.imul(h, 16777619);
+        if((h>>>0)%2===0) rects.push('<rect x="'+x*cell+'" y="'+y*cell+'" width="'+cell+'" height="'+cell+'" fill="#0F172A"/>');
+      }
+    }
+    return '<svg width="'+n*cell+'" height="'+n*cell+'" viewBox="0 0 '+n*cell+' '+n*cell+'" xmlns="http://www.w3.org/2000/svg" style="border:4px solid #fff;background:#fff;box-shadow:0 0 0 1px #CBD5E1">'+rects.join('')+'</svg>';
+  }
+
+  function applyTheme(){
+    document.body.classList.toggle('dark', !!db.settings.darkMode);
+    var tb = document.getElementById('themeBtn');
+    tb.innerHTML = db.settings.darkMode
+      ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+      : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  }
+  window.toggleDark = function(){ db.settings.darkMode = !db.settings.darkMode; save(); applyTheme(); };
+  window.goTab = function(t){
+    if(isTailorUser() && t !== 'kot') return;
+    activeTab = t; render(); window.scrollTo({top:0,behavior:'instant'});
+  };
+  window.closeModal = function(){
+    document.getElementById('modalBg').style.display = 'none';
+    document.body.classList.remove('printing-modal');
+  };
+  function openModal(html, forPrint){
+    document.getElementById('modalContent').innerHTML = html;
+    document.getElementById('modalBg').style.display = 'flex';
+    document.body.classList.toggle('printing-modal', !!forPrint);
+  }
+
+  // Webhook Sync
+  function buildWebhookRows(orders){
+    return orders.map(function(o){
+      var it=(o.items&&o.items[0])||{spec:{},measurements:{}};
+      var sp=it.spec||{}, m=it.measurements||{};
       return {
-        invoiceNo: o.invoiceNo,
-        date: (o.createdAtIso || '').slice(0, 10),
-        deliveryDate: o.deliveryDate || '',
-        customerName: o.customerName || '',
-        phone: o.customerPhone || '',
-        style: sp.style || '',
-        pieces: pcs,
-        tailor: sp.assignedTailor || '',
-        length: m.length || '',
-        shoulder: m.shoulder || '',
-        chest: m.chest || '',
-        sleeve: m.sleeve || '',
-        neck: m.neck || '',
-        total: o.totalAmount || 0,
-        paid: (Number(o.advancePaid) || 0) + (Number(o.balancePaid) || 0),
-        balance: orderDue(o),
-        status: o.status || 'In Cutting'
+        invoiceNo:o.invoiceNo, date:(o.createdAtIso||'').slice(0,10), deliveryDate:o.deliveryDate||'',
+        customerName:o.customerName||'', phone:o.customerPhone||'', style:sp.style||'',
+        pieces:orderPieces(o), tailor:sp.assignedTailor||'',
+        length:m.length||'', shoulder:m.shoulder||'', chest:m.chest||'', sleeve:m.sleeve||'', neck:m.neck||'',
+        total:o.totalAmount||0, paid:(Number(o.advancePaid)||0)+(Number(o.balancePaid)||0),
+        balance:orderDue(o), status:o.status||'In Cutting'
       };
     });
   }
-
-  function pushWebhook(event, orders, silent) {
-    var url = (db.settings.webhookUrl || '').trim();
-    if (!url) { if (!silent) toast('Enter Google Apps Script URL first'); return; }
-    var payload = {
-      event: event,
-      shopName: db.settings.name || 'MY STYLE Gents Garments',
-      sentAt: new Date().toISOString(),
-      orderCount: orders.length,
-      rows: buildOrderRowsForWebhook(orders)
-    };
-    fetch(url, {
-      method: 'POST',
-      mode: 'no-cors',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify(payload)
-    }).then(function() {
-      db.settings.lastWebhookStatus = 'Sent ' + event + ' at ' + new Date().toLocaleTimeString();
-      save();
-      if (!silent) { toast('Sent to Google Sheet (' + event + ')'); if (activeTab === 'sheets') render(); }
-    }).catch(function(err) {
-      db.settings.lastWebhookStatus = 'Error: ' + err.message;
-      save();
-      if (!silent) toast('Sync failed: ' + err.message);
+  function pushWebhook(event, orders, silent){
+    var url=(db.settings.webhookUrl||'').trim();
+    if(!url){ if(!silent) toast('Enter Google Apps Script URL first'); return; }
+    fetch(url,{
+      method:'POST', mode:'no-cors',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({ event:event, shopName:db.settings.name, sentAt:new Date().toISOString(), orderCount:orders.length, rows:buildWebhookRows(orders) })
+    }).then(function(){
+      db.settings.lastWebhookStatus = 'Sent '+event+' at '+new Date().toLocaleTimeString(); save();
+      if(!silent){ toast('Synced to Google Sheet!'); if(activeTab==='sheets') render(); }
+    }).catch(function(e){
+      db.settings.lastWebhookStatus = 'Error: '+e.message; save();
+      if(!silent) toast('Sync failed: '+e.message);
     });
   }
 
-  window.downloadJsonBackup = function() {
-    var blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'MY_STYLE_Backup_' + today() + '.json';
-    a.click();
-    toast('JSON backup downloaded');
-  };
-
-  window.exportOrdersCsv = function() {
-    var header = ['Invoice', 'Date', 'Customer', 'Phone', 'Pieces', 'Total', 'Paid', 'Balance', 'Status'];
-    var lines = [header.join(',')];
-    db.orders.forEach(function(o) {
-      var pcs = (o.items || []).reduce(function(s, it) { return s + (Number((it.spec || {}).quantity) || 1); }, 0);
-      var paid = (Number(o.advancePaid) || 0) + (Number(o.balancePaid) || 0);
-      lines.push([o.invoiceNo, (o.createdAtIso || '').slice(0, 10), o.customerName, o.customerPhone, pcs, o.totalAmount, paid, orderDue(o), o.status]
-        .map(function(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }).join(','));
+  // Client aggregation
+  function aggregateClients(){
+    var map = {};
+    db.orders.slice().sort(function(a,b){ return (b.createdAtIso||'').localeCompare(a.createdAtIso||''); }).forEach(function(o){
+      var key = String(o.customerPhone||'').replace(/[^0-9+]/g,'') || String(o.customerName||'').trim().toLowerCase();
+      if(!key) return;
+      if(!map[key]) map[key] = { key:key, name:o.customerName, phone:o.customerPhone, orders:[], spent:0, due:0, last:o };
+      map[key].orders.push(o);
+      if(o.status!=='Cancelled'&&o.status!=='Refunded') map[key].spent += Number(o.totalAmount)||0;
+      map[key].due += orderDue(o);
     });
-    var blob = new Blob([lines.join('\n')], { type: 'text/csv' });
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'MY_STYLE_Orders_' + today() + '.csv';
-    a.click();
-    toast('Orders CSV downloaded');
-  };
-
-  window.importJsonBackup = function(ev) {
-    var file = ev.target.files && ev.target.files[0];
-    if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function() {
-      try {
-        var parsed = JSON.parse(String(reader.result));
-        if (parsed && typeof parsed === 'object') {
-          db = Object.assign({}, seed, parsed);
-          save();
-          toast('Backup imported successfully');
-          render();
-        }
-      } catch (e) {
-        toast('Invalid JSON backup file');
-      }
-    };
-    reader.readAsText(file);
-  };
-
-  function renderBespoke() {
-    var nextNo = '#K-' + (db.settings.nextOrderNumber || (1001 + db.orders.length));
-    var tailorOpts = db.tailors.map(function(t) { return '<option>' + esc(t.name) + '</option>'; }).join('');
-    return '<div class="card">' +
-      '<div class="between"><div><div class="title">New Bespoke Order <span style="color:#B88E3E">' + esc(nextNo) + '</span></div>' +
-      '<div class="muted">Saves offline &amp; auto-syncs to Google Sheet</div></div></div>' +
-      '<form onsubmit="return submitOrder(event)" style="margin-top:12px">' +
-      '<div class="grid2">' +
-      '<div><label>Customer Name *</label><input id="fName" required placeholder="Client name"></div>' +
-      '<div><label>Mobile / WhatsApp *</label><input id="fPhone" required placeholder="050 123 4567"></div>' +
-      '<div><label>Delivery Date</label><input id="fDelivery" type="date" value="' + today() + '"></div>' +
-      '<div><label>Style</label><select id="fStyle"><option>Emirati (UAE)</option><option>Kuwaiti</option><option>Saudi</option><option>Jallabiya</option><option>Qatari</option><option>Bahraini</option></select></div>' +
-      '<div><label>Finish</label><select id="fFinish"><option>Sada (سادة)</option><option>Bath (باث)</option><option>None</option></select></div>' +
-      '<div><label>Assigned Tailor</label><select id="fTailor">' + tailorOpts + '</select></div>' +
-      '<div><label>Fabric</label><input id="fFabric" value="Japanese Toyobo (Super 100)"></div>' +
-      '<div><label>Quantity (PCS)</label><input id="fQty" type="number" min="1" value="1"></div>' +
-      '<div><label>Total Price (' + esc(cur()) + ') *</label><input id="fPrice" type="number" step="0.01" required value="420"></div>' +
-      '<div><label>Advance Paid (' + esc(cur()) + ')</label><input id="fAdv" type="number" step="0.01" value="0"></div>' +
-      '</div>' +
-      '<div style="margin-top:12px;font-weight:800;font-size:13px;color:var(--navy)">Measurements (inches)</div>' +
-      '<div class="grid4" style="margin-top:6px">' +
-      '<div><label>Length</label><input id="mLen" placeholder="58"></div>' +
-      '<div><label>Shoulder</label><input id="mSh" placeholder="19"></div>' +
-      '<div><label>Chest</label><input id="mCh" placeholder="24"></div>' +
-      '<div><label>Waist</label><input id="mWa" placeholder="23"></div>' +
-      '<div><label>Sleeve</label><input id="mSl" placeholder="25"></div>' +
-      '<div><label>Neck</label><input id="mNe" placeholder="16.5"></div>' +
-      '<div><label>Cuff</label><input id="mCu" placeholder="9"></div>' +
-      '<div><label>Urgent?</label><select id="fUrgent"><option value="0">Normal</option><option value="1">URGENT</option></select></div>' +
-      '</div>' +
-      '<div style="margin-top:10px"><label>Notes</label><textarea id="fNotes" rows="2" placeholder="Tarboosha, pocket, stitch notes..."></textarea></div>' +
-      '<div class="row" style="margin-top:12px"><button type="submit" class="btn btn-gold" style="flex:1">Save Order &amp; Sync</button></div>' +
-      '</form></div>';
+    return Object.keys(map).map(function(k){
+      var c = map[k];
+      c.tier = (c.spent>=2000||c.orders.length>=4) ? 'Platinum' : ((c.spent>=800||c.orders.length>=2)?'Gold':'Regular');
+      return c;
+    });
   }
 
-  window.submitOrder = function(ev) {
-    ev.preventDefault();
-    var qty = Math.max(1, parseInt(document.getElementById('fQty').value, 10) || 1);
-    var total = Math.max(0, parseFloat(document.getElementById('fPrice').value) || 0);
-    var adv = Math.max(0, parseFloat(document.getElementById('fAdv').value) || 0);
-    var invNo = '#K-' + (db.settings.nextOrderNumber || (1001 + db.orders.length));
-    db.settings.nextOrderNumber = (db.settings.nextOrderNumber || 1005) + 1;
-    var order = {
-      id: 'ord-' + Date.now(),
-      invoiceNo: invNo,
-      customerName: document.getElementById('fName').value.trim(),
-      customerPhone: document.getElementById('fPhone').value.trim(),
-      staffName: 'Web App',
-      createdAtIso: new Date().toISOString(),
-      deliveryDate: document.getElementById('fDelivery').value,
-      subtotal: total, totalAmount: total, vatAmount: vatOf(total),
-      advancePaid: adv, balancePaid: 0,
-      status: 'In Cutting',
-      isUrgent: document.getElementById('fUrgent').value === '1',
-      notes: document.getElementById('fNotes').value.trim(),
-      items: [{
-        spec: {
-          id: 'it-' + Date.now(),
-          style: document.getElementById('fStyle').value,
-          finishStyle: document.getElementById('fFinish').value,
-          assignedTailor: document.getElementById('fTailor').value,
-          fabric: document.getElementById('fFabric').value,
-          quantity: qty,
-          price: qty ? total / qty : total
-        },
-        measurements: {
-          length: document.getElementById('mLen').value.trim(),
-          shoulder: document.getElementById('mSh').value.trim(),
-          chest: document.getElementById('mCh').value.trim(),
-          waist: document.getElementById('mWa').value.trim(),
-          sleeve: document.getElementById('mSl').value.trim(),
-          neck: document.getElementById('mNe').value.trim(),
-          cuff: document.getElementById('mCu').value.trim()
-        }
+  // =================== SCREENS ===================
+
+  function renderBespoke(){
+    var nextNo = '#K-' + (db.settings.nextOrderNumber || (1001+db.orders.length));
+    var clients = aggregateClients();
+    var clientOpts = '<option value="">Select saved customer...</option>' + clients.map(function(c){
+      return '<option value="'+esc(c.key)+'">'+esc(c.name)+' · '+esc(c.phone)+'</option>';
+    }).join('');
+    var tailorOpts = db.tailors.map(function(t){
+      return '<option value="'+esc(t.name)+'" '+(draft.assignedTailor===t.name?'selected':'')+'>'+esc(t.name)+(t.active?'':' (Off)')+'</option>';
+    }).join('');
+    var stylePills = STYLES.map(function(st){
+      return '<button type="button" class="pill '+(draft.style===st.value?'active':'')+'" onclick="setDraftStyle(\''+esc(st.value)+'\')">'+esc(st.label)+' <span class="ar">'+esc(st.ar)+'</span></button>';
+    }).join('');
+    var finishSegs = FINISHES.map(function(f){
+      return '<button type="button" class="seg-btn '+(draft.finishStyle===f.value?'active':'')+'" onclick="setDraftFinish(\''+esc(f.value)+'\')">'+esc(f.label)+' <span class="ar">'+esc(f.ar)+'</span></button>';
+    }).join('');
+    var swatchBtns = SWATCHES.map(function(sw){
+      return '<button type="button" class="swatch-btn '+(draft.fabricColorName===sw.name?'active':'')+'" onclick="setDraftColor(\''+esc(sw.name)+'\',\''+esc(sw.hex)+'\')"><span class="swatch-dot" style="background:'+esc(sw.hex)+'"></span>'+esc(sw.name)+'</button>';
+    }).join('');
+    var fabricOpts = FABRICS.map(function(fb){ return '<option '+(draft.fabric===fb?'selected':'')+'>'+esc(fb)+'</option>'; }).join('');
+    var total = Math.max(0, (Number(draft.price)||0) * Math.max(1, draft.quantity));
+    var vat = vatOf(total);
+    var bal = Math.max(0, total - (Number(draft.advancePaid)||0));
+
+    return ''+
+      '<div class="page-head">'+
+        '<div class="page-title-row"><h1 class="page-title">New Order</h1><span class="inv-tag">'+esc(nextNo)+'</span></div>'+
+        '<div class="row">'+
+          '<button type="button" class="btn btn-sm" onclick="copyLastSizes()">Copy Sizes</button>'+
+          '<button type="button" class="btn btn-sm" onclick="resetDraft()">Reset</button>'+
+        '</div>'+
+      '</div>'+
+
+      '<div class="card stack">'+
+        '<div class="search-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'+
+        '<input class="field" placeholder="Find returning client (name, mobile, or #K-1001)..." onchange="findClientIntoDraft(this.value)"></div>'+
+        '<select class="field field-lg" onchange="pickClientKey(this.value)">'+clientOpts+'</select>'+
+        '<input class="field field-lg" placeholder="Customer name *" value="'+esc(draft.customerName)+'" oninput="draft.customerName=this.value">'+
+        '<input class="field field-lg" type="tel" placeholder="Mobile / WhatsApp *" value="'+esc(draft.customerPhone)+'" oninput="draft.customerPhone=this.value">'+
+        '<div class="field field-lg" style="display:flex;align-items:center;justify-content:space-between;color:var(--text-2)"><span>Staff: <strong>'+esc(activeUser().name)+'</strong></span><span class="badge b-gold">'+esc(activeUser().role.toUpperCase())+'</span></div>'+
+        '<div class="row-nowrap">'+
+          '<input class="field field-lg" type="date" style="flex:1" value="'+esc(draft.deliveryDate)+'" onchange="draft.deliveryDate=this.value">'+
+          '<button type="button" class="btn btn-urgent '+(draft.isUrgent?'on':'')+'" style="min-height:48px;padding:0 18px" onclick="draft.isUrgent=!draft.isUrgent;render()">Urgent</button>'+
+        '</div>'+
+      '</div>'+
+
+      '<div class="card piece-card">'+
+        '<div class="piece-head">'+
+          '<div class="row-nowrap" style="min-width:0;flex:1"><span class="piece-idx">1</span><span class="piece-name">'+esc(draft.style)+' Kandoora</span></div>'+
+          '<div class="stepper"><button type="button" onclick="stepQty(-1)">−</button><span>'+draft.quantity+' PC</span><button type="button" onclick="stepQty(1)">+</button></div>'+
+        '</div>'+
+        '<div class="piece-body stack">'+
+          '<div class="pill-scroll">'+stylePills+'</div>'+
+          '<div>'+
+            '<div class="lbl">Finish</div>'+
+            '<div class="seg-box">'+
+              '<div class="seg-row">'+finishSegs+'</div>'+
+              '<div class="row">'+
+                '<label class="check-pill"><input type="checkbox" '+(draft.outStitch?'checked':'')+' onchange="draft.outStitch=this.checked;render()">Out Stitch (+3)</label>'+
+                '<label class="check-pill"><input type="checkbox" '+(draft.handCuff?'checked':'')+' onchange="draft.handCuff=this.checked;render()">Hand Cuff (+4)</label>'+
+              '</div>'+
+            '</div>'+
+          '</div>'+
+          '<div class="grid2">'+
+            '<div><div class="lbl">Fabric</div><select class="field" onchange="draft.fabric=this.value">'+fabricOpts+'</select></div>'+
+            '<div><div class="lbl">Assigned Tailor (Fair Queue)</div><select class="field" onchange="draft.assignedTailor=this.value">'+tailorOpts+'</select></div>'+
+          '</div>'+
+          '<div><div class="lbl">Fabric Color · '+esc(draft.fabricColorName)+'</div><div class="pill-scroll">'+swatchBtns+'</div></div>'+
+        '</div>'+
+      '</div>'+
+
+      '<div class="card">'+
+        '<div class="between" style="margin-bottom:10px"><div class="card-title">Measurements (inches)</div><span class="badge b-gold">1:1 Tailor Spec</span></div>'+
+        '<div class="grid4">'+
+          mField('length','Length','الطول','58')+
+          mField('shoulder','Shoulder','الكتف','19')+
+          mField('chest','Chest','الصدر','24')+
+          mField('waist','Waist','الخصر','23')+
+          mField('hip','Hip','الورك','25')+
+          mField('sleeve','Sleeve','الكم','25')+
+          mField('cuff','Cuff','السوار','9')+
+          mField('neck','Neck','الرقبة','16.5')+
+        '</div>'+
+        '<div style="margin-top:10px"><div class="lbl">Tarboosha / Cutting Notes</div><textarea class="field" rows="2" placeholder="Pocket, stitch, tarboosha model notes..." oninput="draft.notes=this.value">'+esc(draft.notes)+'</textarea></div>'+
+      '</div>'+
+
+      '<div class="card">'+
+        '<div class="grid2" style="margin-bottom:10px">'+
+          '<div><div class="lbl">Rate / PC ('+esc(cur())+')</div><input class="field" type="number" step="0.01" value="'+esc(draft.price)+'" oninput="draft.price=parseFloat(this.value)||0;updateTotalsOnly()"></div>'+
+          '<div><div class="lbl">Advance Paid ('+esc(cur())+')</div><input class="field" type="number" step="0.01" value="'+esc(draft.advancePaid)+'" oninput="draft.advancePaid=parseFloat(this.value)||0;updateTotalsOnly()"></div>'+
+        '</div>'+
+        '<div class="stat-strip" id="draftTotals">'+
+          '<div><div class="sl">Total (incl. 5% VAT)</div><div class="sv">'+esc(fmt(total))+'</div></div>'+
+          '<div><div class="sl">VAT 5%</div><div class="sv">'+esc(fmt(vat))+'</div></div>'+
+          '<div><div class="sl">Balance Due</div><div class="sv" style="color:'+(bal>0.01?'var(--red)':'var(--green)')+'">'+esc(fmt(bal))+'</div></div>'+
+        '</div>'+
+        '<button type="button" class="btn btn-gold" style="width:100%;margin-top:12px;min-height:48px;font-size:13.5px" onclick="saveBespokeOrder()">Save Order '+esc(nextNo)+' &amp; Print 3-in-1</button>'+
+      '</div>';
+  }
+  function mField(key,en,ar,ph){
+    return '<div><div class="lbl-ar"><span>'+en+'</span><span class="ar">'+ar+'</span></div>'+
+      '<input class="field" inputmode="decimal" placeholder="'+ph+'" value="'+esc(draft.m[key]||'')+'" oninput="draft.m[\''+key+'\']=this.value"></div>';
+  }
+  window.draft = draft;
+  window.setDraftStyle = function(st){ draft.style=st; draft.assignedTailor=pickFairTailor(st); render(); };
+  window.setDraftFinish = function(f){ draft.finishStyle=f; render(); };
+  window.setDraftColor = function(n,h){ draft.fabricColorName=n; draft.fabricColorHex=h; render(); };
+  window.stepQty = function(d){ draft.quantity=Math.max(1, draft.quantity+d); render(); };
+  window.updateTotalsOnly = function(){
+    var total=Math.max(0,(Number(draft.price)||0)*Math.max(1,draft.quantity));
+    var vat=vatOf(total), bal=Math.max(0,total-(Number(draft.advancePaid)||0));
+    var el=document.getElementById('draftTotals');
+    if(el) el.innerHTML='<div><div class="sl">Total (incl. 5% VAT)</div><div class="sv">'+esc(fmt(total))+'</div></div><div><div class="sl">VAT 5%</div><div class="sv">'+esc(fmt(vat))+'</div></div><div><div class="sl">Balance Due</div><div class="sv" style="color:'+(bal>0.01?'var(--red)':'var(--green)')+'">'+esc(fmt(bal))+'</div></div>';
+  };
+  window.pickClientKey = function(key){
+    var c=aggregateClients().find(function(x){ return x.key===key; });
+    if(!c) return;
+    draft = newDraft(c.last); render(); toast('Loaded '+c.name);
+  };
+  window.findClientIntoDraft = function(q){
+    q=String(q||'').trim().toLowerCase(); if(!q) return;
+    var o=db.orders.find(function(x){ return (x.invoiceNo+' '+x.customerName+' '+x.customerPhone).toLowerCase().indexOf(q)!==-1; });
+    if(o){ draft=newDraft(o); render(); toast('Loaded '+o.customerName); }
+  };
+  window.copyLastSizes = function(){
+    var o=db.orders[0]; if(!o){ toast('No previous order yet'); return; }
+    var m=((o.items&&o.items[0])||{}).measurements||{};
+    draft.m = Object.assign({},draft.m,m); render(); toast('Copied sizes from '+o.invoiceNo);
+  };
+  window.resetDraft = function(){ draft=newDraft(); render(); };
+  window.saveBespokeOrder = function(){
+    if(!draft.customerName.trim()||!draft.customerPhone.trim()){ toast('Enter customer name & mobile'); return; }
+    var qty=Math.max(1,draft.quantity), rate=Math.max(0,Number(draft.price)||0), total=qty*rate;
+    var invNo='#K-'+(db.settings.nextOrderNumber||(1001+db.orders.length));
+    db.settings.nextOrderNumber=(db.settings.nextOrderNumber||1005)+1;
+    var ord={
+      id:'ord-'+Date.now(), invoiceNo:invNo,
+      customerName:draft.customerName.trim(), customerPhone:draft.customerPhone.trim(),
+      staffName:activeUser().name, createdAtIso:new Date().toISOString(),
+      deliveryDate:draft.deliveryDate, subtotal:total, totalAmount:total, vatAmount:vatOf(total),
+      advancePaid:Math.max(0,Number(draft.advancePaid)||0), balancePaid:0,
+      status:'In Cutting', isUrgent:!!draft.isUrgent, notes:draft.notes.trim(),
+      items:[{
+        spec:{ id:'it-'+Date.now(), style:draft.style, finishStyle:draft.finishStyle, outStitch:draft.outStitch, handCuff:draft.handCuff, fabric:draft.fabric, fabricColorName:draft.fabricColorName, fabricColorHex:draft.fabricColorHex, assignedTailor:draft.assignedTailor, quantity:qty, price:rate, itemStatus:'In Cutting' },
+        measurements:Object.assign({},draft.m)
       }]
     };
-    db.orders.unshift(order);
-    save();
-    if (db.settings.autoWebhookBackup && db.settings.webhookUrl) {
-      pushWebhook('new_order', [order], true);
-    }
-    toast('Saved ' + invNo);
-    goTab('orders');
-    return false;
+    db.orders.unshift(ord); save();
+    if(db.settings.autoWebhookBackup && db.settings.webhookUrl) pushWebhook('new_order',[ord],true);
+    draft=newDraft(); toast('Saved '+invNo+'!');
+    activeTab='orders'; render(); openSlipModal(ord.id,'all');
   };
 
-  function renderOrders() {
-    var filters = ['ALL', 'In Cutting', 'In Stitching', 'Ready for Dispatch', 'Delivered'];
-    var list = db.orders.filter(function(o) {
-      if (orderFilter !== 'ALL' && o.status !== orderFilter) return false;
-      if (!orderSearch) return true;
-      var hay = (o.invoiceNo + ' ' + o.customerName + ' ' + o.customerPhone).toLowerCase();
-      return hay.indexOf(orderSearch.toLowerCase()) !== -1;
+  function renderClients(){
+    var all = aggregateClients();
+    var vip = all.filter(function(c){ return c.tier!=='Regular'; }).length;
+    var totalDue = all.reduce(function(s,c){ return s+c.due; },0);
+    var totalOpen = db.orders.filter(function(o){ return o.status!=='Delivered'&&o.status!=='Cancelled'&&o.status!=='Refunded'; }).length;
+    var list = all.filter(function(c){
+      if(clientFilter==='Platinum'||clientFilter==='Gold'){ if(c.tier!==clientFilter) return false; }
+      if(clientFilter==='Due' && c.due<=0.01) return false;
+      if(clientSearch){
+        var hay=(c.name+' '+c.phone).toLowerCase();
+        if(hay.indexOf(clientSearch.toLowerCase())===-1) return false;
+      }
+      return true;
     });
-    var chips = filters.map(function(f) {
-      return '<button class="btn btn-sm ' + (orderFilter === f ? 'btn-navy' : 'btn-outline') + '" onclick="setOrderFilter(\'' + esc(f) + '\')">' + esc(f) + '</button>';
-    }).join('');
-    var cards = list.map(function(o) {
-      var due = orderDue(o);
-      var pcs = (o.items || []).reduce(function(s, it) { return s + (Number((it.spec || {}).quantity) || 1); }, 0);
-      var st0 = ((o.items || [])[0] || {}).spec || {};
-      return '<div class="card">' +
-        '<div class="between"><div><span class="mono" style="font-weight:800">' + esc(o.invoiceNo) + '</span> ' +
-        '<span class="badge ' + statusBadge(o.status) + '">' + esc(o.status) + '</span> ' +
-        (o.isUrgent ? '<span class="badge b-red">URGENT</span>' : '') +
-        '<div style="font-weight:700;margin-top:4px">' + esc(o.customerName) + ' · <span class="muted">' + esc(o.customerPhone) + '</span></div>' +
-        '<div class="muted">' + esc(st0.style || '') + ' · ' + pcs + ' pc · Tailor: ' + esc(st0.assignedTailor || '—') + ' · Due: ' + esc(o.deliveryDate || '') + '</div></div>' +
-        '<div style="text-align:right"><div style="font-weight:800">' + esc(money(o.totalAmount)) + '</div>' +
-        '<div class="muted" style="color:' + (due > 0.01 ? 'var(--red)' : 'var(--green)') + '">Bal: ' + esc(money(due)) + '</div></div></div>' +
-        '<div class="row" style="margin-top:10px">' +
-        '<button class="btn btn-outline btn-sm" onclick="printOrderSlip(\'' + esc(o.id) + '\')">Print 3-in-1</button>' +
-        (o.status !== 'Ready for Dispatch' && o.status !== 'Delivered' ? '<button class="btn btn-gold btn-sm" onclick="setStatus(\'' + esc(o.id) + '\',\'Ready for Dispatch\')">Mark Ready</button>' : '') +
-        (o.status !== 'Delivered' ? '<button class="btn btn-green btn-sm" onclick="settleOrder(\'' + esc(o.id) + '\')">Settle &amp; Deliver</button>' : '') +
-        '<button class="btn btn-red btn-sm" onclick="deleteOrder(\'' + esc(o.id) + '\')">Delete</button>' +
+    var cards = list.map(function(c){
+      var digits=String(c.phone||'').replace(/\D/g,'');
+      var wa='https://wa.me/'+(digits.charAt(0)==='0'?'971'+digits.slice(1):digits);
+      var tierCls = c.tier==='Platinum'?'b-navy':(c.tier==='Gold'?'b-gold':'b-blue');
+      return '<div class="card">'+
+        '<div class="between">'+
+          '<div class="row-nowrap" style="min-width:0;flex:1"><div class="avatar '+(c.tier==='Gold'?'gold':'')+'">'+esc(initials(c.name))+'</div>'+
+          '<div style="min-width:0"><div class="row" style="gap:6px"><strong style="font-size:14px">'+esc(c.name)+'</strong><span class="badge '+tierCls+'">'+esc(c.tier)+'</span></div>'+
+          '<div class="muted" style="font-family:var(--mono);font-size:11.5px">'+esc(c.phone)+'</div></div></div>'+
+        '</div>'+
+        '<div class="stat-strip">'+
+          '<div><div class="sl">Orders</div><div class="sv">'+c.orders.length+'</div></div>'+
+          '<div><div class="sl">Spent</div><div class="sv">'+esc(fmt0(c.spent))+'</div></div>'+
+          '<div><div class="sl">Balance</div><div class="sv" style="color:'+(c.due>0.01?'var(--red)':'var(--green)')+'">'+esc(fmt0(c.due))+'</div></div>'+
+        '</div>'+
+        '<div class="row" style="margin-top:9px">'+
+          '<button class="btn btn-sm btn-gold" onclick="reorderFromOrder(\''+esc(c.last.id)+'\')">Reorder</button>'+
+          '<button class="btn btn-sm" onclick="openClientHistory(\''+esc(c.key)+'\')">History</button>'+
+          (digits?'<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="'+esc(wa)+'">WhatsApp</a>':'')+
         '</div></div>';
-    }).join('') || '<div class="card muted">No matching orders.</div>';
-    return '<div class="card"><div class="between"><div class="title">Orders (' + list.length + ')</div>' +
-      '<input placeholder="Search invoice / client / phone..." value="' + esc(orderSearch) + '" oninput="setOrderSearch(this.value)" style="max-width:260px"></div>' +
-      '<div class="row" style="margin-top:10px">' + chips + '</div></div>' + cards;
+    }).join('') || '<div class="card muted" style="text-align:center">No clients match this filter.</div>';
+
+    return '<div class="page-head"><div><h1 class="page-title">Clients</h1><div class="page-sub">VIP directory, measurements &amp; balances</div></div>'+
+      '<button class="btn btn-gold btn-sm" onclick="goTab(\'bespoke\')">+ New Order</button></div>'+
+      '<div class="kpi-grid">'+
+        '<div class="kpi"><div class="kpi-lbl">Total Clients</div><div class="kpi-val">'+all.length+'</div></div>'+
+        '<div class="kpi"><div class="kpi-lbl">VIP (Gold / Plat)</div><div class="kpi-val" style="color:var(--gold-dark)">'+vip+'</div></div>'+
+        '<div class="kpi"><div class="kpi-lbl">Active Orders</div><div class="kpi-val">'+totalOpen+'</div></div>'+
+        '<div class="kpi"><div class="kpi-lbl">Pending Balance</div><div class="kpi-val" style="color:var(--red)">'+esc(fmt0(totalDue))+'</div></div>'+
+      '</div>'+
+      '<div class="card stack">'+
+        '<div class="search-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'+
+        '<input class="field" placeholder="Search client name or mobile..." value="'+esc(clientSearch)+'" oninput="clientSearch=this.value;render()"></div>'+
+        '<div class="pill-scroll">'+
+          ['ALL','Platinum','Gold','Due'].map(function(f){
+            return '<button class="pill '+(clientFilter===f?'active':'')+'" onclick="clientFilter=\''+f+'\';render()">'+(f==='ALL'?'All Clients':(f==='Due'?'Due Balance':f))+'</button>';
+          }).join('')+
+        '</div>'+
+      '</div>'+cards;
   }
-  window.setOrderFilter = function(f) { orderFilter = f; render(); };
-  window.setOrderSearch = function(v) { orderSearch = v; render(); };
-  window.setStatus = function(id, st) {
-    var o = db.orders.find(function(x) { return x.id === id; });
-    if (o) { o.status = st; save(); toast(o.invoiceNo + ' → ' + st); render(); }
+  window.openClientHistory = function(key){
+    var c=aggregateClients().find(function(x){ return x.key===key; }); if(!c) return;
+    var rows = c.orders.map(function(o){
+      return '<div class="card-flat" style="margin-top:8px"><div class="between"><span class="mono" style="font-weight:700">'+esc(o.invoiceNo)+'</span><span class="badge '+statusBadge(o.status)+'">'+esc(o.status)+'</span></div>'+
+        '<div class="muted" style="margin-top:3px">'+(o.createdAtIso||'').slice(0,10)+' · '+orderPieces(o)+' pcs · '+esc(fmt(o.totalAmount))+'</div>'+
+        '<div class="row" style="margin-top:6px"><button class="btn btn-sm" onclick="openSlipModal(\''+esc(o.id)+'\',\'all\')">3-in-1 Print</button><button class="btn btn-sm btn-gold" onclick="reorderFromOrder(\''+esc(o.id)+'\')">Reorder</button></div></div>';
+    }).join('');
+    openModal('<div class="between"><div class="card-title">'+esc(c.name)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div><div class="muted">'+esc(c.phone)+' · '+c.orders.length+' orders · Spent '+esc(fmt(c.spent))+'</div>'+rows, false);
   };
-  window.settleOrder = function(id) {
-    var o = db.orders.find(function(x) { return x.id === id; });
-    if (o) {
-      o.balancePaid = (Number(o.balancePaid) || 0) + orderDue(o);
-      o.status = 'Delivered';
-      o.deliveredAtIso = new Date().toISOString();
-      save(); toast(o.invoiceNo + ' settled & delivered'); render();
+
+  function renderPos(){
+    var catPills = '<button class="pill '+(posCat==='ALL'?'active':'')+'" onclick="posCat=\'ALL\';render()">All</button>' +
+      db.categories.map(function(c){ return '<button class="pill '+(posCat===c.id?'active':'')+'" onclick="posCat=\''+esc(c.id)+'\';render()">'+esc(c.name)+'</button>'; }).join('');
+    var list = db.products.filter(function(p){
+      if(posCat!=='ALL' && p.categoryId!==posCat) return false;
+      if(posSearch && (p.name+' '+p.sku+' '+(p.barcode||'')).toLowerCase().indexOf(posSearch.toLowerCase())===-1) return false;
+      return true;
+    });
+    var cards = list.map(function(p){
+      var cat = db.categories.find(function(c){ return c.id===p.categoryId; });
+      var bg = (cat&&cat.colorHex) || '#0F172A';
+      return '<div class="pos-card">'+
+        '<div class="pos-art" style="background:linear-gradient(135deg,'+esc(bg)+',#1E293B)">'+
+          '<span class="cat">'+esc((cat&&cat.name)||'Retail')+'</span>'+
+          '<span class="sku">'+esc(p.sku)+' · '+esc(p.stock)+' in stock</span>'+
+        '</div>'+
+        '<div class="pos-body">'+
+          '<div class="pos-name">'+esc(p.name)+'</div>'+
+          '<div class="between"><span class="pos-price">'+esc(fmt0(p.price))+'</span>'+
+          '<button class="btn btn-navy btn-sm" onclick="addCart(\''+esc(p.id)+'\')">+ Add</button></div>'+
+        '</div></div>';
+    }).join('') || '<div class="card muted" style="grid-column:1/-1;text-align:center">No matching products.</div>';
+
+    return '<div class="page-head"><div><h1 class="page-title">POS Register</h1><div class="page-sub">Ready garments, fabrics, accessories &amp; oud</div></div>'+
+      '<button class="btn btn-sm" onclick="promptNewCat()">+ Category</button></div>'+
+      '<div class="card stack">'+
+        '<div class="search-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'+
+        '<input class="field" placeholder="Search product, SKU, or barcode..." value="'+esc(posSearch)+'" oninput="posSearch=this.value;render()"></div>'+
+        '<div class="pill-scroll">'+catPills+'</div>'+
+      '</div>'+
+      '<div class="pos-grid" style="padding-bottom:72px">'+cards+'</div>';
+  }
+  function renderPosCartBar(){
+    var host = document.getElementById('posCartFloat');
+    if(activeTab!=='pos' || !cart.length){ host.innerHTML=''; return; }
+    var qty = cart.reduce(function(s,c){ return s+c.qty; },0);
+    var total = cart.reduce(function(s,c){ return s+c.price*c.qty; },0);
+    host.innerHTML = '<div class="pos-cart-bar">'+
+      '<div><div style="font-size:10.5px;color:#E7CFA0;font-weight:700">'+qty+' ITEM'+(qty>1?'S':'')+' IN CART</div><div style="font-family:var(--mono);font-size:16px;font-weight:700">'+esc(fmt(total))+'</div></div>'+
+      '<button class="btn btn-gold" onclick="openCartModal()">Checkout</button></div>';
+  }
+  window.addCart = function(id){
+    var p=db.products.find(function(x){ return x.id===id; }); if(!p) return;
+    var ex=cart.find(function(x){ return x.id===id; });
+    if(ex) ex.qty++; else cart.push({ id:p.id, name:p.name, sku:p.sku, price:Number(p.price)||0, qty:1 });
+    renderPosCartBar(); toast('Added '+p.name);
+  };
+  window.openCartModal = function(){
+    var total=cart.reduce(function(s,c){ return s+c.price*c.qty; },0);
+    var lines=cart.map(function(c,i){
+      return '<div class="between card-flat" style="margin-top:7px"><div style="flex:1"><div style="font-weight:700">'+esc(c.name)+'</div><div class="muted mono">'+esc(fmt(c.price))+' × '+c.qty+'</div></div>'+
+        '<div class="row"><button class="btn btn-sm" onclick="cartQty('+i+',-1)">−</button><button class="btn btn-sm" onclick="cartQty('+i+',1)">+</button></div></div>';
+    }).join('');
+    openModal('<div class="between"><div class="card-title">POS Cart</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+lines+
+      '<div class="stat-strip"><div><div class="sl">Subtotal</div><div class="sv">'+esc(fmt(total))+'</div></div><div><div class="sl">VAT 5%</div><div class="sv">'+esc(fmt(vatOf(total)))+'</div></div><div><div class="sl">Grand Total</div><div class="sv">'+esc(fmt(total))+'</div></div></div>'+
+      '<div style="margin-top:10px"><div class="lbl">Payment Mode</div><div class="grid3">'+
+      '<button class="btn btn-gold" onclick="completePos(\'Cash\')">Cash</button>'+
+      '<button class="btn btn-navy" onclick="completePos(\'Card\')">Card</button>'+
+      '<button class="btn" onclick="completePos(\'Bank Transfer\')">Transfer</button></div></div>', false);
+  };
+  window.cartQty = function(i,d){ cart[i].qty+=d; if(cart[i].qty<=0) cart.splice(i,1); renderPosCartBar(); if(cart.length) openCartModal(); else closeModal(); };
+  window.completePos = function(mode){
+    var total=cart.reduce(function(s,c){ return s+c.price*c.qty; },0);
+    var billNo='#POS-'+(db.settings.nextRetailBillNumber||(501+db.retailSales.length));
+    db.settings.nextRetailBillNumber=(db.settings.nextRetailBillNumber||503)+1;
+    db.retailSales.unshift({ id:'pos-'+Date.now(), billNo:billNo, customerName:'Walk-in Client', customerPhone:'', staffName:activeUser().name, dateIso:new Date().toISOString(), items:cart.slice(), subtotal:total, totalAmount:total, vatAmount:vatOf(total), paymentMode:mode, status:'Paid' });
+    cart=[]; save(); closeModal(); render(); toast('POS Bill '+billNo+' saved ('+mode+')');
+  };
+  window.promptNewCat = function(){
+    var nm=prompt('New category name:'); if(!nm||!nm.trim()) return;
+    db.categories.push({ id:'cat-'+Date.now(), name:nm.trim(), colorHex:'#0F172A' }); save(); render();
+  };
+
+  function renderOrders(){
+    var filters = [
+      { k:'ALL', l:'All' }, { k:'In Cutting', l:'Cutting' }, { k:'In Stitching', l:'Stitching' },
+      { k:'Ready for Dispatch', l:'Ready' }, { k:'Delivered', l:'Delivered' },
+      { k:'VIP', l:'VIP' }, { k:'7DAYS', l:'7+ Days' }
+    ];
+    var vipKeys = {};
+    aggregateClients().forEach(function(c){ if(c.tier!=='Regular') vipKeys[c.key]=true; });
+    var list = db.orders.filter(function(o){
+      var ckey = String(o.customerPhone||'').replace(/[^0-9+]/g,'') || String(o.customerName||'').trim().toLowerCase();
+      if(orderFilter==='VIP' && !vipKeys[ckey]) return false;
+      else if(orderFilter==='7DAYS' && (o.status==='Delivered'||o.status==='Cancelled'||daysOld(o.createdAtIso)<7)) return false;
+      else if(['ALL','VIP','7DAYS'].indexOf(orderFilter)===-1 && o.status!==orderFilter) return false;
+      if(orderSearch){
+        var hay=(o.invoiceNo+' '+o.customerName+' '+o.customerPhone+' '+((o.items[0]&&o.items[0].spec&&o.items[0].spec.assignedTailor)||'')).toLowerCase();
+        if(hay.indexOf(orderSearch.toLowerCase())===-1) return false;
+      }
+      return true;
+    });
+
+    var cards = list.map(function(o){
+      var paid = (Number(o.advancePaid)||0)+(Number(o.balancePaid)||0);
+      var due = orderDue(o);
+      var piecesHtml = (o.items||[]).map(function(it){
+        var sp=it.spec||{};
+        return '<div class="piece-chip"><span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#FFFFFF')+'"></span>'+
+          '<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:700">'+esc(sp.style||'Kandoora')+' · '+esc(sp.finishStyle||'Sada')+' ('+(sp.quantity||1)+' pc)</div>'+
+          '<div class="muted" style="font-size:10.5px">Tailor: '+esc(shortTailor(sp.assignedTailor))+' · Due '+esc(o.deliveryDate||'')+'</div></div></div>';
+      }).join('');
+      return '<div class="card">'+
+        '<div class="between">'+
+          '<div class="row" style="gap:6px"><span class="badge b-navy mono">'+esc(o.invoiceNo)+'</span>'+
+          '<span class="badge '+statusBadge(o.status)+'">'+esc(o.status)+'</span>'+
+          (o.isUrgent?'<span class="badge b-red">URGENT</span>':'')+'</div>'+
+          '<span class="muted" style="font-size:11px">'+(o.createdAtIso||'').slice(0,10)+'</span>'+
+        '</div>'+
+        '<div style="margin-top:8px;font-weight:800;font-size:15px">'+esc(o.customerName)+'</div>'+
+        '<div class="muted" style="font-family:var(--mono);font-size:11.5px">'+esc(o.customerPhone)+' · '+orderPieces(o)+' PCS</div>'+
+        piecesHtml+
+        '<div class="stat-strip">'+
+          '<div><div class="sl">Total</div><div class="sv">'+esc(fmt(o.totalAmount))+'</div></div>'+
+          '<div><div class="sl">Paid</div><div class="sv" style="color:var(--green)">'+esc(fmt(paid))+'</div></div>'+
+          '<div><div class="sl">Balance</div><div class="sv" style="color:'+(due>0.01?'var(--red)':'var(--green)')+'">'+esc(fmt(due))+'</div></div>'+
+        '</div>'+
+        '<div class="row" style="margin-top:10px">'+
+          '<button class="btn btn-sm btn-navy" onclick="openSlipModal(\''+esc(o.id)+'\',\'all\')">3-in-1 Print</button>'+
+          '<button class="btn btn-sm" onclick="reorderFromOrder(\''+esc(o.id)+'\')">Reorder</button>'+
+          (o.status!=='Ready for Dispatch'&&o.status!=='Delivered'?'<button class="btn btn-sm btn-gold" onclick="setOrderStatus(\''+esc(o.id)+'\',\'Ready for Dispatch\')">Ready</button>':'')+
+          (o.status!=='Delivered'?'<button class="btn btn-sm btn-green" onclick="settleAndDeliver(\''+esc(o.id)+'\')">Settle &amp; Deliver</button>':'')+
+          '<button class="btn btn-sm btn-red" onclick="deleteOrder(\''+esc(o.id)+'\')">Delete</button>'+
+        '</div></div>';
+    }).join('') || '<div class="card muted" style="text-align:center">No orders found.</div>';
+
+    return '<div class="page-head"><div><h1 class="page-title">Orders</h1><div class="page-sub">'+list.length+' bespoke orders shown</div></div>'+
+      '<button class="btn btn-gold btn-sm" onclick="goTab(\'bespoke\')">+ New Order</button></div>'+
+      '<div class="card stack">'+
+        '<div class="search-wrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>'+
+        '<input class="field" placeholder="Search invoice, customer, phone, tailor..." value="'+esc(orderSearch)+'" oninput="orderSearch=this.value;render()"></div>'+
+        '<div class="pill-scroll">'+filters.map(function(f){
+          return '<button class="pill '+(orderFilter===f.k?'active':'')+'" onclick="orderFilter=\''+f.k+'\';render()">'+esc(f.l)+'</button>';
+        }).join('')+'</div>'+
+      '</div>'+cards;
+  }
+  window.setOrderStatus = function(id,st){ var o=db.orders.find(function(x){ return x.id===id; }); if(o){ o.status=st; save(); toast(o.invoiceNo+' → '+st); render(); } };
+  window.settleAndDeliver = function(id){
+    var o=db.orders.find(function(x){ return x.id===id; }); if(!o) return;
+    o.balancePaid=(Number(o.balancePaid)||0)+orderDue(o); o.status='Delivered'; o.deliveredAtIso=new Date().toISOString();
+    save(); toast(o.invoiceNo+' settled & delivered'); render();
+  };
+  window.reorderFromOrder = function(id){
+    var o=db.orders.find(function(x){ return x.id===id; }); if(!o) return;
+    draft=newDraft(o); activeTab='bespoke'; render(); toast('Copied measurements from '+o.invoiceNo);
+  };
+  window.deleteOrder = function(id){
+    if(!confirm('Delete this order?')) return;
+    db.orders=db.orders.filter(function(x){ return x.id!==id; }); save(); render();
+  };
+
+  function renderKot(){
+    var lockName = lockedTailorName();
+    var names = lockName ? [lockName] : ['ALL'].concat(db.tailors.map(function(t){ return t.name; }));
+    if(lockName) kotTailor = lockName;
+    var chips = names.map(function(n){
+      return '<button class="pill '+(kotTailor===n?'active':'')+'" onclick="kotTailor=\''+esc(n)+'\';render()">'+(n==='ALL'?'All Tailors':esc(shortTailor(n)))+'</button>';
+    }).join('');
+    var cards = [];
+    db.orders.forEach(function(o){
+      if(o.status==='Delivered'||o.status==='Cancelled'||o.status==='Refunded') return;
+      (o.items||[]).forEach(function(it,idx){
+        var sp=it.spec||{}, m=it.measurements||{};
+        var nm = sp.assignedTailor||'';
+        if(lockName){
+          var pref=shortTailor(lockName).toLowerCase();
+          if(nm.toLowerCase()!==lockName.toLowerCase() && nm.toLowerCase().indexOf(pref)===-1) return;
+        } else if(kotTailor!=='ALL' && nm!==kotTailor) return;
+        var st = sp.itemStatus || o.status;
+        var mGrid = [['Len',m.length],['Shld',m.shoulder],['Chst',m.chest],['Wst',m.waist],['Slv',m.sleeve],['Cuff',m.cuff],['Neck',m.neck]].map(function(pair){
+          return '<div style="background:var(--surface-soft);border:1px solid var(--border);border-radius:10px;padding:6px 4px;text-align:center"><div style="font-size:9px;color:var(--muted);font-weight:700">'+pair[0]+'</div><div class="mono" style="font-size:12.5px;font-weight:700">'+esc(pair[1]||'-')+'</div></div>';
+        }).join('');
+        cards.push('<div class="card piece-card">'+
+          '<div class="piece-head">'+
+            '<div class="row-nowrap"><span class="piece-idx">'+(idx+1)+'</span><div><div class="piece-name" style="font-family:var(--mono);font-size:14px">'+esc(o.invoiceNo)+' · '+esc(sp.style||'')+'</div><div style="font-size:10.5px;color:var(--gold-light)">'+esc(shortTailor(nm))+' · Due '+esc(o.deliveryDate||'')+'</div></div></div>'+
+            '<span class="badge '+(o.isUrgent?'b-red':'b-gold')+'">'+(o.isUrgent?'URGENT':(sp.quantity||1)+' PC')+'</span>'+
+          '</div>'+
+          '<div class="piece-body stack">'+
+            '<div class="row-nowrap"><span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#fff')+'"></span><strong>'+esc(sp.finishStyle||'Sada')+'</strong><span class="muted">· '+esc(sp.fabric||'')+'</span></div>'+
+            '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">'+mGrid+'</div>'+
+            (o.notes?'<div class="muted" style="background:var(--gold-soft);padding:7px 10px;border-radius:10px;color:var(--text)">Note: '+esc(o.notes)+'</div>':'')+
+            '<div class="row">'+
+              '<button class="btn btn-sm" onclick="openSlipModal(\''+esc(o.id)+'\',\'kot\')">A3 Slip</button>'+
+              (st!=='In Stitching'?'<button class="btn btn-sm btn-navy" onclick="setItemStatus(\''+esc(o.id)+'\','+idx+',\'In Stitching\')">Start Stitch</button>':'')+
+              (st!=='Ready for Dispatch'?'<button class="btn btn-sm btn-green" onclick="setItemStatus(\''+esc(o.id)+'\','+idx+',\'Ready for Dispatch\')">Mark Ready</button>':'')+
+            '</div>'+
+          '</div></div>');
+      });
+    });
+    return '<div class="page-head"><div><h1 class="page-title">Workshop KOT</h1><div class="page-sub">'+(lockName?'Private view · Only jobs assigned to '+esc(shortTailor(lockName)):'Live tailor job queue &amp; cutting specs')+'</div></div></div>'+
+      '<div class="card"><div class="pill-scroll">'+chips+'</div></div>'+
+      (cards.join('') || '<div class="card muted" style="text-align:center">No active tailor jobs in this queue.</div>');
+  }
+  window.setItemStatus = function(oid,idx,st){
+    var o=db.orders.find(function(x){ return x.id===oid; }); if(!o||!o.items[idx]) return;
+    o.items[idx].spec.itemStatus=st; o.status=st; save(); toast(o.invoiceNo+' → '+st); render();
+  };
+
+  function renderSheets(){
+    return '<div class="page-head"><div><h1 class="page-title">Google Sheets</h1><div class="page-sub">Live webhook sync, CSV exports &amp; Apps Script setup</div></div></div>'+
+      '<div class="card stack">'+
+        '<div class="card-title">Apps Script Webhook URL</div>'+
+        '<input class="field" id="wUrl" value="'+esc(db.settings.webhookUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec">'+
+        '<div class="between"><label class="check-pill" style="margin:0"><input type="checkbox" '+(db.settings.autoWebhookBackup?'checked':'')+' onchange="db.settings.autoWebhookBackup=this.checked;save()">Auto-backup new orders</label></div>'+
+        '<div class="grid2">'+
+          '<button class="btn" onclick="saveWebhook();pushWebhookPublic(\'ping\',[])">Test Ping</button>'+
+          '<button class="btn btn-gold" onclick="saveWebhook();pushWebhookPublic(\'sync_all\',db.orders)">Sync All ('+db.orders.length+')</button>'+
+        '</div>'+
+        (db.settings.lastWebhookStatus?'<div class="muted">Last status: '+esc(db.settings.lastWebhookStatus)+'</div>':'')+
+      '</div>'+
+      '<div class="card stack">'+
+        '<div class="card-title">Export Data</div>'+
+        '<div class="grid2">'+
+          '<button class="btn" onclick="exportOrdersCsv()">Orders CSV</button>'+
+          '<button class="btn" onclick="downloadJsonBackup()">JSON Backup</button>'+
+          '<label class="btn" style="cursor:pointer">Import JSON<input type="file" accept="application/json" style="display:none" onchange="importJsonFile(event)"></label>'+
+          '<button class="btn" onclick="window.print()">Print Page</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="card stack">'+
+        '<div class="between"><div class="card-title">Google Apps Script Code</div><button class="btn btn-sm btn-gold" onclick="copyAppsScript()">Copy</button></div>'+
+        '<div class="muted">Extensions → Apps Script → Paste → Deploy as Web App (Who has access: Anyone)</div>'+
+        '<div class="code-box">'+esc(APPS_SCRIPT)+'</div>'+
+      '</div>';
+  }
+  window.saveWebhook = function(){ var el=document.getElementById('wUrl'); if(el) db.settings.webhookUrl=el.value.trim(); save(); };
+  window.pushWebhookPublic = function(ev, arr){ pushWebhook(ev, arr, false); };
+  window.copyAppsScript = function(){ navigator.clipboard && navigator.clipboard.writeText(APPS_SCRIPT); toast('Apps Script copied!'); };
+
+  function renderDashboard(){
+    var months = { ALL:true };
+    db.orders.forEach(function(o){ if(o.createdAtIso) months[o.createdAtIso.slice(0,7)]=true; });
+    db.retailSales.forEach(function(r){ if(r.dateIso) months[r.dateIso.slice(0,7)]=true; });
+    db.expenses.forEach(function(e){ if(e.dateIso) months[e.dateIso.slice(0,7)]=true; });
+    var mList = Object.keys(months).sort().reverse();
+    var matchM = function(iso){ return dashMonth==='ALL' || (iso&&iso.slice(0,7)===dashMonth); };
+
+    var ords = db.orders.filter(function(o){ return o.status!=='Cancelled'&&o.status!=='Refunded'&&matchM(o.createdAtIso); });
+    var rets = db.retailSales.filter(function(r){ return r.status!=='Refunded'&&matchM(r.dateIso); });
+    var exps = db.expenses.filter(function(e){ return matchM(e.dateIso); });
+    var rev = ords.reduce(function(s,o){ return s+(Number(o.totalAmount)||0); },0) + rets.reduce(function(s,r){ return s+(Number(r.totalAmount)||0); },0);
+    var paid = ords.reduce(function(s,o){ return s+(Number(o.advancePaid)||0)+(Number(o.balancePaid)||0); },0) + rets.reduce(function(s,r){ return s+(Number(r.totalAmount)||0); },0);
+    var bal = ords.reduce(function(s,o){ return s+orderDue(o); },0);
+    var expAmt = exps.reduce(function(s,e){ return s+(Number(e.amount)||0); },0);
+    var profit = rev - expAmt;
+    var outVat = ords.reduce(function(s,o){ return s+(Number(o.vatAmount)||0); },0) + rets.reduce(function(s,r){ return s+(Number(r.vatAmount)||0); },0);
+    var inVat = exps.reduce(function(s,e){ return s+(Number(e.vatAmount)||0); },0);
+
+    var monthPills = mList.map(function(m){ return '<button class="pill '+(dashMonth===m?'active':'')+'" onclick="dashMonth=\''+m+'\';render()">'+(m==='ALL'?'All Time':m)+'</button>'; }).join('');
+    var subPills = [['overview','Overview'],['tailors','Tailor Report'],['vat','VAT & Expenses']].map(function(p){
+      return '<button class="pill '+(dashSub===p[0]?'active':'')+'" onclick="dashSub=\''+p[0]+'\';render()">'+p[1]+'</button>';
+    }).join('');
+
+    var bodyHtml = '';
+    if(dashSub==='overview'){
+      var maxV = Math.max(rev, expAmt, paid, 1);
+      bodyHtml = '<div class="card stack">'+
+        '<div class="card-title">Cashflow Breakdown</div>'+
+        '<div><div class="between"><span>Revenue</span><strong class="mono">'+esc(fmt(rev))+'</strong></div><div class="bar-track"><div class="bar-fill" style="width:'+Math.round(rev/maxV*100)+'%"></div></div></div>'+
+        '<div><div class="between"><span>Collected</span><strong class="mono" style="color:var(--green)">'+esc(fmt(paid))+'</strong></div><div class="bar-track"><div class="bar-fill green" style="width:'+Math.round(paid/maxV*100)+'%"></div></div></div>'+
+        '<div><div class="between"><span>Expenses</span><strong class="mono" style="color:var(--red)">'+esc(fmt(expAmt))+'</strong></div><div class="bar-track"><div class="bar-fill red" style="width:'+Math.round(expAmt/maxV*100)+'%"></div></div></div>'+
+        '<button class="btn btn-gold" onclick="window.print()">Print Business Report</button>'+
+      '</div>';
+    } else if(dashSub==='tailors'){
+      var map = {};
+      db.tailors.forEach(function(t){ map[t.name]={ name:t.name, pcs:0, ar:0, kw:0, bath:0, wages:0 }; });
+      ords.forEach(function(o){
+        (o.items||[]).forEach(function(it){
+          var sp=it.spec||{}, qty=Math.max(1,Number(sp.quantity)||1), nm=sp.assignedTailor||'Unassigned';
+          if(!map[nm]) map[nm]={ name:nm, pcs:0, ar:0, kw:0, bath:0, wages:0 };
+          var br=calcPieceRate(sp,it.measurements);
+          map[nm].pcs+=qty; if(br.isKw) map[nm].kw+=qty; else map[nm].ar+=qty; if(br.isBath) map[nm].bath+=qty; map[nm].wages+=br.total*qty;
+        });
+      });
+      var rows=Object.keys(map).map(function(k){ var t=map[k]; return '<tr><td><strong>'+esc(shortTailor(t.name))+'</strong></td><td class="num">'+t.pcs+'</td><td class="num">'+t.ar+' / '+t.kw+'</td><td class="num">'+t.bath+'</td><td class="num"><strong>'+esc(fmt(t.wages))+'</strong></td></tr>'; }).join('');
+      bodyHtml = '<div class="card"><div class="between" style="margin-bottom:8px"><div class="card-title">Tailor Piece-Rate Wages</div><button class="btn btn-sm" onclick="window.print()">Print</button></div>'+
+        '<div class="tbl-wrap"><table><thead><tr><th>Tailor</th><th class="num">Pcs</th><th class="num">AR/KW</th><th class="num">Bath</th><th class="num">Wages</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+    } else {
+      var eRows = exps.map(function(e){ return '<tr><td>'+esc((e.dateIso||'').slice(0,10))+'</td><td><strong>'+esc(e.title)+'</strong><div class="muted">'+esc(e.category)+'</div></td><td class="num" style="color:var(--red)">'+esc(fmt(e.amount))+'</td><td class="num">'+esc(fmt(e.vatAmount))+'</td></tr>'; }).join('') || '<tr><td colspan="4" class="muted" style="text-align:center">No expenses in period.</td></tr>';
+      bodyHtml = '<div class="card"><div class="card-title">UAE 5% VAT Summary</div>'+
+        '<div class="stat-strip"><div><div class="sl">Output VAT</div><div class="sv">'+esc(fmt(outVat))+'</div></div><div><div class="sl">Input VAT</div><div class="sv" style="color:var(--green)">'+esc(fmt(inVat))+'</div></div><div><div class="sl">Net Payable</div><div class="sv">'+esc(fmt(outVat-inVat))+'</div></div></div></div>'+
+        '<div class="card stack"><div class="card-title">Add Expense</div>'+
+        '<input class="field" id="eTitle" placeholder="Title (e.g. Fabric roll)">'+
+        '<div class="grid2"><input class="field" id="eCat" value="Fabric" placeholder="Category"><input class="field" id="eAmt" type="number" step="0.01" placeholder="Amount (incl. VAT)"></div>'+
+        '<button class="btn btn-gold" onclick="addExp()">Add Expense</button></div>'+
+        '<div class="card"><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Expense</th><th class="num">Amount</th><th class="num">VAT</th></tr></thead><tbody>'+eRows+'</tbody></table></div></div>';
     }
+
+    return '<div class="page-head"><div><h1 class="page-title">Dashboard</h1><div class="page-sub">Revenue, tailor wages, expenses &amp; 5% VAT</div></div></div>'+
+      '<div class="card stack"><div class="pill-scroll">'+monthPills+'</div><div class="pill-scroll">'+subPills+'</div></div>'+
+      '<div class="kpi-grid cols4">'+
+        '<div class="kpi"><div class="kpi-lbl">Total Revenue</div><div class="kpi-val">'+esc(fmt0(rev))+'</div><div class="kpi-sub">'+ords.length+' orders · '+rets.length+' POS</div></div>'+
+        '<div class="kpi"><div class="kpi-lbl">Collected</div><div class="kpi-val" style="color:var(--green)">'+esc(fmt0(paid))+'</div></div>'+
+        '<div class="kpi"><div class="kpi-lbl">Balance Due</div><div class="kpi-val" style="color:var(--red)">'+esc(fmt0(bal))+'</div></div>'+
+        '<div class="kpi"><div class="kpi-lbl">Net Profit</div><div class="kpi-val" style="color:'+(profit>=0?'var(--green)':'var(--red)')+'">'+esc(fmt0(profit))+'</div><div class="kpi-sub">Exp '+esc(fmt0(expAmt))+'</div></div>'+
+      '</div>'+bodyHtml;
+  }
+  window.addExp = function(){
+    var t=(document.getElementById('eTitle').value||'').trim(), c=(document.getElementById('eCat').value||'General').trim(), a=parseFloat(document.getElementById('eAmt').value)||0;
+    if(!t||a<=0){ toast('Enter title & amount'); return; }
+    db.expenses.unshift({ id:'exp-'+Date.now(), title:t, category:c, amount:a, vatIncluded:true, vatAmount:vatOf(a), paymentMode:'Cash', staff:activeUser().name, dateIso:new Date().toISOString() });
+    save(); toast('Expense recorded'); render();
   };
-  window.deleteOrder = function(id) {
-    if (!confirm('Delete this order?')) return;
-    db.orders = db.orders.filter(function(x) { return x.id !== id; });
-    save(); render();
+
+  function renderSettings(){
+    var staffRows = db.staff.map(function(s){
+      return '<div class="between card-flat" style="margin-top:7px"><div class="row-nowrap"><div class="avatar '+(s.role==='tailor'?'gold':'')+'">'+esc(s.avatar||initials(s.name))+'</div>'+
+        '<div><strong>'+esc(s.name)+'</strong> <span class="badge '+(s.role==='tailor'?'b-gold':'b-navy')+'">'+esc(s.role.toUpperCase())+'</span>'+
+        '<div class="muted">PIN: '+esc(s.pin)+(s.role==='tailor'?' · Assigned only: '+esc(shortTailor(s.linkedTailorName||s.name)):'')+'</div></div></div>'+
+        (s.id!==db.activeStaffId&&db.staff.length>1?'<button class="btn btn-sm btn-red" onclick="delStaff(\''+esc(s.id)+'\')">Delete</button>':'<span class="badge b-green">ACTIVE</span>')+'</div>';
+    }).join('');
+    var tailorRows = db.tailors.map(function(t){
+      return '<div class="between card-flat" style="margin-top:7px"><div><strong>'+esc(t.name)+'</strong><div class="muted">'+esc(t.specialty)+'</div></div>'+
+        '<button class="btn btn-sm '+(t.active?'btn-green':'btn-red')+'" onclick="toggleTailor(\''+esc(t.id)+'\')">'+(t.active?'Active':'Off')+'</button></div>';
+    }).join('');
+
+    return '<div class="page-head"><div><h1 class="page-title">Settings</h1><div class="page-sub">Appearance, HTML download, users &amp; shop profile</div></div></div>'+
+      '<div class="card stack">'+
+        '<div class="card-title">HTML App &amp; Data Backup</div>'+
+        '<div class="grid2">'+
+          '<button class="btn btn-gold" onclick="downloadJsonBackup()">Export JSON Backup</button>'+
+          '<label class="btn" style="cursor:pointer">Import JSON Backup<input type="file" accept="application/json" style="display:none" onchange="importJsonFile(event)"></label>'+
+        '</div>'+
+        '<button class="btn btn-red" onclick="resetDemo()">Reset Demo Data</button>'+
+      '</div>'+
+      '<div class="card stack">'+
+        '<div class="card-title">Appearance &amp; Security</div>'+
+        '<div class="between"><span>Dark Mode (Obsidian &amp; Gold)</span><button class="btn btn-sm" onclick="toggleDark()">'+(db.settings.darkMode?'On':'Off')+'</button></div>'+
+        '<div class="between"><span>Require Staff PIN on launch</span><button class="btn btn-sm" onclick="db.settings.pinLockEnabled=!db.settings.pinLockEnabled;save();render()">'+(db.settings.pinLockEnabled?'On':'Off')+'</button></div>'+
+        '<div class="muted">Demo PINs: 1234 Owner · 2222 Mgr · 3333 Stylist · 4444 Raheem · 5555 Saleem</div>'+
+        '<button class="btn btn-navy" onclick="lockScreen()">Lock Screen / Switch User</button>'+
+      '</div>'+
+      '<div class="card"><div class="between"><div class="card-title">Users &amp; Login Accounts</div><button class="btn btn-sm btn-gold" onclick="addStaffPrompt()">+ Create User</button></div>'+staffRows+'</div>'+
+      '<div class="card"><div class="between"><div class="card-title">Master Tailors (Fair Queue)</div><button class="btn btn-sm" onclick="addTailorPrompt()">+ Add</button></div>'+tailorRows+'</div>'+
+      '<div class="card stack">'+
+        '<div class="card-title">Shop Profile &amp; Invoice Header</div>'+
+        '<input class="field" id="sName" value="'+esc(db.settings.name)+'" placeholder="Shop Name">'+
+        '<div class="grid2"><input class="field" id="sTrn" value="'+esc(db.settings.trn)+'" placeholder="UAE TRN"><input class="field" id="sPhone" value="'+esc(db.settings.phone)+'" placeholder="Phone"></div>'+
+        '<textarea class="field" id="sAddr" rows="2">'+esc(db.settings.address)+'</textarea>'+
+        '<button class="btn btn-gold" onclick="saveProfile()">Save Shop Profile</button>'+
+      '</div>';
+  }
+  window.saveProfile = function(){
+    db.settings.name=document.getElementById('sName').value.trim()||db.settings.name;
+    db.settings.trn=document.getElementById('sTrn').value.trim();
+    db.settings.phone=document.getElementById('sPhone').value.trim();
+    db.settings.address=document.getElementById('sAddr').value.trim();
+    save(); toast('Profile saved'); render();
   };
-  window.printOrderSlip = function(id) {
-    var o = db.orders.find(function(x) { return x.id === id; });
-    if (!o) return;
-    var pcs = (o.items || []).reduce(function(s, it) { return s + (Number((it.spec || {}).quantity) || 1); }, 0);
-    var it = (o.items || [])[0] || { spec: {}, measurements: {} };
-    var sp = it.spec || {}, m = it.measurements || {};
-    var due = orderDue(o);
+  window.addTailorPrompt = function(){
+    var nm=prompt('New Master Tailor name:'); if(!nm||!nm.trim()) return;
+    db.tailors.push({ id:'tl-'+Date.now(), name:nm.trim(), specialty:'Emirati & Kuwaiti', skills:['arabic','kuwaiti'], active:true }); save(); render();
+  };
+  window.toggleTailor = function(id){ var t=db.tailors.find(function(x){ return x.id===id; }); if(t){ t.active=!t.active; save(); render(); } };
+  window.addStaffPrompt = function(){
+    var nm=prompt('Full Name:'); if(!nm||!nm.trim()) return;
+    var role=(prompt('Role (tailor / stylist / manager / owner):','tailor')||'tailor').toLowerCase().trim();
+    var pin=(prompt('4-digit PIN:','6666')||'').replace(/\D/g,'').slice(0,4);
+    if(pin.length!==4){ toast('PIN must be 4 digits'); return; }
+    db.staff.push({ id:'st-'+Date.now(), name:nm.trim(), role:role, roleLabel:role==='tailor'?'Tailor (Assigned Only)':role, pin:pin, avatar:initials(nm), linkedTailorName:role==='tailor'?nm.trim():'' });
+    save(); toast('User created'); render();
+  };
+  window.delStaff = function(id){ db.staff=db.staff.filter(function(s){ return s.id!==id; }); save(); render(); };
+  window.resetDemo = function(){ if(!confirm('Reset all local data to demo data?')) return; db=makeDemoSeed(); save(); render(); toast('Reset complete'); };
+
+  // 3-in-1 Print Slip Modal (Invoice A4 + Delivery A4 w/ QR & Barcode + Tailor A3)
+  window.openSlipModal = function(oid, tab){
+    var o=db.orders.find(function(x){ return x.id===oid; }); if(!o) return;
+    var mode = tab || 'all';
+    var pcs = orderPieces(o), paid=(Number(o.advancePaid)||0)+(Number(o.balancePaid)||0), due=orderDue(o);
+    var it=(o.items&&o.items[0])||{spec:{},measurements:{}}, sp=it.spec||{}, m=it.measurements||{};
+    var qrText = o.invoiceNo+'|'+o.customerName+'|'+o.customerPhone+'|PCS:'+pcs+'|BAL:'+due.toFixed(2);
+    var barText = o.invoiceNo.replace(/[^A-Za-z0-9-]/g,'');
+
+    var invHtml = '<div class="slip"><div class="slip-hdr"><div><div style="font-family:var(--serif);font-size:17px;font-weight:800">'+esc(db.settings.name)+'</div><div style="font-size:10.5px;color:#475569">TRN: '+esc(db.settings.trn)+' · '+esc(db.settings.phone)+'</div></div><span class="slip-badge">INVOICE · A4</span></div><hr>'+
+      '<div class="between"><div><strong>'+esc(o.customerName)+'</strong><div style="font-size:11px;color:#475569">'+esc(o.customerPhone)+'</div></div><div style="text-align:right"><strong class="mono">'+esc(o.invoiceNo)+'</strong><div style="font-size:11px;color:#475569">Due '+esc(o.deliveryDate||'')+'</div></div></div>'+
+      '<div style="margin-top:8px;font-size:12px">'+pcs+' PCS · '+esc(sp.style||'')+' · '+esc(sp.finishStyle||'')+' · '+esc(sp.fabric||'')+'</div><hr>'+
+      '<div class="between" style="font-family:var(--mono);font-size:12px"><span>Total (incl. 5% VAT '+esc(fmt(o.vatAmount))+')</span><strong>'+esc(fmt(o.totalAmount))+'</strong></div>'+
+      '<div class="between" style="font-family:var(--mono);font-size:12px;color:#059669"><span>Paid</span><strong>'+esc(fmt(paid))+'</strong></div>'+
+      '<div class="between" style="font-family:var(--mono);font-size:13px;color:'+(due>0.01?'#DC2626':'#059669')+'"><span>Balance Due</span><strong>'+esc(fmt(due))+'</strong></div></div>';
+
+    var delHtml = '<div class="slip"><div class="slip-hdr"><div><div style="font-family:var(--serif);font-size:16px;font-weight:800">'+esc(db.settings.name)+'</div><div style="font-size:10.5px;color:#475569">DELIVERY TAG · '+esc(o.invoiceNo)+'</div></div><span class="slip-badge">DELIVERY · A4</span></div><hr>'+
+      '<div class="grid2" style="font-size:13px"><div><div style="font-size:10px;color:#64748B;font-weight:700">CUSTOMER</div><strong>'+esc(o.customerName)+'</strong></div><div><div style="font-size:10px;color:#64748B;font-weight:700">PHONE</div><strong class="mono">'+esc(o.customerPhone)+'</strong></div>'+
+      '<div><div style="font-size:10px;color:#64748B;font-weight:700">PIECES</div><strong class="mono" style="font-size:16px">'+pcs+' PCS</strong></div><div><div style="font-size:10px;color:#64748B;font-weight:700">BALANCE AMOUNT</div><strong class="mono" style="font-size:16px;color:'+(due>0.01?'#DC2626':'#059669')+'">'+esc(fmt(due))+'</strong></div></div>'+
+      '<div class="codes-row">'+qrSvg(qrText)+'<div style="text-align:center">'+barcodeSvg(barText)+'</div></div></div>';
+
+    var kotHtml = '<div class="slip"><div class="slip-hdr"><div><div style="font-family:var(--serif);font-size:16px;font-weight:800">TAILOR WORKSHOP KOT</div><div style="font-size:11px;color:#475569">Tailor: <strong>'+esc(sp.assignedTailor||'Unassigned')+'</strong> · Due '+esc(o.deliveryDate||'')+'</div></div><span class="slip-badge">WORKSHOP · A3</span></div><hr>'+
+      '<div style="font-size:12.5px"><strong class="mono">'+esc(o.invoiceNo)+'</strong> · '+esc(sp.style||'')+' · '+esc(sp.finishStyle||'')+' · '+pcs+' PCS · '+esc(sp.fabric||'')+' ('+esc(sp.fabricColorName||'')+')</div>'+
+      '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;font-family:var(--mono);font-size:12px">'+
+        '<div>Len: <strong>'+esc(m.length||'-')+'</strong></div><div>Sh: <strong>'+esc(m.shoulder||'-')+'</strong></div><div>Ch: <strong>'+esc(m.chest||'-')+'</strong></div><div>Wa: <strong>'+esc(m.waist||'-')+'</strong></div>'+
+        '<div>Hip: <strong>'+esc(m.hip||'-')+'</strong></div><div>Sl: <strong>'+esc(m.sleeve||'-')+'</strong></div><div>Cf: <strong>'+esc(m.cuff||'-')+'</strong></div><div>Nk: <strong>'+esc(m.neck||'-')+'</strong></div>'+
+      '</div>'+(o.notes?'<div style="margin-top:8px;font-size:11.5px;background:#FBF6EA;padding:6px 8px;border-radius:6px">Note: '+esc(o.notes)+'</div>':'')+'</div>';
+
+    var tabBtns = [['all','All 3'],['inv','Invoice A4'],['del','Delivery A4'],['kot','Tailor A3']].map(function(p){
+      return '<button class="pill '+(mode===p[0]?'active':'')+'" onclick="openSlipModal(\''+esc(o.id)+'\',\''+p[0]+'\')">'+p[1]+'</button>';
+    }).join('');
+    var content = mode==='inv'?invHtml:(mode==='del'?delHtml:(mode==='kot'?kotHtml:(invHtml+delHtml+kotHtml)));
     openModal(
-      '<div class="between no-print"><strong>3-in-1 Print Slip</strong><div class="row">' +
-      '<button class="btn btn-gold btn-sm" onclick="window.print()">Print / Save PDF</button>' +
-      '<button class="btn btn-outline btn-sm" onclick="closeModal()">Close</button></div></div>' +
-      '<div class="slip"><div style="font-weight:800;font-size:15px">' + esc(db.settings.name) + '</div>' +
-      '<div class="muted">TRN: ' + esc(db.settings.trn) + ' · ' + esc(db.settings.phone) + '</div><hr>' +
-      '<div><strong>1. CUSTOMER INVOICE (A4)</strong> · ' + esc(o.invoiceNo) + '</div>' +
-      '<div>Name: <strong>' + esc(o.customerName) + '</strong> · ' + esc(o.customerPhone) + '</div>' +
-      '<div>Pieces: ' + pcs + ' · Total: ' + esc(money(o.totalAmount)) + ' (incl. 5% VAT ' + esc(money(o.vatAmount)) + ')</div>' +
-      '<div>Paid: ' + esc(money((Number(o.advancePaid) || 0) + (Number(o.balancePaid) || 0))) + ' · <strong>Balance: ' + esc(money(due)) + '</strong></div></div>' +
-      '<div class="slip"><strong>2. DELIVERY PRINT (A4)</strong> · ' + esc(o.invoiceNo) + '<br>' +
-      'Pieces: <strong>' + pcs + '</strong> · Name: <strong>' + esc(o.customerName) + '</strong><br>' +
-      'Phone: <strong>' + esc(o.customerPhone) + '</strong> · Balance Due: <strong>' + esc(money(due)) + '</strong><br>' +
-      '<div class="mono" style="margin-top:6px;font-size:14px;letter-spacing:2px">' + esc(o.invoiceNo) + ' | ' + pcs + ' PCS</div></div>' +
-      '<div class="slip"><strong>3. TAILOR KOT (A3)</strong> · ' + esc(o.invoiceNo) + ' · Tailor: <strong>' + esc(sp.assignedTailor || 'Unassigned') + '</strong><br>' +
-      'Style: ' + esc(sp.style || '') + ' · Finish: ' + esc(sp.finishStyle || '') + ' · Fabric: ' + esc(sp.fabric || '') + '<br>' +
-      'Len: <b>' + esc(m.length || '-') + '</b> | Sh: <b>' + esc(m.shoulder || '-') + '</b> | Ch: <b>' + esc(m.chest || '-') + '</b> | Wa: <b>' + esc(m.waist || '-') + '</b> | Sl: <b>' + esc(m.sleeve || '-') + '</b> | Nk: <b>' + esc(m.neck || '-') + '</b> | Cf: <b>' + esc(m.cuff || '-') + '</b>' +
-      (o.notes ? '<div style="margin-top:4px">Note: ' + esc(o.notes) + '</div>' : '') + '</div>'
+      '<div class="no-print"><div class="between"><div class="card-title">3-in-1 Print Slip · '+esc(o.invoiceNo)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+      '<div class="pill-scroll" style="margin-top:10px">'+tabBtns+'</div>'+
+      '<button class="btn btn-gold" style="width:100%;margin-top:10px" onclick="window.print()">Print / Save as PDF</button></div>'+content, true
     );
   };
 
-  function renderPos() {
-    var total = cart.reduce(function(s, c) { return s + c.price * c.qty; }, 0);
-    var grid = db.products.map(function(p) {
-      return '<div class="pos-item"><div><div style="font-weight:700;font-size:13px">' + esc(p.name) + '</div><div class="muted">' + esc(p.sku) + ' · Stock ' + esc(p.stock) + '</div></div>' +
-        '<div class="between"><strong>' + esc(money(p.price)) + '</strong><button class="btn btn-navy btn-sm" onclick="addCart(\'' + esc(p.id) + '\')">+</button></div></div>';
+  // Exports
+  window.downloadJsonBackup = function(){
+    var blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='MY_STYLE_Backup_'+today()+'.json'; a.click(); toast('JSON backup downloaded');
+  };
+  window.exportOrdersCsv = function(){
+    var lines=['Invoice,Date,Customer,Phone,Pieces,Total,Paid,Balance,Status'];
+    db.orders.forEach(function(o){
+      var paid=(Number(o.advancePaid)||0)+(Number(o.balancePaid)||0);
+      lines.push([o.invoiceNo,(o.createdAtIso||'').slice(0,10),o.customerName,o.customerPhone,orderPieces(o),o.totalAmount,paid,orderDue(o),o.status]
+        .map(function(v){ return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'; }).join(','));
+    });
+    var blob=new Blob([lines.join('\n')],{type:'text/csv'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='MY_STYLE_Orders_'+today()+'.csv'; a.click(); toast('Orders CSV downloaded');
+  };
+  window.importJsonFile = function(ev){
+    var f=ev.target.files&&ev.target.files[0]; if(!f) return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{ var p=JSON.parse(String(rd.result)); if(p&&typeof p==='object'){ db=Object.assign(makeDemoSeed(),p); save(); toast('Backup imported'); render(); } }
+      catch(e){ toast('Invalid JSON file'); }
+    };
+    rd.readAsText(f);
+  };
+
+  // PIN Lock Screen
+  window.lockScreen = function(){
+    lockTargetId = db.activeStaffId; lockPin = '';
+    document.getElementById('lockShop').textContent = db.settings.name;
+    renderLock();
+    document.getElementById('lockBg').style.display = 'flex';
+  };
+  function renderLock(){
+    document.getElementById('lockUsers').innerHTML = db.staff.map(function(s){
+      return '<button class="user-chip '+(lockTargetId===s.id?'active':'')+'" onclick="pickLockUser(\''+esc(s.id)+'\')">'+esc(shortTailor(s.name))+'</button>';
     }).join('');
-    var cartHtml = cart.map(function(c, i) {
-      return '<div class="between" style="padding:4px 0"><span>' + esc(c.name) + ' ×' + c.qty + '</span><span>' + esc(money(c.price * c.qty)) + ' <button class="btn btn-red btn-sm" onclick="remCart(' + i + ')">×</button></span></div>';
-    }).join('') || '<div class="muted">Cart is empty.</div>';
-    return '<div class="card"><div class="title">POS Cart</div>' + cartHtml +
-      '<div class="between" style="margin-top:8px"><strong>Total: ' + esc(money(total)) + '</strong>' +
-      '<button class="btn btn-gold" onclick="checkoutPos()" ' + (cart.length ? '' : 'disabled') + '>Checkout (Cash)</button></div></div>' +
-      '<div class="pos-grid">' + grid + '</div>';
-  }
-  window.addCart = function(id) {
-    var p = db.products.find(function(x) { return x.id === id; });
-    if (!p) return;
-    var ex = cart.find(function(x) { return x.id === id; });
-    if (ex) ex.qty++; else cart.push({ id: p.id, name: p.name, sku: p.sku, price: Number(p.price) || 0, qty: 1 });
-    render();
-  };
-  window.remCart = function(i) { cart.splice(i, 1); render(); };
-  window.checkoutPos = function() {
-    if (!cart.length) return;
-    var total = cart.reduce(function(s, c) { return s + c.price * c.qty; }, 0);
-    var billNo = '#POS-' + (db.settings.nextRetailBillNumber || (501 + db.retailSales.length));
-    db.settings.nextRetailBillNumber = (db.settings.nextRetailBillNumber || 503) + 1;
-    db.retailSales.unshift({
-      id: 'pos-' + Date.now(), billNo: billNo, customerName: 'Walk-in Client', customerPhone: '',
-      staffName: 'Web App', dateIso: new Date().toISOString(), items: cart.slice(),
-      subtotal: total, totalAmount: total, vatAmount: vatOf(total), paymentMode: 'Cash', status: 'Paid'
-    });
-    cart = []; save(); toast('Sale saved: ' + billNo); render();
-  };
-
-  function renderKot() {
-    var names = ['ALL'].concat(db.tailors.map(function(t) { return t.name; }));
-    var chips = names.map(function(n) {
-      return '<button class="btn btn-sm ' + (kotTailor === n ? 'btn-navy' : 'btn-outline') + '" onclick="setKotTailor(\'' + esc(n) + '\')">' + esc(n) + '</button>';
+    var dots=''; for(var i=0;i<4;i++) dots+='<span class="pin-dot '+(i<lockPin.length?'fill':'')+'"></span>';
+    document.getElementById('pinDots').innerHTML = dots;
+    document.getElementById('keypad').innerHTML = ['1','2','3','4','5','6','7','8','9','C','0','⌫'].map(function(k){
+      return '<button onclick="pinKey(\''+k+'\')">'+k+'</button>';
     }).join('');
-    var cards = [];
-    db.orders.forEach(function(o) {
-      if (o.status === 'Delivered' || o.status === 'Cancelled' || o.status === 'Refunded') return;
-      (o.items || []).forEach(function(it) {
-        var sp = it.spec || {}, m = it.measurements || {};
-        if (kotTailor !== 'ALL' && sp.assignedTailor !== kotTailor) return;
-        cards.push('<div class="card"><div class="between"><span class="mono" style="font-weight:800">' + esc(o.invoiceNo) + '</span><span class="badge b-gold">' + esc(sp.assignedTailor || 'Unassigned') + '</span></div>' +
-          '<div style="font-weight:700;margin-top:4px">' + esc(sp.style || '') + ' · ' + esc(sp.finishStyle || '') + ' (' + (sp.quantity || 1) + ' pc)</div>' +
-          '<div class="muted">Fabric: ' + esc(sp.fabric || '') + ' · Due: ' + esc(o.deliveryDate || '') + '</div>' +
-          '<div style="margin-top:6px;font-size:12px">Len <b>' + esc(m.length || '-') + '</b> · Sh <b>' + esc(m.shoulder || '-') + '</b> · Ch <b>' + esc(m.chest || '-') + '</b> · Wa <b>' + esc(m.waist || '-') + '</b> · Sl <b>' + esc(m.sleeve || '-') + '</b> · Nk <b>' + esc(m.neck || '-') + '</b></div></div>');
-      });
-    });
-    return '<div class="card"><div class="title">Tailor KOT Workshop</div><div class="row" style="margin-top:8px">' + chips + '</div></div>' +
-      (cards.join('') || '<div class="card muted">No open tailor jobs.</div>');
   }
-  window.setKotTailor = function(n) { kotTailor = n; render(); };
-
-  function renderClients() {
-    var map = {};
-    db.orders.forEach(function(o) {
-      var key = (o.customerPhone || o.customerName || '').replace(/[^0-9+]/g, '') || (o.customerName || '').toLowerCase();
-      if (!key) return;
-      if (!map[key]) map[key] = { name: o.customerName, phone: o.customerPhone, count: 0, spent: 0, due: 0 };
-      map[key].count++;
-      if (o.status !== 'Cancelled' && o.status !== 'Refunded') map[key].spent += Number(o.totalAmount) || 0;
-      map[key].due += orderDue(o);
-    });
-    var list = Object.keys(map).map(function(k) { return map[k]; }).sort(function(a, b) { return b.spent - a.spent; });
-    var rows = list.map(function(c) {
-      var digits = (c.phone || '').replace(/\D/g, '');
-      var wa = digits ? 'https://wa.me/' + (digits.charAt(0) === '0' ? '971' + digits.slice(1) : digits) : '#';
-      return '<tr><td><b>' + esc(c.name) + '</b></td><td>' + esc(c.phone) + '</td><td class="num">' + c.count + '</td><td class="num">' + esc(money(c.spent)) + '</td><td class="num" style="color:' + (c.due > 0.01 ? 'var(--red)' : 'var(--muted)') + '">' + esc(money(c.due)) + '</td><td>' + (digits ? '<a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="' + esc(wa) + '">WhatsApp</a>' : '') + '</td></tr>';
-    }).join('') || '<tr><td colspan="6" class="muted">No clients yet.</td></tr>';
-    return '<div class="card"><div class="title">Clients CRM (' + list.length + ')</div><div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Name</th><th>Phone</th><th class="num">Orders</th><th class="num">Spent</th><th class="num">Balance</th><th>Chat</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
-  }
-
-  function renderDashboard() {
-    var active = db.orders.filter(function(o) { return o.status !== 'Cancelled' && o.status !== 'Refunded'; });
-    var rev = active.reduce(function(s, o) { return s + (Number(o.totalAmount) || 0); }, 0) +
-      db.retailSales.filter(function(r) { return r.status !== 'Refunded'; }).reduce(function(s, r) { return s + (Number(r.totalAmount) || 0); }, 0);
-    var bal = active.reduce(function(s, o) { return s + orderDue(o); }, 0);
-    var exp = db.expenses.reduce(function(s, e) { return s + (Number(e.amount) || 0); }, 0);
-    var outVat = active.reduce(function(s, o) { return s + (Number(o.vatAmount) || 0); }, 0) +
-      db.retailSales.filter(function(r) { return r.status !== 'Refunded'; }).reduce(function(s, r) { return s + (Number(r.vatAmount) || 0); }, 0);
-    var inVat = db.expenses.reduce(function(s, e) { return s + (Number(e.vatAmount) || 0); }, 0);
-    var expRows = db.expenses.map(function(e) {
-      return '<tr><td>' + esc((e.dateIso || '').slice(0, 10)) + '</td><td>' + esc(e.title) + '</td><td>' + esc(e.category) + '</td><td class="num">' + esc(money(e.amount)) + '</td><td class="num">' + esc(money(e.vatAmount)) + '</td></tr>';
-    }).join('') || '<tr><td colspan="5" class="muted">No expenses yet.</td></tr>';
-    return '<div class="grid4" style="margin-bottom:12px">' +
-      '<div class="kpi"><div class="k">Total Revenue</div><div class="v">' + esc(money(rev)) + '</div></div>' +
-      '<div class="kpi"><div class="k">Pending Balance</div><div class="v" style="color:var(--red)">' + esc(money(bal)) + '</div></div>' +
-      '<div class="kpi"><div class="k">Expenses</div><div class="v">' + esc(money(exp)) + '</div></div>' +
-      '<div class="kpi"><div class="k">Net VAT (5%)</div><div class="v">' + esc(money(outVat - inVat)) + '</div></div></div>' +
-      '<div class="card"><div class="title">Add Expense</div><form onsubmit="return addExpense(event)" class="row" style="margin-top:8px">' +
-      '<input id="eTitle" required placeholder="Expense title" style="flex:2;min-width:140px">' +
-      '<input id="eCat" value="Fabric" placeholder="Category" style="flex:1;min-width:100px">' +
-      '<input id="eAmt" type="number" step="0.01" required placeholder="Amount" style="flex:1;min-width:90px">' +
-      '<button class="btn btn-gold" type="submit">Add</button></form></div>' +
-      '<div class="card"><div class="title">Expenses (' + db.expenses.length + ')</div><div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Date</th><th>Title</th><th>Category</th><th class="num">Amount</th><th class="num">Input VAT</th></tr></thead><tbody>' + expRows + '</tbody></table></div></div>';
-  }
-  window.addExpense = function(ev) {
-    ev.preventDefault();
-    var amt = Math.max(0, parseFloat(document.getElementById('eAmt').value) || 0);
-    db.expenses.unshift({
-      id: 'exp-' + Date.now(),
-      title: document.getElementById('eTitle').value.trim(),
-      category: document.getElementById('eCat').value.trim() || 'General',
-      amount: amt, vatIncluded: true, vatAmount: vatOf(amt), paymentMode: 'Cash', dateIso: new Date().toISOString()
-    });
-    save(); toast('Expense added'); render(); return false;
+  window.pickLockUser = function(id){ lockTargetId=id; lockPin=''; document.getElementById('pinErr').textContent=''; renderLock(); };
+  window.pinKey = function(k){
+    document.getElementById('pinErr').textContent='';
+    if(k==='C') lockPin='';
+    else if(k==='⌫') lockPin=lockPin.slice(0,-1);
+    else if(lockPin.length<4) lockPin+=k;
+    renderLock();
+    if(lockPin.length===4){
+      var u=db.staff.find(function(s){ return s.id===lockTargetId; });
+      if(u && u.pin===lockPin){
+        db.activeStaffId=u.id; save();
+        document.getElementById('lockBg').style.display='none';
+        activeTab = u.role==='tailor' ? 'kot' : 'bespoke';
+        render(); toast('Welcome, '+u.name);
+      } else {
+        document.getElementById('pinErr').textContent='Incorrect PIN. Try again.'; lockPin=''; renderLock();
+      }
+    }
   };
 
-  function renderSheets() {
-    return '<div class="card"><div class="title">Google Sheets Webhook Sync</div>' +
-      '<label style="margin-top:10px">Apps Script Web App URL</label>' +
-      '<input id="wUrl" value="' + esc(db.settings.webhookUrl || '') + '" placeholder="https://script.google.com/macros/s/.../exec">' +
-      '<div class="row" style="margin-top:10px">' +
-      '<button class="btn btn-outline" onclick="saveWebhook()">Save URL</button>' +
-      '<button class="btn btn-navy" onclick="saveWebhook();testPing()">Test Ping</button>' +
-      '<button class="btn btn-gold" onclick="saveWebhook();syncAll()">Sync All (' + db.orders.length + ')</button></div>' +
-      '<div class="muted" style="margin-top:8px">' + esc(db.settings.lastWebhookStatus || 'Ready to sync.') + '</div></div>' +
-      '<div class="card"><div class="title">Backup, Restore &amp; Export</div><div class="row" style="margin-top:8px">' +
-      '<button class="btn btn-outline" onclick="exportOrdersCsv()">Export Orders CSV</button>' +
-      '<button class="btn btn-outline" onclick="downloadJsonBackup()">Download JSON Backup</button>' +
-      '<label class="btn btn-outline" style="margin:0;cursor:pointer">Import JSON<input type="file" accept="application/json" style="display:none" onchange="importJsonBackup(event)"></label>' +
-      '<button class="btn btn-outline" onclick="window.print()">Print Report</button></div></div>';
+  function renderDock(){
+    var dock = document.getElementById('bottomDock');
+    if(isTailorUser()){
+      dock.innerHTML =
+        '<button class="active" onclick="goTab(\'kot\')">'+ICONS.kot+'<span>My Jobs</span></button>'+
+        '<button onclick="lockScreen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Switch User</span></button>';
+      return;
+    }
+    dock.innerHTML = TABS.map(function(t){
+      return '<button class="'+(activeTab===t.id?'active':'')+'" onclick="goTab(\''+t.id+'\')">'+ICONS[t.id]+'<span>'+t.label+'</span></button>';
+    }).join('');
   }
-  window.saveWebhook = function() {
-    db.settings.webhookUrl = document.getElementById('wUrl').value.trim();
-    save();
-    toast('Webhook URL saved');
-  };
-  window.testPing = function() { pushWebhook('ping', [], false); };
-  window.syncAll = function() { pushWebhook('sync_all', db.orders, false); };
 
-  function render() {
+  function render(){
+    applyTheme();
+    var u = activeUser();
     document.getElementById('hdrShop').textContent = db.settings.name || 'MY STYLE Gents Garments';
+    document.getElementById('hdrRole').textContent = (u?u.role.toUpperCase()+' · '+u.name.toUpperCase():'ATELIER');
+    if(isTailorUser()) activeTab='kot';
     var main = document.getElementById('appMain');
-    if (activeTab === 'bespoke') main.innerHTML = renderBespoke();
-    else if (activeTab === 'orders') main.innerHTML = renderOrders();
-    else if (activeTab === 'pos') main.innerHTML = renderPos();
-    else if (activeTab === 'kot') main.innerHTML = renderKot();
-    else if (activeTab === 'clients') main.innerHTML = renderClients();
-    else if (activeTab === 'dashboard') main.innerHTML = renderDashboard();
-    else main.innerHTML = renderSheets();
+    if(activeTab==='bespoke') main.innerHTML = renderBespoke();
+    else if(activeTab==='clients') main.innerHTML = renderClients();
+    else if(activeTab==='pos') main.innerHTML = renderPos();
+    else if(activeTab==='orders') main.innerHTML = renderOrders();
+    else if(activeTab==='kot') main.innerHTML = renderKot();
+    else if(activeTab==='sheets') main.innerHTML = renderSheets();
+    else if(activeTab==='dashboard') main.innerHTML = renderDashboard();
+    else main.innerHTML = renderSettings();
+    renderDock();
+    renderPosCartBar();
   }
+
   render();
+  if(db.settings.pinLockEnabled) lockScreen();
 })();
 </script>
 </body>
