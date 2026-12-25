@@ -73,6 +73,9 @@ object WebhookService {
                             put("elbow", m.elbow)
                             put("cuff", m.cuff)
                             put("neck", m.neck)
+                            put("neckTotal", m.neckTotal)
+                            put("seat", m.seat)
+                            put("bodyFull", m.bodyFull)
                             put("placketLength", m.placketLength)
                             put("notes", s.notes)
                         }

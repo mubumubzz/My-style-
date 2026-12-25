@@ -55,7 +55,9 @@ import com.example.data.BespokeKandooraItemWithMeasurements
 import com.example.data.BespokeOrder
 import com.example.data.OrderStatuses
 import com.example.ui.components.AtelierDropdown
+import com.example.ui.components.KandooraSketchCanvas
 import com.example.ui.components.MonoText
+import com.example.ui.components.SelectedChestPocketCard
 import com.example.ui.theme.AmberHighlight
 import com.example.ui.theme.AmberSoft
 import com.example.ui.theme.BurnishedGold
@@ -411,13 +413,23 @@ fun KotScreen(
                                 SpecLine("Pieces:", "${s.quantity} PCS")
                                 SpecLine("Fit:", s.fit)
                                 SpecLine("Button / Zip:", s.emiratiButtonType)
-                                SpecLine("Collar / Work:", s.collarType)
+                                SpecLine("Collar / Work:", "${s.collarType}${if (s.collarShape.isNotBlank() && AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") " (${s.collarShape.substringBefore(" (")})" else ""}")
+                                if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
+                                    SpecLine("Placket / Chain:", s.placketType)
+                                    SpecLine("Chest Pocket:", s.chestPocketModel)
+                                }
                                 if (s.tarbooshaModelNumber.isNotEmpty()) SpecLine("Tarboosha Model:", "#${s.tarbooshaModelNumber}")
                                 SpecLine("Hand Kuwaiti:", if (s.handKuwaiti) "Yes" else "None")
                                 SpecLine("Stitch:", s.stitchingType)
                                 SpecLine("Mobile Pocket:", s.mobilePocket)
                                 if (s.pockets.isNotEmpty()) SpecLine("Side / Inner Pockets:", s.pockets.joinToString(", "))
                             }
+                        }
+                        if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
+                            SelectedChestPocketCard(
+                                chestPocketValue = s.chestPocketModel,
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         if (conv.needed) {
@@ -440,9 +452,9 @@ fun KotScreen(
                             m.length
                         }
                         val cells = listOf(
-                            "Length" to kotCutLen, "Shoulder" to m.shoulder, "Chest" to m.chest, "Waist" to m.waist,
-                            "Hip" to m.hip, "Bottom" to m.bottomFlare, "Sleeve" to m.sleeve, "Armhole" to m.armhole,
-                            "Mid-Sleeve" to m.elbow, "Cuff" to m.cuff, "Neck" to m.neck, "Placket" to m.placketLength
+                            "Length" to kotCutLen, "Shoulder" to m.shoulder, "Hand Len" to m.sleeve, "Hand Open" to m.cuff,
+                            "Righal" to m.armhole, "Body" to m.chest, "Hip" to m.hip, "Bottom" to m.bottomFlare,
+                            "Neck" to m.neck, "Neck Tot" to m.neckTotal, "Seat" to m.seat, "Body Full" to m.bodyFull
                         )
                         cells.chunked(4).forEach { row ->
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -466,6 +478,9 @@ fun KotScreen(
                                         }
                                     }
                                 }
+                                repeat(4 - row.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
 
@@ -477,6 +492,38 @@ fun KotScreen(
                         }
                         if (s.notes.isNotBlank()) {
                             Text("Note: ${s.notes}", fontSize = 11.5.sp, color = MutedSlate)
+                        }
+                        if (s.sketchStrokes.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Collar / Custom Sketch:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                                KandooraSketchCanvas(
+                                    guide = s.sketchGuide,
+                                    strokes = s.sketchStrokes,
+                                    onGuideChange = {},
+                                    onStrokesChange = {},
+                                    readOnly = true,
+                                    canvasHeightDp = 135
+                                )
+                                if (s.drawingNotes.isNotBlank()) {
+                                    Text("Sketch Note: ${s.drawingNotes}", fontSize = 11.sp, color = NavyObsidian)
+                                }
+                            }
+                        }
+                        if (s.pocketSketchStrokes.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("Extra Pocket Drawing:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                                KandooraSketchCanvas(
+                                    guide = "POCKET_ONLY",
+                                    strokes = s.pocketSketchStrokes,
+                                    onGuideChange = {},
+                                    onStrokesChange = {},
+                                    readOnly = true,
+                                    canvasHeightDp = 135
+                                )
+                                if (s.pocketSketchNote.isNotBlank()) {
+                                    Text("Pocket Note: ${s.pocketSketchNote}", fontSize = 11.sp, color = NavyObsidian)
+                                }
+                            }
                         }
 
                         // Per-Piece Completion Tracker (P1, P2, ... PN) + quick +1 Done

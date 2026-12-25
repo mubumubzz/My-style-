@@ -1,5 +1,7 @@
 package com.example.data
 
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import java.util.UUID
 import kotlin.math.abs
@@ -218,6 +220,11 @@ object AtelierLogic {
         return TailorRateBreakdown(isKw, isOver48, base, bath, outStitch, handCuff, total, parts)
     }
 
+    fun isUnder48Length(lengthStr: String): Boolean {
+        val lenNum = lengthStr.trim().toDoubleOrNull() ?: return false
+        return lenNum > 0.0 && lenNum < 48.0
+    }
+
     fun getTailorPieceCounts(
         orders: List<BespokeOrder>,
         tailors: List<TailorMaster>,
@@ -239,19 +246,185 @@ object AtelierLogic {
         return counts
     }
 
+    fun getMonthlyUnder48Counts(
+        orders: List<BespokeOrder>,
+        tailors: List<TailorMaster>,
+        monthKey: String = todayDateStr().take(7),
+        extraItems: List<BespokeKandooraItemWithMeasurements> = emptyList()
+    ): Map<String, Int> {
+        val counts = linkedMapOf<String, Int>()
+        tailors.forEach { counts[it.name] = 0 }
+        orders.filter { it.status != OrderStatuses.CANCELLED && it.status != OrderStatuses.REFUNDED }
+            .filter { monthKey == "ALL" || it.createdAtIso.take(7) == monthKey }
+            .forEach { order ->
+                order.items.forEach { item ->
+                    val name = item.spec.assignedTailor.trim()
+                    if (name.isNotEmpty() && isUnder48Length(item.measurements.length)) {
+                        counts[name] = (counts[name] ?: 0) + max(1, item.spec.quantity)
+                    }
+                }
+            }
+        extraItems.forEach { item ->
+            val name = item.spec.assignedTailor.trim()
+            if (name.isNotEmpty() && isUnder48Length(item.measurements.length)) {
+                counts[name] = (counts[name] ?: 0) + max(1, item.spec.quantity)
+            }
+        }
+        return counts
+    }
+
+    fun getMonthlyTotalCounts(
+        orders: List<BespokeOrder>,
+        tailors: List<TailorMaster>,
+        monthKey: String = todayDateStr().take(7),
+        extraItems: List<BespokeKandooraItemWithMeasurements> = emptyList()
+    ): Map<String, Int> {
+        val counts = linkedMapOf<String, Int>()
+        tailors.forEach { counts[it.name] = 0 }
+        orders.filter { it.status != OrderStatuses.CANCELLED && it.status != OrderStatuses.REFUNDED }
+            .filter { monthKey == "ALL" || it.createdAtIso.take(7) == monthKey }
+            .forEach { order ->
+                order.items.forEach { item ->
+                    val name = item.spec.assignedTailor.trim()
+                    if (name.isNotEmpty()) {
+                        counts[name] = (counts[name] ?: 0) + max(1, item.spec.quantity)
+                    }
+                }
+            }
+        extraItems.forEach { item ->
+            val name = item.spec.assignedTailor.trim()
+            if (name.isNotEmpty()) {
+                counts[name] = (counts[name] ?: 0) + max(1, item.spec.quantity)
+            }
+        }
+        return counts
+    }
+
     fun pickNextFairTailor(
         orders: List<BespokeOrder>,
         tailors: List<TailorMaster>,
         style: String,
-        extraItems: List<BespokeKandooraItemWithMeasurements> = emptyList()
+        extraItems: List<BespokeKandooraItemWithMeasurements> = emptyList(),
+        lengthStr: String = "",
+        monthKey: String = todayDateStr().take(7)
     ): TailorMaster? {
         val active = tailors.filter { it.active }
         if (active.isEmpty()) return tailors.firstOrNull()
         val skill = getStyleSkillCategory(style)
         val matched = active.filter { it.skills.contains(skill) }
         val pool = if (matched.isNotEmpty()) matched else active
-        val counts = getTailorPieceCounts(orders, active, extraItems)
-        return pool.minByOrNull { counts[it.name] ?: 0 }
+        return if (isUnder48Length(lengthStr)) {
+            val u48Counts = getMonthlyUnder48Counts(orders, active, monthKey, extraItems)
+            val totalCounts = getMonthlyTotalCounts(orders, active, monthKey, extraItems)
+            pool.minWithOrNull(compareBy({ u48Counts[it.name] ?: 0 }, { totalCounts[it.name] ?: 0 }))
+        } else {
+            val counts = getMonthlyTotalCounts(orders, active, monthKey, extraItems)
+            pool.minByOrNull { counts[it.name] ?: 0 }
+        }
+    }
+
+    /**
+     * Computes a fair monthly split map (tailorName -> qty) for an under-48" multi-piece item
+     * so one tailor never gets all pieces when a single customer orders e.g. 5 pieces under 48".
+     */
+    fun previewUnder48Split(
+        item: BespokeKandooraItemWithMeasurements,
+        orders: List<BespokeOrder>,
+        tailors: List<TailorMaster>,
+        monthKey: String = todayDateStr().take(7)
+    ): Map<String, Int> {
+        val qty = max(1, item.spec.quantity)
+        val active = tailors.filter { it.active }
+        if (active.isEmpty() || !isUnder48Length(item.measurements.length)) return emptyMap()
+        val skill = getStyleSkillCategory(item.spec.style)
+        val matched = active.filter { it.skills.contains(skill) }
+        val pool = if (matched.isNotEmpty()) matched else active
+        val u48 = getMonthlyUnder48Counts(orders, active, monthKey).toMutableMap()
+        val tot = getMonthlyTotalCounts(orders, active, monthKey).toMutableMap()
+        val alloc = linkedMapOf<String, Int>()
+        repeat(qty) {
+            val chosen = pool.minWithOrNull(compareBy({ u48[it.name] ?: 0 }, { tot[it.name] ?: 0 })) ?: return@repeat
+            alloc[chosen.name] = (alloc[chosen.name] ?: 0) + 1
+            u48[chosen.name] = (u48[chosen.name] ?: 0) + 1
+            tot[chosen.name] = (tot[chosen.name] ?: 0) + 1
+        }
+        return alloc
+    }
+
+    /**
+     * Splits any under-48" items fairly across active matching tailors so monthly under-48"
+     * workloads stay balanced across all tailors (even when 1 customer orders 5 pcs under 48").
+     */
+    fun splitUnder48ItemsFairly(
+        items: List<BespokeKandooraItemWithMeasurements>,
+        existingOrders: List<BespokeOrder>,
+        tailors: List<TailorMaster>,
+        pricing: TailorPricingConfig,
+        monthKey: String = todayDateStr().take(7)
+    ): Pair<List<BespokeKandooraItemWithMeasurements>, Boolean> {
+        val active = tailors.filter { it.active }
+        if (active.isEmpty()) return items to false
+        val u48 = getMonthlyUnder48Counts(existingOrders, active, monthKey).toMutableMap()
+        val tot = getMonthlyTotalCounts(existingOrders, active, monthKey).toMutableMap()
+        val result = mutableListOf<BespokeKandooraItemWithMeasurements>()
+        var didSplit = false
+
+        items.forEach { item ->
+            val qty = max(1, item.spec.quantity)
+            val bd = calculateTailorPieceRate(item, pricing)
+            val isKw = getStyleSkillCategory(item.spec.style) == "kuwaiti"
+            val cleanSpec = if (isKw) item.spec else item.spec.copy(sleeveCuffType = "None (بدون كف)", handCuff = false)
+
+            if (isUnder48Length(item.measurements.length)) {
+                val skill = getStyleSkillCategory(cleanSpec.style)
+                val matched = active.filter { it.skills.contains(skill) }
+                val pool = if (matched.isNotEmpty()) matched else active
+                if (pool.size > 1 && qty > 1) {
+                    val alloc = linkedMapOf<String, Int>()
+                    repeat(qty) {
+                        val chosen = pool.minWithOrNull(compareBy({ u48[it.name] ?: 0 }, { tot[it.name] ?: 0 })) ?: return@repeat
+                        alloc[chosen.name] = (alloc[chosen.name] ?: 0) + 1
+                        u48[chosen.name] = (u48[chosen.name] ?: 0) + 1
+                        tot[chosen.name] = (tot[chosen.name] ?: 0) + 1
+                    }
+                    didSplit = alloc.size > 1
+                    alloc.entries.forEachIndexed { idx, (tName, tQty) ->
+                        val pieceId = if (idx == 0) cleanSpec.id else uid("it")
+                        result += item.copy(
+                            spec = cleanSpec.copy(
+                                id = pieceId,
+                                quantity = tQty,
+                                assignedTailor = tName,
+                                tailorPieceRate = bd.total,
+                                completedQty = 0,
+                                completedPieceNumbers = emptyList()
+                            )
+                        )
+                    }
+                } else {
+                    val chosenName = cleanSpec.assignedTailor.ifBlank {
+                        pool.minWithOrNull(compareBy({ u48[it.name] ?: 0 }, { tot[it.name] ?: 0 }))?.name ?: ""
+                    }
+                    if (chosenName.isNotEmpty()) {
+                        u48[chosenName] = (u48[chosenName] ?: 0) + qty
+                        tot[chosenName] = (tot[chosenName] ?: 0) + qty
+                    }
+                    result += item.copy(spec = cleanSpec.copy(assignedTailor = chosenName, tailorPieceRate = bd.total))
+                }
+            } else {
+                val chosenName = cleanSpec.assignedTailor.ifBlank {
+                    val skill = getStyleSkillCategory(cleanSpec.style)
+                    val matched = active.filter { it.skills.contains(skill) }
+                    val pool = if (matched.isNotEmpty()) matched else active
+                    pool.minByOrNull { tot[it.name] ?: 0 }?.name ?: ""
+                }
+                if (chosenName.isNotEmpty()) {
+                    tot[chosenName] = (tot[chosenName] ?: 0) + qty
+                }
+                result += item.copy(spec = cleanSpec.copy(assignedTailor = chosenName, tailorPieceRate = bd.total))
+            }
+        }
+        return result to didSplit
     }
 
     fun aggregateCustomers(orders: List<BespokeOrder>): List<CustomerSummary> {
@@ -349,7 +522,7 @@ object AtelierLogic {
     }
 
     fun buildOrdersCsv(orders: List<BespokeOrder>, currency: String = "AED"): String {
-        val header = "Invoice,Order Date,Due Date,Status,Customer,Phone,Style,Finish,Qty,Collar,Placket,Chest Pocket,Fabric,Color,Tailor,Order Total ($currency),Advance,Balance Due,Length,Shoulder,Chest,Waist,Bottom,Sleeve,Cuff,Neck"
+        val header = "Invoice,Order Date,Due Date,Status,Customer,Phone,Style,Finish,Qty,Collar,Placket,Chest Pocket,Fabric,Color,Tailor,Order Total ($currency),Advance,Balance Due,Length,Shoulder,Hand Length,Hand Open,Righal,Body,Hip,Bottom,Neck,Neck Total,Seat,Body Full"
         val rows = mutableListOf(header)
         for (o in orders) {
             val bal = orderBalanceDue(o)
@@ -365,7 +538,7 @@ object AtelierLogic {
                     String.format(Locale.US, "%.2f", o.totalAmount),
                     String.format(Locale.US, "%.2f", o.advancePaid),
                     String.format(Locale.US, "%.2f", bal),
-                    m.length, m.shoulder, m.chest, m.waist, m.bottomFlare, m.sleeve, m.cuff, m.neck
+                    m.length, m.shoulder, m.sleeve, m.cuff, m.armhole, m.chest, m.hip, m.bottomFlare, m.neck, m.neckTotal, m.seat, m.bodyFull
                 ).joinToString(",")
             }
         }
@@ -405,7 +578,7 @@ object AtelierLogic {
             sb.appendLine("   Collar: ${s.collarType} | Placket: ${s.placketType}")
             sb.appendLine("   Pocket: ${s.chestPocketModel} | Finish: ${s.finishStyle}")
             sb.appendLine("   Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }}")
-            sb.appendLine("   Sizes: L:${m.length} S:${m.shoulder} Ch:${m.chest} W:${m.waist} B:${m.bottomFlare} Sl:${m.sleeve} Cf:${m.cuff} Nk:${m.neck}")
+            sb.appendLine("   Sizes: L:${m.length} Sh:${m.shoulder} HandL:${m.sleeve} Open:${m.cuff} Righal:${m.armhole} Body:${m.chest} Hip:${m.hip} Bot:${m.bottomFlare} Neck:${m.neck} NeckTot:${m.neckTotal.ifEmpty { "-" }} Seat:${m.seat} BodyFull:${m.bodyFull}")
             val conv = computeCutConversion(s.style, s.measurementSystem, m.length)
             if (conv.needed) sb.appendLine("   CUT ALERT: ${conv.summaryText}")
             if (s.notes.isNotBlank()) sb.appendLine("   Note: ${s.notes}")
@@ -420,6 +593,43 @@ object AtelierLogic {
         sb.appendLine("VAT Included: ${formatMoney(order.vatAmount, settings.currency)}")
         sb.appendLine("Advance Paid: ${formatMoney(order.advancePaid, settings.currency)} (${order.advancePaymentMode})")
         sb.appendLine("Balance Due: ${formatMoney(orderBalanceDue(order), settings.currency)}")
+        return sb.toString()
+    }
+
+    fun daysSinceIso(iso: String): Long = try {
+        if (iso.isBlank()) 0L else ChronoUnit.DAYS.between(Instant.parse(iso), Instant.now()).coerceAtLeast(0L)
+    } catch (_: Exception) {
+        0L
+    }
+
+    fun isReadyReminderDue(order: BespokeOrder, intervalDays: Int = 7): Boolean {
+        if (order.status != OrderStatuses.READY) return false
+        if (order.lastReminderSentIso.isBlank()) return true
+        return daysSinceIso(order.lastReminderSentIso) >= intervalDays.coerceAtLeast(1)
+    }
+
+    fun readyOrdersNeedingReminder(orders: List<BespokeOrder>, intervalDays: Int = 7): List<BespokeOrder> =
+        orders.filter { isReadyReminderDue(it, intervalDays) }
+
+    fun buildPickupReminderMessage(order: BespokeOrder, shopName: String, currency: String): String {
+        val bal = orderBalanceDue(order)
+        val pcs = orderTotalPieces(order)
+        val balText = if (bal > 0.01) "Balance due: ${formatMoney(bal, currency)}." else "Paid in full."
+        val remTag = if (order.reminderCount > 0) " (Reminder #${order.reminderCount + 1})" else ""
+        return "Assalamu Alaikum ${order.customerName}, friendly reminder$remTag: your order ${order.invoiceNo} ($pcs pcs) at $shopName is READY for pickup! $balText Please collect at your convenience. JazakAllah Khair!"
+    }
+
+    fun buildWeeklyReminderSummary(orders: List<BespokeOrder>, shopName: String, currency: String, intervalDays: Int = 7): String {
+        val due = readyOrdersNeedingReminder(orders, intervalDays)
+        if (due.isEmpty()) return "No ready orders need a pickup reminder right now."
+        val sb = StringBuilder()
+        sb.appendLine("$shopName — Weekly Ready Pickup Reminders (${due.size} orders)")
+        sb.appendLine("--------------------------------")
+        due.forEachIndexed { i, o ->
+            val bal = orderBalanceDue(o)
+            val sentInfo = if (o.lastReminderSentIso.isBlank()) "Never reminded" else "Last sent ${daysSinceIso(o.lastReminderSentIso)}d ago (#${o.reminderCount})"
+            sb.appendLine("${i + 1}. ${o.invoiceNo} · ${o.customerName} (${o.customerPhone}) · Bal: ${formatMoney(bal, currency)} · $sentInfo")
+        }
         return sb.toString()
     }
 

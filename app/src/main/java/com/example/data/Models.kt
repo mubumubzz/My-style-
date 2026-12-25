@@ -68,6 +68,9 @@ data class KandooraMeasurements(
     val sarwalWaist: String = "",
     val sarwalHip: String = "",
     val sarwalBottom: String = "",
+    val seat: String = "",
+    val bodyFull: String = "",
+    val neckTotal: String = "",
     val extraMeasurements: List<CustomMeasurementEntry> = emptyList()
 )
 
@@ -134,7 +137,9 @@ data class BespokeKandooraItem(
     val itemStatus: String = OrderStatuses.IN_CUTTING,
     val handKuwaiti: Boolean = false,
     val completedQty: Int = 0,
-    val completedPieceNumbers: List<Int> = emptyList()
+    val completedPieceNumbers: List<Int> = emptyList(),
+    val pocketSketchStrokes: List<SketchStroke> = emptyList(),
+    val pocketSketchNote: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -174,7 +179,14 @@ data class ShopSettings(
     val webhookUrl: String = AtelierConstants.DEFAULT_WEBHOOK_URL,
     val autoWebhookBackup: Boolean = true,
     val lastWebhookSyncIso: String = "",
-    val lastWebhookStatus: String = ""
+    val lastWebhookStatus: String = "",
+    val hiddenCollarModels: List<String> = emptyList(),
+    val customCollarModels: List<String> = emptyList(),
+    val renamedCollarLabels: Map<String, String> = emptyMap(),
+    val hiddenPlacketModels: List<String> = emptyList(),
+    val customPlacketModels: List<String> = emptyList(),
+    val renamedPlacketLabels: Map<String, String> = emptyMap(),
+    val reminderIntervalDays: Int = 7
 )
 
 @JsonClass(generateAdapter = true)
@@ -256,7 +268,9 @@ data class BespokeOrder(
     val refundedDateIso: String? = null,
     val deliveredAtIso: String? = null,
     val isUrgent: Boolean = false,
-    val notes: String = ""
+    val notes: String = "",
+    val lastReminderSentIso: String = "",
+    val reminderCount: Int = 0
 )
 
 @JsonClass(generateAdapter = true)

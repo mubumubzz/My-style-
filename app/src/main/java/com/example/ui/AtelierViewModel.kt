@@ -444,6 +444,33 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         updateDb { prev -> prev.copy(callLogs = listOf(rec) + prev.callLogs) }
     }
 
+    fun markReminderSent(orderId: String) {
+        val order = _uiState.value.db.orders.find { it.id == orderId } ?: return
+        val nextCount = order.reminderCount + 1
+        val staffName = activeStaff?.name ?: "Staff"
+        val rec = CallLogRecord(
+            id = AtelierLogic.uid("cl"),
+            customerName = order.customerName,
+            customerPhone = order.customerPhone,
+            invoiceNo = order.invoiceNo,
+            calledBy = staffName,
+            dateTimeDisplay = displayTimestamp(),
+            type = "WhatsApp Reminder",
+            note = "Weekly ready pickup reminder #$nextCount sent"
+        )
+        updateDb { prev ->
+            prev.copy(
+                orders = prev.orders.map { o ->
+                    if (o.id == orderId) {
+                        o.copy(lastReminderSentIso = nowIso(), reminderCount = nextCount)
+                    } else o
+                },
+                callLogs = listOf(rec) + prev.callLogs
+            )
+        }
+        showToast("Reminder #$nextCount logged for ${order.invoiceNo}")
+    }
+
     fun updateSettings(transform: (ShopSettings) -> ShopSettings) {
         updateDb { prev -> prev.copy(settings = transform(prev.settings)) }
     }

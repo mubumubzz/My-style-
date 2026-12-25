@@ -406,7 +406,7 @@ fun DashboardScreen(
                                                 color = if (r.pendingPieces == 0 && r.totalPieces > 0) EmeraldSuccess else GoldDark
                                             )
                                             Text(
-                                                "AR:${r.arabicPieces} · KW:${r.kuwaitiPieces} · Bath:${r.bathCount} · 48+:${r.over48Count}",
+                                                "AR:${r.arabicPieces} · KW:${r.kuwaitiPieces} · <48\":${r.under48Count} · 48+\":${r.over48Count} · Bath:${r.bathCount}",
                                                 fontSize = 10.5.sp,
                                                 color = MutedSlate
                                             )

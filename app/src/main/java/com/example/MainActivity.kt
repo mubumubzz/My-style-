@@ -102,6 +102,20 @@ private val ALL_DOCK_ENTRIES = listOf(
     DockEntry(AtelierWorkspace.SETTINGS, "Settings", Icons.Default.Settings)
 )
 
+private val BOTTOM_DOCK_ENTRIES = listOf(
+    DockEntry(AtelierWorkspace.BESPOKE, "Bespoke", Icons.Default.PersonAddAlt1),
+    DockEntry(AtelierWorkspace.CLIENTS, "Clients", Icons.Default.Group),
+    DockEntry(AtelierWorkspace.POS, "POS", Icons.Default.LocalMall),
+    DockEntry(AtelierWorkspace.ORDERS, "Orders", Icons.Default.Assignment),
+    DockEntry(AtelierWorkspace.KOT, "KOT", Icons.Default.ContentCut)
+)
+
+private val HEADER_DOCK_ENTRIES = listOf(
+    DockEntry(AtelierWorkspace.SHEETS, "Sheets", Icons.Default.Description),
+    DockEntry(AtelierWorkspace.DASHBOARD, "Dashboard", Icons.Default.BarChart),
+    DockEntry(AtelierWorkspace.SETTINGS, "Settings", Icons.Default.Settings)
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -225,6 +239,36 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
+                                if (!isTailorUser) {
+                                    HEADER_DOCK_ENTRIES.forEach { entry ->
+                                        val selected = effectiveWorkspace == entry.workspace
+                                        IconButton(
+                                            onClick = { vm.navigate(entry.workspace) },
+                                            modifier = Modifier.testTag("header_${entry.label.lowercase()}_button")
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = if (selected) NavyObsidian else if (isDark) Color(0xFF1E293B) else Color.White,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    if (selected) BurnishedGold else MaterialTheme.colorScheme.outline
+                                                )
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.size(36.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        entry.icon,
+                                                        contentDescription = entry.label,
+                                                        tint = if (selected) GoldLight else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 IconButton(
                                     onClick = { vm.setLocked(true) },
                                     modifier = Modifier.testTag("switch_user_topbar_button")
@@ -235,14 +279,14 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                     ) {
                                         Box(
-                                            modifier = Modifier.size(38.dp),
+                                            modifier = Modifier.size(36.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 Icons.Default.Lock,
                                                 contentDescription = "Lock and switch user",
                                                 tint = if (isTailorUser) BurnishedGold else Color(0xFF475569),
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(17.dp)
                                             )
                                         }
                                     }
@@ -257,14 +301,14 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                     ) {
                                         Box(
-                                            modifier = Modifier.size(38.dp),
+                                            modifier = Modifier.size(36.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
                                                 contentDescription = "Toggle theme",
                                                 tint = if (isDark) BurnishedGold else Color(0xFF475569),
-                                                modifier = Modifier.size(18.dp)
+                                                modifier = Modifier.size(17.dp)
                                             )
                                         }
                                     }
@@ -354,7 +398,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                             }
                                         }
                                     } else {
-                                        ALL_DOCK_ENTRIES.forEach { entry ->
+                                        BOTTOM_DOCK_ENTRIES.forEach { entry ->
                                             val selected = effectiveWorkspace == entry.workspace
                                             Box(
                                                 modifier = Modifier
@@ -362,7 +406,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                                     .clip(RoundedCornerShape(14.dp))
                                                     .background(if (selected) NavyObsidian else Color.Transparent)
                                                     .clickable { vm.navigate(entry.workspace) }
-                                                    .padding(vertical = 6.dp),
+                                                    .padding(vertical = 8.dp),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -370,12 +414,12 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                                         entry.icon,
                                                         contentDescription = entry.label,
                                                         tint = if (selected) GoldLight else if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
-                                                        modifier = Modifier.size(18.dp)
+                                                        modifier = Modifier.size(20.dp)
                                                     )
-                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    Spacer(modifier = Modifier.height(3.dp))
                                                     Text(
                                                         text = entry.label,
-                                                        fontSize = 8.5.sp,
+                                                        fontSize = 11.sp,
                                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                                         color = if (selected) Color.White else if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
                                                         maxLines = 1,
@@ -437,6 +481,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onSaveOrder = vm::saveOrder,
                                     onAddFabric = vm::addFabricOption,
                                     onAddWorkTag = vm::addWorkTagOption,
+                                    onUpdateSettings = vm::updateSettings,
                                     onShowToast = vm::showToast
                                 )
                                 AtelierWorkspace.POS -> PosRegisterScreen(
@@ -456,7 +501,9 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onLogCall = vm::logCall,
                                     onNewOrder = { vm.navigate(AtelierWorkspace.BESPOKE) },
                                     onReorderOrder = vm::startReorderWithMeasurements,
-                                    onTogglePieceCompleted = vm::toggleOrderPieceCompleted
+                                    onTogglePieceCompleted = vm::toggleOrderPieceCompleted,
+                                    onMarkReminderSent = vm::markReminderSent,
+                                    onUpdateSettings = vm::updateSettings
                                 )
                                 AtelierWorkspace.KOT -> KotScreen(
                                     db = state.db,

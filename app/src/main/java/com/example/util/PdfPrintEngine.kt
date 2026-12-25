@@ -22,7 +22,9 @@ import android.print.PrintDocumentInfo
 import android.print.PrintManager
 import androidx.core.content.FileProvider
 import com.example.R
+import com.example.data.AtelierConstants
 import com.example.data.AtelierLogic
+import com.example.ui.components.PocketVectorDrawing
 import com.example.data.BespokeKandooraItemWithMeasurements
 import com.example.data.BespokeOrder
 import com.example.data.ProductItem
@@ -377,7 +379,13 @@ object PdfPrintEngine {
             c.drawText("${idx + 1}", m + 10f, y + 14f, paint(NAVY, 10f, bold = true, mono = true))
             c.drawText("${s.style} — ${s.selectedModelLabel}".take(46), m + 30f, y + 14f, paint(NAVY, 10.5f, bold = true))
             c.drawText("${s.fabric} · ${s.fabricColorName} (#${s.fabricColorNumber}) · ${s.finishStyle}".take(58), m + 30f, y + 28f, paint(SLATE, 8.5f))
-            c.drawText("Collar: ${s.collarType} · Placket: ${s.placketType}".take(58), m + 30f, y + 40f, paint(MUTED, 8f))
+            c.drawText("Collar: ${s.collarType} · Placket: ${s.placketType}".take(54), m + 30f, y + 40f, paint(MUTED, 8f))
+            if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
+                val pShape = AtelierConstants.chestPocketShapeForValue(s.chestPocketModel)
+                c.drawRoundRect(RectF(m + 296f, y + 2f, m + 332f, y + 38f), 4f, 4f, fillPaint(Color.parseColor("#FAF8F3")))
+                c.drawRoundRect(RectF(m + 296f, y + 2f, m + 332f, y + 38f), 4f, 4f, strokePaint(BORDER, 0.9f))
+                PocketVectorDrawing.drawOnAndroidCanvas(c, pShape, m + 296f, y + 2f, 36f, 36f, darkBg = false)
+            }
             c.drawText("${s.quantity}", m + 344f, y + 16f, paint(NAVY, 10f, bold = true, mono = true))
             c.drawText("%.2f".format(s.price), m + 390f, y + 16f, paint(SLATE, 9.5f, mono = true))
             c.drawText(AtelierLogic.formatMoney(lineTotal, settings.currency), A4_WIDTH - m - 10f, y + 16f, paint(NAVY, 10f, bold = true, mono = true).apply { textAlign = Paint.Align.RIGHT })
@@ -667,9 +675,9 @@ object PdfPrintEngine {
             m.length
         }
         val chartItems = listOf(
-            "Length" to pdfCutLen, "Shoulder" to m.shoulder, "Chest" to m.chest, "Waist" to m.waist,
-            "Hip / Seat" to m.hip, "Bottom" to m.bottomFlare, "Sleeve" to m.sleeve, "Armhole" to m.armhole,
-            "Mid-Sleeve" to m.elbow, "Cuff / Wrist" to m.cuff, "Neck" to m.neck, "Placket" to m.placketLength
+            "Length" to pdfCutLen, "Shoulder" to m.shoulder, "Hand Length" to m.sleeve, "Hand Open" to m.cuff,
+            "Righal" to m.armhole, "Body" to m.chest, "Hip" to m.hip, "Bottom" to m.bottomFlare,
+            "Neck" to m.neck, "Neck Total" to m.neckTotal, "Seat" to m.seat, "Body Full" to m.bodyFull
         )
         val cellGap = 12f
         val mCellW = (contentW - cellGap * 3) / 4f
@@ -714,9 +722,58 @@ object PdfPrintEngine {
         if (s.tarbooshaNote.isNotBlank()) {
             c.drawText("TARBOOSHA NOTE: ${s.tarbooshaNote.take(86)}", margin + 18f, y + 96f, paint(SLATE, 11.5f))
         }
+        y += 120f
+
+        // Drawings Band: Selected Chest Pocket Diagram + Extra Pocket Sketch + Collar Sketch
+        val footY = A3_HEIGHT - 134f
+        val availDrawH = (footY - 24f - y).coerceAtLeast(0f)
+        if (availDrawH >= 110f) {
+            val cardH = minOf(150f, availDrawH)
+            val isKw = AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti"
+            var dx = margin
+            val boxW = (contentW - 24f) / 3f
+
+            if (isKw) {
+                val pOpt = AtelierConstants.chestPocketOptionForValue(s.chestPocketModel)
+                c.drawRoundRect(RectF(dx, y, dx + boxW, y + cardH), 10f, 10f, fillPaint(Color.parseColor("#FAF8F3")))
+                c.drawRoundRect(RectF(dx, y, dx + boxW, y + cardH), 10f, 10f, strokePaint(GOLD, 1.8f))
+                c.drawText("SELECTED POCKET · جيب الصدر", dx + boxW / 2f, y + 16f, paint(GOLD_DARK, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                PocketVectorDrawing.drawOnAndroidCanvas(
+                    c, pOpt.shape,
+                    dx + (boxW - (cardH - 46f)) / 2f, y + 20f,
+                    cardH - 46f, cardH - 46f,
+                    darkBg = false
+                )
+                c.drawText(pOpt.label, dx + boxW / 2f, y + cardH - 16f, paint(NAVY, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                c.drawText(pOpt.labelAr, dx + boxW / 2f, y + cardH - 5f, paint(MUTED, 9f).apply { textAlign = Paint.Align.CENTER })
+                dx += boxW + 12f
+            }
+
+            if (s.pocketSketchStrokes.isNotEmpty() && dx + boxW <= A3_WIDTH - margin + 2f) {
+                c.drawText("EXTRA POCKET SKETCH", dx + boxW / 2f, y + 14f, paint(GOLD_DARK, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                PocketVectorDrawing.drawSketchStrokesOnAndroidCanvas(
+                    c, s.pocketSketchStrokes, isPocketGuide = true,
+                    left = dx, top = y + 18f, width = boxW, height = cardH - 32f
+                )
+                if (s.pocketSketchNote.isNotBlank()) {
+                    c.drawText(s.pocketSketchNote.take(28), dx + boxW / 2f, y + cardH - 3f, paint(SLATE, 8.5f).apply { textAlign = Paint.Align.CENTER })
+                }
+                dx += boxW + 12f
+            }
+
+            if (s.sketchStrokes.isNotEmpty() && dx + boxW <= A3_WIDTH - margin + 2f) {
+                c.drawText("CUSTOM / COLLAR SKETCH", dx + boxW / 2f, y + 14f, paint(GOLD_DARK, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                PocketVectorDrawing.drawSketchStrokesOnAndroidCanvas(
+                    c, s.sketchStrokes, isPocketGuide = s.sketchGuide == "POCKET_ONLY",
+                    left = dx, top = y + 18f, width = boxW, height = cardH - 32f
+                )
+                if (s.drawingNotes.isNotBlank()) {
+                    c.drawText(s.drawingNotes.take(28), dx + boxW / 2f, y + cardH - 3f, paint(SLATE, 8.5f).apply { textAlign = Paint.Align.CENTER })
+                }
+            }
+        }
 
         // Footer with QR & Barcode
-        val footY = A3_HEIGHT - 134f
         c.drawLine(margin, footY - 14f, A3_WIDTH - margin, footY - 14f, strokePaint(BORDER, 1.5f))
         val qrBmp = CodeGenerators.generateQrBitmap(buildOrderQrPayload(order, settings), 300)
         c.drawBitmap(qrBmp, null, RectF(margin, footY, margin + 96f, footY + 96f), null)

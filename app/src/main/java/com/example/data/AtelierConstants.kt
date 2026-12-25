@@ -144,18 +144,37 @@ object AtelierConstants {
     )
 
     val CHEST_POCKET_MODELS = listOf(
-        VisualModelOption("Line Pocket (خط مستقيم)", "Straight Line", "خط مستقيم", "line"),
-        VisualModelOption("Side Line Pocket (خط جانبي)", "Curved Slant", "قوس مائل", "side_line"),
-        VisualModelOption("Cross Line Pocket (خط مائل)", "Curved Cross", "قوس كروس", "cross_line"),
-        VisualModelOption("Straight Cross Line (خط مائل مستقيم)", "Straight Cross", "كروس مستقيم", "straight_cross_line"),
-        VisualModelOption("Kuwaiti Rounded (دائري)", "Round", "كويتي دائري", "round"),
-        VisualModelOption("Kuwaiti V-Point (سبعة)", "V-Point", "كويتي سبعة", "vpoint"),
-        VisualModelOption("Straight Square (مربع)", "Square", "مربع سادة", "square"),
-        VisualModelOption("Bevel / Octagon (مشطوف)", "Bevel", "كويتي مشطوف", "bevel"),
-        VisualModelOption("Flapped Chest Pocket (بقلاب)", "Flapped", "بقلاب / غطاء", "flap"),
-        VisualModelOption("Hidden Welt Pocket (مخفي شق)", "Hidden Welt", "شق مخفي", "hidden"),
-        VisualModelOption("None (Clean Chest)", "None", "بدون جيب", "none")
+        VisualModelOption("Center Single Line (خط وسط مفرد)", "Center Line", "خط وسط مفرد", "p_r1_1"),
+        VisualModelOption("Center Double Line (خط وسط مزدوج)", "Center 2-Line", "خط وسط مزدوج", "p_r1_2"),
+        VisualModelOption("Curved Right Double (قوس يمين مزدوج)", "Curve Right 2", "قوس يمين مزدوج", "p_r1_3"),
+        VisualModelOption("Curved Center Slant (قوس وسط مائل)", "Curve Slant", "قوس وسط مائل", "p_r1_4"),
+        VisualModelOption("Kuwaiti Round (دائري كويتي)", "Round", "دائري كويتي", "p_r1_5"),
+        VisualModelOption("Left Single Line (خط يسار مفرد)", "Left Line", "خط يسار مفرد", "p_r1_6"),
+        VisualModelOption("Wave V-Top (قصة سبعة موجة)", "Wave V-Top", "قصة موجة", "p_r2_1"),
+        VisualModelOption("U-Curve Center Line (قوس علوي بخط)", "U-Curve Line", "قوس علوي بخط", "p_r2_2"),
+        VisualModelOption("Thin Center Strip (شريط وسط رفيع)", "Thin Strip", "شريط وسط رفيع", "p_r2_3"),
+        VisualModelOption("Soft Arch Slant (قوس خفيف مائل)", "Arch Slant", "قوس خفيف مائل", "p_r2_4"),
+        VisualModelOption("Curved Cross Double (قوس كروس مزدوج)", "Curve Cross 2", "قوس كروس مزدوج", "p_r2_5"),
+        VisualModelOption("Diagonal Cross Single (كروس مائل مفرد)", "Cross Single", "كروس مائل مفرد", "p_r3_1"),
+        VisualModelOption("Diagonal Cross Double (كروس مائل مزدوج)", "Cross Double", "كروس مائل مزدوج", "p_r3_2"),
+        VisualModelOption("Right Corner Slant (زاوية يمين مائل)", "Right Corner", "زاوية يمين", "p_r3_3"),
+        VisualModelOption("Left Corner Slant (زاوية يسار مائل)", "Left Corner", "زاوية يسار", "p_r3_4"),
+        VisualModelOption("Plain Straight (سادة مستقيم)", "Plain Straight", "سادة مستقيم", "p_r3_5")
     )
+
+    fun chestPocketShapeForValue(value: String): String =
+        CHEST_POCKET_MODELS.find { it.value == value }?.shape ?: when {
+            value.contains("Round", true) -> "p_r1_5"
+            value.contains("V-Point", true) || value.contains("Wave", true) -> "p_r2_1"
+            value.contains("Cross", true) -> "p_r3_1"
+            value.contains("Side Line", true) -> "p_r1_4"
+            else -> "p_r3_5"
+        }
+
+    fun chestPocketOptionForValue(value: String): VisualModelOption =
+        CHEST_POCKET_MODELS.find { it.value == value }
+            ?: CHEST_POCKET_MODELS.find { it.shape == chestPocketShapeForValue(value) }
+            ?: CHEST_POCKET_MODELS.last()
 
     val EMIRATI_WORKS = listOf(
         EmiratiWorkOption("Tarboosha (طربوشة)", "Tarboosha", "طربوشة", "Traditional hanging tassel"),
@@ -297,25 +316,26 @@ object AtelierConstants {
     )
 
     val PRIMARY_MEASUREMENTS = listOf(
-        MeasurementFieldSpec("length", "1", "Length (Thool)", "طول", "58", true),
-        MeasurementFieldSpec("shoulder", "2", "Shoulder (Katif)", "كتف", "18.5", true),
-        MeasurementFieldSpec("chest", "3", "Chest (Sadr)", "صدر", "23", true),
-        MeasurementFieldSpec("waist", "4", "Waist (Khosr)", "وسط", "22", true),
-        MeasurementFieldSpec("hip", "5", "Hip / Seat", "ورك", "24"),
-        MeasurementFieldSpec("bottomFlare", "6", "Bottom (Dheil)", "ذيل", "30", true),
-        MeasurementFieldSpec("sleeve", "7", "Sleeve (Kum)", "كم", "24.5", true),
-        MeasurementFieldSpec("armhole", "8", "Armhole", "حفرة الإبط", "10", true),
-        MeasurementFieldSpec("elbow", "9", "Mid-Sleeve", "وسط الكم", "8"),
-        MeasurementFieldSpec("cuff", "10", "Cuff / Wrist", "سوار", "5.5", true),
-        MeasurementFieldSpec("neck", "11", "Neck (Yaka)", "رقبة", "16.5", true),
-        MeasurementFieldSpec("placketLength", "12", "Placket (Fatha)", "جيب الصدر", "13")
+        MeasurementFieldSpec("length", "1", "Length", "الطول", "58", true),
+        MeasurementFieldSpec("shoulder", "2", "Shoulder", "الكتف", "18.5", true),
+        MeasurementFieldSpec("sleeve", "3", "Hand Length", "طول الكم", "24.5", true),
+        MeasurementFieldSpec("cuff", "4", "Hand Open", "فتحة الكم", "5.5", true),
+        MeasurementFieldSpec("armhole", "5", "Righal", "الرقال", "10", true),
+        MeasurementFieldSpec("chest", "6", "Body", "الجسم", "23", true),
+        MeasurementFieldSpec("hip", "7", "Hip", "الورك", "24", false),
+        MeasurementFieldSpec("bottomFlare", "8", "Bottom", "الوسع", "30", true),
+        MeasurementFieldSpec("neck", "9", "Neck", "الرقبة", "16.5", true),
+        MeasurementFieldSpec("neckTotal", "10", "Neck Total (opt)", "محيط الرقبة", "17.5", false),
+        MeasurementFieldSpec("seat", "11", "Seat", "المقعد", "25", false),
+        MeasurementFieldSpec("bodyFull", "12", "Body Full", "الجسم كامل", "46", false)
     )
 
     val SKETCH_GUIDES = listOf(
-        "EMIRATI_FRONT" to "Emirati Front",
+        "POCKET_ONLY" to "Pocket",
         "SAUDI_COLLAR" to "Collar Spec",
-        "OMANI_NECK" to "Omani Neck",
         "CUFF_POCKET" to "Cuff & Pocket",
+        "EMIRATI_FRONT" to "Emirati Front",
+        "OMANI_NECK" to "Omani Neck",
         "NONE" to "Blank Canvas"
     )
 

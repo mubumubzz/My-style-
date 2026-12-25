@@ -28,10 +28,12 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Brush
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
@@ -57,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,15 +78,22 @@ import com.example.data.BespokeKandooraItem
 import com.example.data.BespokeKandooraItemWithMeasurements
 import com.example.data.BespokeOrder
 import com.example.data.KandooraMeasurements
+import androidx.compose.ui.platform.testTag
 import com.example.data.OrderStatuses
 import com.example.data.PaymentModes
+import com.example.data.ShopSettings
+import com.example.data.VisualModelOption
 import com.example.data.defaultDeliveryDateStr
 import com.example.data.nowIso
 import com.example.ui.components.AtelierDropdown
 import com.example.ui.components.ButtonZipVisualGrid
+import com.example.ui.components.ChestPocketVisualRow
 import com.example.ui.components.EmiratiWorkVisualCards
 import com.example.ui.components.KandooraSketchCanvas
 import com.example.ui.components.MonoText
+import com.example.ui.components.OptionEditorDialog
+import com.example.ui.components.PlacketVisualRow
+import com.example.ui.components.SketchPadDialog
 import com.example.ui.components.VisualOptionRow
 import com.example.ui.theme.AmberHighlight
 import com.example.ui.theme.AmberSoft
@@ -107,18 +117,19 @@ fun BespokeOrderScreen(
     onSaveOrder: (BespokeOrder, Boolean) -> Unit,
     onAddFabric: (String) -> Unit,
     onAddWorkTag: (String) -> Unit,
+    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
     onShowToast: (String) -> Unit
 ) {
-    var clientSearch by remember { mutableStateOf("") }
-    var customerName by remember { mutableStateOf("") }
-    var customerPhone by remember { mutableStateOf("") }
-    var selectedStaff by remember { mutableStateOf(activeStaffName) }
-    var deliveryDate by remember { mutableStateOf(defaultDeliveryDateStr(5)) }
-    var isUrgent by remember { mutableStateOf(false) }
-    var discountType by remember { mutableStateOf("None") }
-    var discountValueStr by remember { mutableStateOf("0") }
-    var advanceStr by remember { mutableStateOf("") }
-    var advanceMode by remember { mutableStateOf(PaymentModes.CASH) }
+    var clientSearch by rememberSaveable { mutableStateOf("") }
+    var customerName by rememberSaveable { mutableStateOf("") }
+    var customerPhone by rememberSaveable { mutableStateOf("") }
+    var selectedStaff by rememberSaveable { mutableStateOf(activeStaffName) }
+    var deliveryDate by rememberSaveable { mutableStateOf(defaultDeliveryDateStr(5)) }
+    var isUrgent by rememberSaveable { mutableStateOf(false) }
+    var discountType by rememberSaveable { mutableStateOf("None") }
+    var discountValueStr by rememberSaveable { mutableStateOf("0") }
+    var advanceStr by rememberSaveable { mutableStateOf("") }
+    var advanceMode by rememberSaveable { mutableStateOf(PaymentModes.CASH) }
 
     val draftPieces = remember { mutableStateListOf(createInitialPiece(db)) }
     var showCopyDialog by remember { mutableStateOf(false) }
@@ -145,7 +156,9 @@ fun BespokeOrderScreen(
                                 itemStatus = OrderStatuses.IN_CUTTING,
                                 completedQty = 0,
                                 completedPieceNumbers = emptyList(),
-                                sketchStrokes = emptyList()
+                                sketchStrokes = emptyList(),
+                                pocketSketchStrokes = emptyList(),
+                                pocketSketchNote = ""
                             )
                         )
                     )
@@ -193,13 +206,17 @@ fun BespokeOrderScreen(
             onShowToast("Please enter customer name.")
             return
         }
-        val finalized = draftPieces.map { item ->
-            val fair = item.spec.assignedTailor.ifBlank {
-                AtelierLogic.pickNextFairTailor(db.orders, db.tailors, item.spec.style)?.name ?: ""
-            }
-            val bd = AtelierLogic.calculateTailorPieceRate(item, db.settings.tailorPricing)
-            item.copy(spec = item.spec.copy(assignedTailor = fair, tailorPieceRate = bd.total))
+        val missingNeckIdx = draftPieces.indexOfFirst { it.measurements.neck.isBlank() }
+        if (missingNeckIdx >= 0) {
+            onShowToast("Please enter Neck measurement for Piece #${missingNeckIdx + 1} (required).")
+            return
         }
+        val (finalized, didSplit) = AtelierLogic.splitUnder48ItemsFairly(
+            items = draftPieces.toList(),
+            existingOrders = db.orders,
+            tailors = db.tailors,
+            pricing = db.settings.tailorPricing
+        )
         val order = BespokeOrder(
             id = AtelierLogic.uid("ord"),
             invoiceNo = "K-${db.settings.nextOrderNumber}",
@@ -221,6 +238,13 @@ fun BespokeOrderScreen(
             isUrgent = isUrgent
         )
         onSaveOrder(order, openPrint)
+        if (didSplit) {
+            val splitSummary = finalized
+                .filter { AtelierLogic.isUnder48Length(it.measurements.length) }
+                .groupBy { it.spec.assignedTailor.substringBefore(" (") }
+                .entries.joinToString(", ") { (t, lst) -> "$t ×${lst.sumOf { it.spec.quantity }}" }
+            onShowToast("Under 48\" divided equally: $splitSummary")
+        }
         resetOrder()
     }
 
@@ -375,6 +399,7 @@ fun BespokeOrderScreen(
                     onDelete = { draftPieces.removeAt(idx) },
                     onAddFabric = { showAddFabricDialog = true },
                     onAddWorkTag = { showAddTagDialog = true },
+                    onUpdateSettings = onUpdateSettings,
                     onShowToast = onShowToast
                 )
             }
@@ -613,6 +638,7 @@ private fun BespokePieceCard(
     onDelete: () -> Unit,
     onAddFabric: () -> Unit,
     onAddWorkTag: () -> Unit,
+    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
     onShowToast: (String) -> Unit
 ) {
     val spec = piece.spec
@@ -621,9 +647,22 @@ private fun BespokePieceCard(
     val conv = AtelierLogic.computeCutConversion(spec.style, spec.measurementSystem, meas.length)
     val rateBd = AtelierLogic.calculateTailorPieceRate(piece, db.settings.tailorPricing)
 
-    var showPocketsTags by remember { mutableStateOf(false) }
-    var showSarwal by remember { mutableStateOf(false) }
-    var showSketch by remember { mutableStateOf(false) }
+    var showCollarEditor by remember { mutableStateOf(false) }
+    var showPlacketEditor by remember { mutableStateOf(false) }
+    var showSketchDialog by remember { mutableStateOf(false) }
+    var showPocketSketchDialog by remember { mutableStateOf(false) }
+
+    val settings = db.settings
+    val visibleCollarOptions = remember(settings.hiddenCollarModels, settings.customCollarModels) {
+        val defs = AtelierConstants.COLLAR_MODELS.filterNot { settings.hiddenCollarModels.contains(it.value) }
+        val custom = settings.customCollarModels.map { VisualModelOption(it, it, "", "custom") }
+        (defs + custom).ifEmpty { AtelierConstants.COLLAR_MODELS.take(1) }
+    }
+    val visiblePlacketOptions = remember(settings.hiddenPlacketModels, settings.customPlacketModels) {
+        val defs = AtelierConstants.PLACKET_MODELS.filterNot { settings.hiddenPlacketModels.contains(it.value) }
+        val custom = settings.customPlacketModels.map { VisualModelOption(it, it, "", "custom") }
+        (defs + custom).ifEmpty { AtelierConstants.PLACKET_MODELS.take(1) }
+    }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -719,13 +758,15 @@ private fun BespokePieceCard(
                             color = if (active) NavyObsidian else Color.White,
                             border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
                             modifier = Modifier.clickable {
+                                val isKwPreset = AtelierLogic.getStyleSkillCategory(preset.value) == "kuwaiti"
                                 onUpdate(
                                     piece.copy(
                                         spec = spec.copy(
                                             style = preset.value,
                                             collarType = preset.defaultCollar,
                                             placketType = preset.defaultPlacket,
-                                            sleeveCuffType = preset.defaultCuff,
+                                            sleeveCuffType = if (isKwPreset) preset.defaultCuff else "None (بدون كف)",
+                                            handCuff = if (isKwPreset) spec.handCuff else false,
                                             tarbooshaType = preset.defaultTarboosha,
                                             sketchGuide = preset.defaultGuide
                                         )
@@ -836,9 +877,9 @@ private fun BespokePieceCard(
                             onUpdate(
                                 piece.copy(
                                     measurements = meas.copy(
-                                        length = "58", shoulder = "18.5", chest = "23", waist = "22",
-                                        hip = "24", bottomFlare = "30", sleeve = "24.5", armhole = "10",
-                                        elbow = "8", cuff = "5.5", neck = "16.5", placketLength = "13"
+                                        length = "58", shoulder = "18.5", sleeve = "24.5", cuff = "5.5",
+                                        armhole = "10", chest = "23", hip = "24", bottomFlare = "30",
+                                        neck = "16.5", neckTotal = "17.5", seat = "25", bodyFull = "46"
                                     )
                                 )
                             )
@@ -870,12 +911,15 @@ private fun BespokePieceCard(
                                 Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text(
-                                            "${field.label.substringBefore(" ")}${if (field.required) " *" else ""}",
-                                            fontSize = 9.5.sp,
+                                            "${field.label}${if (field.required) " *" else ""}",
+                                            fontSize = 8.8.sp,
                                             color = MutedSlate,
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
                                         )
-                                        Text(field.ar, fontSize = 9.5.sp, color = MutedSlate, maxLines = 1)
+                                        Spacer(modifier = Modifier.width(2.dp))
+                                        Text(field.ar, fontSize = 8.5.sp, color = MutedSlate, maxLines = 1)
                                     }
                                     BasicTextField(
                                         value = curVal,
@@ -896,28 +940,215 @@ private fun BespokePieceCard(
                                 }
                             }
                         }
+                        repeat(3 - triple.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
 
                 // Visual Collar / Work Section (Matches Screenshot 3!)
                 if (isKuwaitiFlow) {
-                    Text("Kuwaiti Collar Model · موديل الياقة", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
-                    VisualOptionRow(AtelierConstants.COLLAR_MODELS, spec.collarType) {
-                        onUpdate(piece.copy(spec = spec.copy(collarType = it)))
-                    }
-                    Text("Placket / Buttons · الأزرار", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AtelierConstants.PLACKET_MODELS.forEach { pm ->
-                            PillSelect(pm.label, pm.labelAr, spec.placketType == pm.value) {
-                                onUpdate(piece.copy(spec = spec.copy(placketType = pm.value)))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Kuwaiti Collar Model · موديل الياقة", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFDDE3EC)),
+                            modifier = Modifier
+                                .clickable { showCollarEditor = true }
+                                .testTag("edit_collar_options_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit collar options", tint = GoldDark, modifier = Modifier.size(13.dp))
+                                Text("Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = GoldDark)
                             }
                         }
                     }
+                    VisualOptionRow(
+                        options = visibleCollarOptions,
+                        selectedValue = spec.collarType,
+                        labelOverrides = settings.renamedCollarLabels
+                    ) {
+                        onUpdate(piece.copy(spec = spec.copy(collarType = it)))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Shape:", fontSize = 11.sp, color = MutedSlate)
+                        AtelierConstants.COLLAR_SHAPES.forEach { shp ->
+                            val active = spec.collarShape == shp
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (active) NavyObsidian else Color.White,
+                                border = BorderStroke(1.dp, if (active) BurnishedGold else Color(0xFFDDE3EC)),
+                                modifier = Modifier.clickable { onUpdate(piece.copy(spec = spec.copy(collarShape = shp))) }
+                            ) {
+                                Text(
+                                    shp.substringBefore(" ("),
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) Color.White else NavyObsidian,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Front Chain / Placket · الأزرار / سحاب", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFDDE3EC)),
+                            modifier = Modifier
+                                .clickable { showPlacketEditor = true }
+                                .testTag("edit_placket_options_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit front chain and placket options", tint = GoldDark, modifier = Modifier.size(13.dp))
+                                Text("Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                            }
+                        }
+                    }
+                    PlacketVisualRow(
+                        options = visiblePlacketOptions,
+                        selectedValue = spec.placketType,
+                        labelOverrides = settings.renamedPlacketLabels
+                    ) {
+                        onUpdate(piece.copy(spec = spec.copy(placketType = it)))
+                    }
+
                     Text("Chest Pocket · جيب الصدر", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AtelierConstants.CHEST_POCKET_MODELS.forEach { cp ->
-                            PillSelect(cp.label, cp.labelAr, spec.chestPocketModel == cp.value) {
-                                onUpdate(piece.copy(spec = spec.copy(chestPocketModel = cp.value)))
+                    ChestPocketVisualRow(
+                        options = AtelierConstants.CHEST_POCKET_MODELS,
+                        selectedValue = spec.chestPocketModel
+                    ) {
+                        onUpdate(piece.copy(spec = spec.copy(chestPocketModel = it)))
+                    }
+
+                    // Dedicated Extra Pocket Drawing + Collar/Custom Sketch right under Chest Pocket
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (spec.pocketSketchStrokes.isNotEmpty()) BurnishedGold.copy(alpha = 0.10f) else Color.White,
+                            border = BorderStroke(1.dp, if (spec.pocketSketchStrokes.isNotEmpty()) BurnishedGold else Color(0xFFDDE3EC)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { showPocketSketchDialog = true }
+                                .testTag("open_extra_pocket_sketch_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Default.Brush, contentDescription = null, tint = GoldDark, modifier = Modifier.size(16.dp))
+                                Column {
+                                    Text(
+                                        if (spec.pocketSketchStrokes.isNotEmpty()) "Edit Pocket Draw" else "+ Pocket Draw",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NavyObsidian,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        if (spec.pocketSketchStrokes.isNotEmpty()) "${spec.pocketSketchStrokes.size} strokes · رسم" else "رسم جيب إضافي",
+                                        fontSize = 9.5.sp,
+                                        color = GoldDark,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (spec.sketchStrokes.isNotEmpty()) BurnishedGold.copy(alpha = 0.10f) else Color.White,
+                            border = BorderStroke(1.dp, if (spec.sketchStrokes.isNotEmpty()) BurnishedGold else Color(0xFFDDE3EC)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { showSketchDialog = true }
+                                .testTag("open_pocket_sketch_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = null, tint = GoldDark, modifier = Modifier.size(16.dp))
+                                Column {
+                                    Text(
+                                        if (spec.sketchStrokes.isNotEmpty()) "Edit Collar Draw" else "+ Collar Draw",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NavyObsidian,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        if (spec.sketchStrokes.isNotEmpty()) "${spec.sketchStrokes.size} strokes · رسم" else "رسم الياقة / عام",
+                                        fontSize = 9.5.sp,
+                                        color = GoldDark,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (spec.pocketSketchStrokes.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showPocketSketchDialog = true },
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Extra Pocket Drawing · رسم الجيب", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                            KandooraSketchCanvas(
+                                guide = "POCKET_ONLY",
+                                strokes = spec.pocketSketchStrokes,
+                                onGuideChange = {},
+                                onStrokesChange = {},
+                                readOnly = true,
+                                canvasHeightDp = 120
+                            )
+                            if (spec.pocketSketchNote.isNotBlank()) {
+                                Text("Pocket note: ${spec.pocketSketchNote}", fontSize = 11.sp, color = MutedSlate)
+                            }
+                        }
+                    }
+                    if (spec.sketchStrokes.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showSketchDialog = true },
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("Collar / Custom Drawing · رسم الياقة", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                            KandooraSketchCanvas(
+                                guide = spec.sketchGuide,
+                                strokes = spec.sketchStrokes,
+                                onGuideChange = {},
+                                onStrokesChange = {},
+                                readOnly = true,
+                                canvasHeightDp = 120
+                            )
+                            if (spec.drawingNotes.isNotBlank()) {
+                                Text("Sketch note: ${spec.drawingNotes}", fontSize = 11.sp, color = MutedSlate)
                             }
                         }
                     }
@@ -995,6 +1226,65 @@ private fun BespokePieceCard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else NavyObsidian, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+
+                if (!isKuwaitiFlow) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (spec.sketchStrokes.isNotEmpty()) BurnishedGold.copy(alpha = 0.08f) else Color.White,
+                        border = BorderStroke(1.dp, if (spec.sketchStrokes.isNotEmpty()) BurnishedGold else Color(0xFFDDE3EC)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showSketchDialog = true }
+                            .testTag("open_pocket_sketch_button")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.Brush, contentDescription = null, tint = GoldDark, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        if (spec.sketchStrokes.isNotEmpty()) "Edit Pocket / Custom Sketch · تعديل الرسم" else "Draw Pocket / Custom Sketch · رسم الجيب",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NavyObsidian
+                                    )
+                                }
+                                Text(
+                                    if (spec.sketchStrokes.isNotEmpty()) "${spec.sketchStrokes.size} strokes" else "+ Draw",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldDark
+                                )
+                            }
+                            if (spec.sketchStrokes.isNotEmpty()) {
+                                KandooraSketchCanvas(
+                                    guide = spec.sketchGuide,
+                                    strokes = spec.sketchStrokes,
+                                    onGuideChange = {},
+                                    onStrokesChange = {},
+                                    readOnly = true,
+                                    canvasHeightDp = 120
+                                )
+                                if (spec.drawingNotes.isNotBlank()) {
+                                    Text(
+                                        "Sketch note: ${spec.drawingNotes}",
+                                        fontSize = 11.sp,
+                                        color = MutedSlate
+                                    )
+                                }
                             }
                         }
                     }
@@ -1101,7 +1391,13 @@ private fun BespokePieceCard(
                         shape = RoundedCornerShape(12.dp),
                         color = NavyObsidian,
                         modifier = Modifier.height(48.dp).clickable {
-                            val fair = AtelierLogic.pickNextFairTailor(db.orders, db.tailors, spec.style, allDrafts)
+                            val fair = AtelierLogic.pickNextFairTailor(
+                                orders = db.orders,
+                                tailors = db.tailors,
+                                style = spec.style,
+                                extraItems = allDrafts.filterNot { it.spec.id == spec.id },
+                                lengthStr = meas.length
+                            )
                             if (fair != null) {
                                 onUpdate(piece.copy(spec = spec.copy(assignedTailor = fair.name)))
                                 onShowToast("Auto-assigned ${fair.name}")
@@ -1127,72 +1423,209 @@ private fun BespokePieceCard(
                     MonoText("Tailor Total: ${AtelierLogic.formatCompactMoney(rateBd.total * spec.quantity, db.settings.currency)}", fontSize = 11, color = GoldDark)
                 }
 
-                // Cuff / Tarboosha / Stitch Dropdowns (Matches Screenshot 5)
-                AtelierDropdown(spec.sleeveCuffType, AtelierConstants.SLEEVE_CUFF_TYPES, { onUpdate(piece.copy(spec = spec.copy(sleeveCuffType = it))) }, prefix = "Cuff: ")
-                AtelierDropdown(spec.tarbooshaType, AtelierConstants.TARBOOSHA_TYPES, { onUpdate(piece.copy(spec = spec.copy(tarbooshaType = it))) }, prefix = "Tarboosha: ")
-                AtelierDropdown(spec.stitchingType, AtelierConstants.STITCHING_TYPES, { onUpdate(piece.copy(spec = spec.copy(stitchingType = it))) }, prefix = "Stitch: ")
+                // Live under-48" fair monthly split indicator
+                if (AtelierLogic.isUnder48Length(meas.length)) {
+                    val splitPreview = AtelierLogic.previewUnder48Split(piece, db.orders, db.tailors)
+                    if (splitPreview.isNotEmpty() && spec.quantity > 1 && splitPreview.size > 1) {
+                        val summary = splitPreview.entries.joinToString(" · ") { (t, q) ->
+                            "${t.substringBefore(" (")} ×$q"
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = EmeraldSuccess.copy(alpha = 0.1f),
+                            border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.4f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Under 48\" Fair Monthly Split (${spec.quantity} pcs): $summary",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = EmeraldSuccess,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
+                    } else if (splitPreview.isNotEmpty()) {
+                        val nextT = splitPreview.keys.first().substringBefore(" (")
+                        Text(
+                            text = "Under 48\" Monthly Balance: next equal tailor → $nextT",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = GoldDark
+                        )
+                    }
+                }
 
-                OutlinedTextField(
-                    value = spec.tarbooshaNote,
-                    onValueChange = { onUpdate(piece.copy(spec = spec.copy(tarbooshaNote = it))) },
-                    placeholder = { Text("Tarboosha note...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                // Cuff ONLY for Kuwaiti styles (never Arabic)
+                if (isKuwaitiFlow) {
+                    AtelierDropdown(
+                        spec.sleeveCuffType,
+                        AtelierConstants.SLEEVE_CUFF_TYPES,
+                        { onUpdate(piece.copy(spec = spec.copy(sleeveCuffType = it))) },
+                        prefix = "Cuff: "
+                    )
+                }
+
+                // Single clean Notes field
                 OutlinedTextField(
                     value = spec.notes,
                     onValueChange = { onUpdate(piece.copy(spec = spec.copy(notes = it))) },
-                    placeholder = { Text("Quick tailoring note (optional)...") },
-                    singleLine = true,
+                    label = { Text("Notes") },
+                    placeholder = { Text("Add tailoring notes (optional)...") },
+                    minLines = 2,
+                    maxLines = 4,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-
-                // Accordion Pills (Matches Screenshot 5 EXACTLY!)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AccordionChip("Pockets & Tags (${spec.pockets.size}p · ${spec.workTags.size}t)", showPocketsTags) { showPocketsTags = !showPocketsTags }
-                    AccordionChip("Sarwal & Extra Sizes", showSarwal) { showSarwal = !showSarwal }
-                    AccordionChip("Sketch & Notes", showSketch) { showSketch = !showSketch }
-                }
-
-                AnimatedVisibility(visible = showPocketsTags) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("Work Tags", style = MaterialTheme.typography.labelMedium)
-                            Text("+ Add", color = GoldDark, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onAddWorkTag() })
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            db.workTagOptions.forEach { tag ->
-                                val active = spec.workTags.contains(tag)
-                                PillSelect(tag, "", active) {
-                                    val next = if (active) spec.workTags - tag else spec.workTags + tag
-                                    onUpdate(piece.copy(spec = spec.copy(workTags = next)))
-                                }
-                            }
-                        }
-                    }
-                }
-
-                AnimatedVisibility(visible = showSarwal) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OutlinedTextField(value = meas.sarwalLength, onValueChange = { onUpdate(piece.copy(measurements = meas.copy(sarwalLength = it))) }, label = { Text("Len") }, modifier = Modifier.weight(1f), singleLine = true)
-                        OutlinedTextField(value = meas.sarwalWaist, onValueChange = { onUpdate(piece.copy(measurements = meas.copy(sarwalWaist = it))) }, label = { Text("Waist") }, modifier = Modifier.weight(1f), singleLine = true)
-                        OutlinedTextField(value = meas.sarwalHip, onValueChange = { onUpdate(piece.copy(measurements = meas.copy(sarwalHip = it))) }, label = { Text("Hip") }, modifier = Modifier.weight(1f), singleLine = true)
-                        OutlinedTextField(value = meas.sarwalBottom, onValueChange = { onUpdate(piece.copy(measurements = meas.copy(sarwalBottom = it))) }, label = { Text("Bot") }, modifier = Modifier.weight(1f), singleLine = true)
-                    }
-                }
-
-                AnimatedVisibility(visible = showSketch) {
-                    KandooraSketchCanvas(
-                        guide = spec.sketchGuide,
-                        strokes = spec.sketchStrokes,
-                        onGuideChange = { onUpdate(piece.copy(spec = spec.copy(sketchGuide = it))) },
-                        onStrokesChange = { onUpdate(piece.copy(spec = spec.copy(sketchStrokes = it))) }
-                    )
-                }
             }
         }
+    }
+
+    if (showCollarEditor) {
+        OptionEditorDialog(
+            title = "Edit Kuwaiti Collar Models",
+            subtitle = "Keep needed models, uncheck unwanted ones, rename, or add new",
+            addPlaceholder = "New collar model name...",
+            defaults = AtelierConstants.COLLAR_MODELS,
+            hiddenValues = settings.hiddenCollarModels,
+            customValues = settings.customCollarModels,
+            renamedLabels = settings.renamedCollarLabels,
+            onToggleHidden = { value ->
+                onUpdateSettings { prev ->
+                    val next = if (prev.hiddenCollarModels.contains(value)) {
+                        prev.hiddenCollarModels - value
+                    } else {
+                        prev.hiddenCollarModels + value
+                    }
+                    prev.copy(hiddenCollarModels = next)
+                }
+            },
+            onRename = { value, newLabel ->
+                onUpdateSettings { prev ->
+                    prev.copy(renamedCollarLabels = prev.renamedCollarLabels + (value to newLabel))
+                }
+            },
+            onAddCustom = { label ->
+                onUpdateSettings { prev ->
+                    if (prev.customCollarModels.contains(label)) prev
+                    else prev.copy(customCollarModels = prev.customCollarModels + label)
+                }
+                onUpdate(piece.copy(spec = spec.copy(collarType = label)))
+                onShowToast("Added collar: $label")
+            },
+            onDeleteCustom = { label ->
+                onUpdateSettings { prev ->
+                    prev.copy(customCollarModels = prev.customCollarModels - label)
+                }
+            },
+            onResetDefaults = {
+                onUpdateSettings { prev ->
+                    prev.copy(
+                        hiddenCollarModels = emptyList(),
+                        renamedCollarLabels = emptyMap()
+                    )
+                }
+                onShowToast("All default collar models restored")
+            },
+            onDismiss = { showCollarEditor = false }
+        )
+    }
+
+    if (showPlacketEditor) {
+        OptionEditorDialog(
+            title = "Edit Front Chain / Placket",
+            subtitle = "Keep needed options, uncheck unwanted ones, rename, or add new",
+            addPlaceholder = "New chain / button / placket option...",
+            defaults = AtelierConstants.PLACKET_MODELS,
+            hiddenValues = settings.hiddenPlacketModels,
+            customValues = settings.customPlacketModels,
+            renamedLabels = settings.renamedPlacketLabels,
+            onToggleHidden = { value ->
+                onUpdateSettings { prev ->
+                    val next = if (prev.hiddenPlacketModels.contains(value)) {
+                        prev.hiddenPlacketModels - value
+                    } else {
+                        prev.hiddenPlacketModels + value
+                    }
+                    prev.copy(hiddenPlacketModels = next)
+                }
+            },
+            onRename = { value, newLabel ->
+                onUpdateSettings { prev ->
+                    prev.copy(renamedPlacketLabels = prev.renamedPlacketLabels + (value to newLabel))
+                }
+            },
+            onAddCustom = { label ->
+                onUpdateSettings { prev ->
+                    if (prev.customPlacketModels.contains(label)) prev
+                    else prev.copy(customPlacketModels = prev.customPlacketModels + label)
+                }
+                onUpdate(piece.copy(spec = spec.copy(placketType = label)))
+                onShowToast("Added front option: $label")
+            },
+            onDeleteCustom = { label ->
+                onUpdateSettings { prev ->
+                    prev.copy(customPlacketModels = prev.customPlacketModels - label)
+                }
+            },
+            onResetDefaults = {
+                onUpdateSettings { prev ->
+                    prev.copy(
+                        hiddenPlacketModels = emptyList(),
+                        renamedPlacketLabels = emptyMap()
+                    )
+                }
+                onShowToast("All default front options restored")
+            },
+            onDismiss = { showPlacketEditor = false }
+        )
+    }
+
+    if (showSketchDialog) {
+        val defaultGuide = if (spec.sketchStrokes.isEmpty()) {
+            if (isKuwaitiFlow) "SAUDI_COLLAR" else "EMIRATI_FRONT"
+        } else spec.sketchGuide
+        SketchPadDialog(
+            title = if (isKuwaitiFlow) "Collar / Custom Sketch" else "Custom Kandoora Sketch",
+            initialGuide = defaultGuide,
+            initialStrokes = spec.sketchStrokes,
+            initialNotes = spec.drawingNotes,
+            onSave = { guide, strokes, dNotes ->
+                onUpdate(
+                    piece.copy(
+                        spec = spec.copy(
+                            sketchGuide = guide,
+                            sketchStrokes = strokes,
+                            drawingNotes = dNotes
+                        )
+                    )
+                )
+                showSketchDialog = false
+                if (strokes.isNotEmpty()) onShowToast("Sketch saved to Piece #$index")
+            },
+            onDismiss = { showSketchDialog = false }
+        )
+    }
+
+    if (showPocketSketchDialog) {
+        SketchPadDialog(
+            title = "Extra Pocket Drawing · رسم جيب إضافي",
+            initialGuide = "POCKET_ONLY",
+            initialStrokes = spec.pocketSketchStrokes,
+            initialNotes = spec.pocketSketchNote,
+            onSave = { _, strokes, pNotes ->
+                onUpdate(
+                    piece.copy(
+                        spec = spec.copy(
+                            pocketSketchStrokes = strokes,
+                            pocketSketchNote = pNotes
+                        )
+                    )
+                )
+                showPocketSketchDialog = false
+                if (strokes.isNotEmpty()) onShowToast("Extra pocket drawing saved to Piece #$index")
+            },
+            onDismiss = { showPocketSketchDialog = false }
+        )
     }
 }
 
@@ -1281,7 +1714,8 @@ private fun getMeasurementField(m: KandooraMeasurements, key: String): String = 
     "length" -> m.length; "shoulder" -> m.shoulder; "chest" -> m.chest
     "waist" -> m.waist; "hip" -> m.hip; "bottomFlare" -> m.bottomFlare
     "sleeve" -> m.sleeve; "armhole" -> m.armhole; "elbow" -> m.elbow
-    "cuff" -> m.cuff; "neck" -> m.neck; "placketLength" -> m.placketLength
+    "cuff" -> m.cuff; "neck" -> m.neck; "neckTotal" -> m.neckTotal; "placketLength" -> m.placketLength
+    "seat" -> m.seat; "bodyFull" -> m.bodyFull
     else -> ""
 }
 
@@ -1289,7 +1723,8 @@ private fun setMeasurementField(m: KandooraMeasurements, key: String, v: String)
     "length" -> m.copy(length = v); "shoulder" -> m.copy(shoulder = v); "chest" -> m.copy(chest = v)
     "waist" -> m.copy(waist = v); "hip" -> m.copy(hip = v); "bottomFlare" -> m.copy(bottomFlare = v)
     "sleeve" -> m.copy(sleeve = v); "armhole" -> m.copy(armhole = v); "elbow" -> m.copy(elbow = v)
-    "cuff" -> m.copy(cuff = v); "neck" -> m.copy(neck = v); "placketLength" -> m.copy(placketLength = v)
+    "cuff" -> m.copy(cuff = v); "neck" -> m.copy(neck = v); "neckTotal" -> m.copy(neckTotal = v); "placketLength" -> m.copy(placketLength = v)
+    "seat" -> m.copy(seat = v); "bodyFull" -> m.copy(bodyFull = v)
     else -> m
 }
 

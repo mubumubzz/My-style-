@@ -31,10 +31,12 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,12 +68,14 @@ import com.example.data.AtelierLogic
 import com.example.data.BespokeOrder
 import com.example.data.OrderStatuses
 import com.example.data.PaymentModes
+import com.example.data.ShopSettings
 import com.example.ui.components.AtelierCard
 import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.SelectChip
 import com.example.ui.components.dialPhone
 import com.example.ui.components.openWhatsApp
+import com.example.ui.components.shareText
 import com.example.ui.theme.AmberHighlight
 import com.example.ui.theme.AtelierBlue
 import com.example.ui.theme.BurnishedGold
@@ -95,7 +99,9 @@ fun OrdersScreen(
     onLogCall: (String, String, String?, String, String) -> Unit,
     onNewOrder: () -> Unit = {},
     onReorderOrder: (BespokeOrder) -> Unit = {},
-    onTogglePieceCompleted: (String, String, Int) -> Unit = { _, _, _ -> }
+    onTogglePieceCompleted: (String, String, Int) -> Unit = { _, _, _ -> },
+    onMarkReminderSent: (String) -> Unit = {},
+    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit = {}
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -121,25 +127,34 @@ fun OrdersScreen(
             .map { it.phone }
             .toSet()
     }
+    val reminderInterval = db.settings.reminderIntervalDays.coerceAtLeast(1)
+    val reminderDueOrders = remember(db.orders, reminderInterval) {
+        AtelierLogic.readyOrdersNeedingReminder(db.orders, reminderInterval)
+    }
     val oldPendingCount = remember(db.orders) {
         db.orders.count { it.status != OrderStatuses.DELIVERED && it.status != OrderStatuses.REFUNDED && daysAgo(it.createdAtIso) >= 7 }
     }
 
-    val filtered = remember(db.orders, search, activeTab, filterStatus, vipPhones) {
+    val filtered = remember(db.orders, search, activeTab, filterStatus, vipPhones, reminderInterval) {
         val q = search.trim().lowercase()
         db.orders.filter { o ->
             val tabOk = when (activeTab) {
+                "REMINDERS" -> o.status == OrderStatuses.READY
                 "VIP" -> vipPhones.contains(o.customerPhone)
                 "OLD" -> o.status != OrderStatuses.DELIVERED && o.status != OrderStatuses.REFUNDED && daysAgo(o.createdAtIso) >= 7
                 else -> true
             }
-            val stOk = filterStatus == "All Statuses" || o.status == filterStatus
+            val stOk = activeTab == "REMINDERS" || filterStatus == "All Statuses" || o.status == filterStatus
             val qOk = q.isEmpty() ||
                 o.invoiceNo.lowercase().contains(q) ||
                 o.customerName.lowercase().contains(q) ||
                 o.customerPhone.contains(q) ||
                 o.items.any { it.spec.barcode.lowercase().contains(q) }
             tabOk && stOk && qOk
+        }.let { list ->
+            if (activeTab == "REMINDERS") {
+                list.sortedByDescending { AtelierLogic.isReadyReminderDue(it, reminderInterval) }
+            } else list
         }
     }
 
@@ -231,22 +246,25 @@ fun OrdersScreen(
                     ) {
                         listOf(
                             "ORDERS" to "Orders (${db.orders.size})",
+                            "REMINDERS" to "Remind (${reminderDueOrders.size})",
                             "VIP" to "VIP (${vipPhones.size})",
-                            "OLD" to "7+ Days ($oldPendingCount)"
+                            "OLD" to "7+d ($oldPendingCount)"
                         ).forEach { (key, label) ->
                             val sel = activeTab == key
                             Surface(
                                 onClick = { activeTab = key },
                                 shape = RoundedCornerShape(9.dp),
                                 color = if (sel) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-                                modifier = Modifier.weight(1f).height(38.dp)
+                                modifier = Modifier.weight(1f).height(38.dp).testTag("orders_tab_$key")
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
                                         label,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 10.5.sp,
                                         fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (key == "REMINDERS" && reminderDueOrders.isNotEmpty() && !sel) AmberHighlight
+                                            else if (sel) MaterialTheme.colorScheme.onSurface
+                                            else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1
                                     )
                                 }
@@ -294,6 +312,111 @@ fun OrdersScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+
+        // Weekly Pickup Reminder Banner / Controls
+        if (activeTab == "REMINDERS") {
+            item {
+                AtelierCard(padding = 12.dp) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = AmberHighlight, modifier = Modifier.size(18.dp))
+                                Column {
+                                    Text("Weekly Ready Pickup Reminders", fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+                                    Text(
+                                        "${reminderDueOrders.size} ready order(s) due every $reminderInterval days",
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    val summary = AtelierLogic.buildWeeklyReminderSummary(
+                                        db.orders, db.settings.name, db.settings.currency, reminderInterval
+                                    )
+                                    shareText(context, "Weekly Pickup Reminders", summary)
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = NavyObsidian,
+                                modifier = Modifier.height(36.dp).testTag("share_weekly_reminders_button")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Text("Share List", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Interval:", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            listOf(3 to "3 Days", 7 to "Weekly (7d)", 14 to "14 Days").forEach { (days, lbl) ->
+                                val active = reminderInterval == days
+                                Surface(
+                                    onClick = { onUpdateSettings { it.copy(reminderIntervalDays = days) } },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (active) NavyObsidian else MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    border = BorderStroke(1.dp, if (active) BurnishedGold else MaterialTheme.colorScheme.outline)
+                                ) {
+                                    Text(
+                                        lbl,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (active) Color.White else MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (reminderDueOrders.isNotEmpty()) {
+            item {
+                Surface(
+                    onClick = { activeTab = "REMINDERS" },
+                    shape = RoundedCornerShape(14.dp),
+                    color = AmberHighlight.copy(alpha = 0.13f),
+                    border = BorderStroke(1.dp, AmberHighlight.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth().testTag("weekly_reminder_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = AmberHighlight, modifier = Modifier.size(18.dp))
+                            Text(
+                                "${reminderDueOrders.size} ready order(s) need weekly pickup reminder",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = AmberHighlight
+                            )
+                        }
+                        Text("Send →", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
                     }
                 }
             }
@@ -368,6 +491,39 @@ fun OrdersScreen(
                     Text("· ${age}d ago", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (order.isUrgent) {
                         Text("Urgent", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = CrimsonError)
+                    }
+                }
+                if (order.status == OrderStatuses.READY) {
+                    val isDue = AtelierLogic.isReadyReminderDue(order, reminderInterval)
+                    val remLabel = when {
+                        order.lastReminderSentIso.isBlank() -> "Pickup reminder due (every ${reminderInterval}d)"
+                        isDue -> "Weekly reminder due · Last ${AtelierLogic.daysSinceIso(order.lastReminderSentIso)}d ago (#${order.reminderCount})"
+                        else -> "Reminder sent ${AtelierLogic.daysSinceIso(order.lastReminderSentIso)}d ago (#${order.reminderCount})"
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = if (isDue) AmberHighlight.copy(alpha = 0.14f) else EmeraldSuccess.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, if (isDue) AmberHighlight.copy(alpha = 0.45f) else EmeraldSuccess.copy(alpha = 0.4f))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = if (isDue) AmberHighlight else EmeraldSuccess,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                remLabel,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDue) AmberHighlight else EmeraldSuccess
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -582,6 +738,20 @@ fun OrdersScreen(
                             openWhatsApp(context, AtelierLogic.toUaeWhatsappUrl(order.customerPhone, msg))
                         }
                     )
+                    if (order.status == OrderStatuses.READY) {
+                        val isDue = AtelierLogic.isReadyReminderDue(order, reminderInterval)
+                        OrderPillButton(
+                            icon = Icons.Default.NotificationsActive,
+                            label = if (isDue) "Send Reminder" else "Remind Again",
+                            tint = AmberHighlight,
+                            borderColor = AmberHighlight.copy(alpha = 0.6f),
+                            onClick = {
+                                val msg = AtelierLogic.buildPickupReminderMessage(order, db.settings.name, db.settings.currency)
+                                onMarkReminderSent(order.id)
+                                openWhatsApp(context, AtelierLogic.toUaeWhatsappUrl(order.customerPhone, msg))
+                            }
+                        )
+                    }
                     OrderPillButton(
                         icon = Icons.Default.Print,
                         label = "3-in-1 Print",

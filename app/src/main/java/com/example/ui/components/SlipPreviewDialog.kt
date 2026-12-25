@@ -413,6 +413,12 @@ fun SlipPreviewDialog(
                                 Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} · ${s.fabric} (${s.fabricColorName} #${s.fabricColorNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
                                 Text("Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: ${s.chestPocketModel}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
                                 Text("Cuff: ${s.sleeveCuffType} | Tarboosha: ${s.tarbooshaType}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
+                                    SelectedChestPocketCard(
+                                        chestPocketValue = s.chestPocketModel,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                                 val kotLenDisplay = if (conv.needed && conv.cutLength != null) {
                                     val cl = conv.cutLength
                                     val sCl = if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
@@ -421,7 +427,7 @@ fun SlipPreviewDialog(
                                     m.length
                                 }
                                 Text(
-                                    "Cut L:$kotLenDisplay  S:${m.shoulder}  Ch:${m.chest}  W:${m.waist}  H:${m.hip}  B:${m.bottomFlare}  Sl:${m.sleeve}  Arm:${m.armhole}  El:${m.elbow}  Cuff:${m.cuff}  Nk:${m.neck}  Pl:${m.placketLength}",
+                                    "Cut L:$kotLenDisplay  Sh:${m.shoulder}  Hand L:${m.sleeve}  Open:${m.cuff}  Righal:${m.armhole}  Body:${m.chest}  Hip:${m.hip}  Bot:${m.bottomFlare}  Neck:${m.neck}  Neck Tot:${m.neckTotal.ifEmpty { "—" }}  Seat:${m.seat}  Body Full:${m.bodyFull}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = NavyObsidian,
                                     fontWeight = FontWeight.Bold
@@ -440,6 +446,20 @@ fun SlipPreviewDialog(
                                         onStrokesChange = {},
                                         readOnly = true
                                     )
+                                }
+                                if (s.pocketSketchStrokes.isNotEmpty()) {
+                                    Text("Extra Pocket Drawing:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = GoldDark)
+                                    KandooraSketchCanvas(
+                                        guide = "POCKET_ONLY",
+                                        strokes = s.pocketSketchStrokes,
+                                        onGuideChange = {},
+                                        onStrokesChange = {},
+                                        readOnly = true,
+                                        canvasHeightDp = 140
+                                    )
+                                    if (s.pocketSketchNote.isNotBlank()) {
+                                        Text("Pocket Note: ${s.pocketSketchNote}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                    }
                                 }
                             }
                         }

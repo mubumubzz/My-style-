@@ -70,6 +70,7 @@ fun KandooraSketchCanvas(
     onGuideChange: (String) -> Unit,
     onStrokesChange: (List<SketchStroke>) -> Unit,
     readOnly: Boolean = false,
+    canvasHeightDp: Int = if (readOnly) 180 else 240,
     modifier: Modifier = Modifier
 ) {
     var penColor by remember { mutableStateOf(0xFF0F172AL) }
@@ -160,7 +161,7 @@ fun KandooraSketchCanvas(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(if (readOnly) 180.dp else 240.dp)
+                .height(canvasHeightDp.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(Color(0xFFFFFEFB))
                 .border(1.dp, Color(0xFFD9D1C0), RoundedCornerShape(14.dp))
@@ -255,6 +256,38 @@ private fun DrawScope.drawGarmentGuide(guide: String) {
     val w = size.width
     val h = size.height
     when (guide) {
+        "POCKET_ONLY" -> {
+            // Large clean chest pocket guide with top stitch and flap/pen guide
+            val px = cx - w * 0.23f
+            val py = h * 0.16f
+            val pw = w * 0.46f
+            val ph = h * 0.66f
+            val pocket = Path().apply {
+                moveTo(px, py)
+                lineTo(px + pw, py)
+                lineTo(px + pw, py + ph * 0.78f)
+                quadraticTo(px + pw, py + ph, cx, py + ph)
+                quadraticTo(px, py + ph, px, py + ph * 0.78f)
+                close()
+            }
+            drawPath(pocket, line, style = Stroke(width = 3.5f))
+            // Inner stitch guide line
+            drawLine(gold, Offset(px + 10f, py + ph * 0.16f), Offset(px + pw - 10f, py + ph * 0.16f), strokeWidth = 2.5f)
+            // Center vertical reference dot for custom V-point / flap / pen slot
+            drawLine(
+                gold.copy(alpha = 0.45f),
+                Offset(cx, py + 8f),
+                Offset(cx, py + ph - 8f),
+                strokeWidth = 1.5f
+            )
+            // Optional pen pocket hint on left edge
+            drawLine(
+                line.copy(alpha = 0.45f),
+                Offset(px + pw * 0.24f, py + ph * 0.16f),
+                Offset(px + pw * 0.24f, py + ph * 0.72f),
+                strokeWidth = 1.5f
+            )
+        }
         "EMIRATI_FRONT" -> {
             // Silhouette of collarless Emirati kandoora
             val path = Path().apply {
