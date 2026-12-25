@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Playfair+Display:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <style>
   :root{
     --navy:#0F172A; --navy-2:#1E293B; --navy-3:#334155;
@@ -82,6 +83,14 @@
   .icon-btn:active{transform:scale(.94)}
   .icon-btn.active{background:var(--navy);color:var(--gold-light);border-color:var(--gold)}
   body.dark .icon-btn.active{background:var(--navy);color:var(--gold-light);border-color:var(--gold)}
+  .icon-btn.scan-btn{background:var(--navy);color:var(--gold-light);border-color:var(--gold)}
+  .icon-btn.scan-btn:hover{filter:brightness(1.12)}
+  @media(max-width:480px){
+    .top-actions{gap:4px}
+    .icon-btn{width:32px;height:32px;border-radius:9px}
+    .brand-icon{width:34px;height:34px}
+    .brand-title{font-size:13.5px}
+  }
   .sync-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle}
   .sync-ok{background:var(--green)} .sync-busy{background:var(--amber)} .sync-err{background:var(--red)}
 
@@ -194,16 +203,43 @@
     padding:7px 5px;text-align:center;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;
     transition:border-color .12s,background .12s;
   }
-  .model-card.active{border-color:var(--gold);background:var(--gold-soft)}
-  .model-card .m-ico{width:54px;height:54px;border-radius:9px;background:#fff;border:1px solid #E2E8F0;display:flex;align-items:center;justify-content:center}
-  .model-card .m-lbl{font-size:10px;font-weight:700;color:var(--text);line-height:1.15}
-  .model-card .m-ar{font-size:9px;color:var(--muted)}
+  .model-card.active{border-color:var(--gold);background:#0F172A;color:#fff}
+  .model-card .m-ico{width:56px;height:56px;border-radius:9px;background:#FAF8F3;border:1px solid #E2E8F0;display:flex;align-items:center;justify-content:center}
+  .model-card.active .m-ico{background:#1E293B;border-color:rgba(197,160,89,.4)}
+  .model-card .m-lbl{font-size:10px;font-weight:700;color:var(--text);line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .model-card.active .m-lbl{color:#fff}
+  .model-card .m-ar{font-size:9px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .model-card.active .m-ar{color:#E7CFA0}
+
+  .visual-row{display:flex;gap:8px;overflow-x:auto;padding:2px 1px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .visual-row::-webkit-scrollbar{display:none}
+  .v-card{
+    flex-shrink:0;width:104px;border:1.5px solid var(--border);border-radius:14px;
+    background:var(--surface-solid);padding:7px;text-align:center;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .1s,border-color .12s,background .12s;
+  }
+  .v-card:active{transform:scale(.96)}
+  .v-card.active{background:#0F172A;border:2px solid var(--gold);color:#fff}
+  .v-card .v-ico{width:100%;height:54px;border-radius:9px;background:#FAF8F3;border:1px solid rgba(15,23,42,.08);display:flex;align-items:center;justify-content:center}
+  .v-card.active .v-ico{background:#1E293B;border-color:rgba(197,160,89,.35)}
+  .v-card .v-lbl{font-size:10px;font-weight:700;color:var(--text);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .v-card.active .v-lbl{color:#fff}
+  .v-card .v-ar{font-size:9px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .v-card.active .v-ar{color:#E7CFA0}
 
   .pocket-badge{
     display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;
     background:#FAF8F3;border:1px solid #D9D1C0;color:#0F172A;
   }
   .pocket-badge .pb-ico{width:54px;height:54px;border-radius:9px;background:#fff;border:1px solid #E2E8F0;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .kw-spec-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  .kw-spec-mini{
+    background:#FAF8F3;border:1px solid #D9D1C0;border-radius:11px;padding:6px;
+    text-align:center;color:#0F172A;display:flex;flex-direction:column;align-items:center;gap:3px;
+  }
+  .kw-spec-mini .k-tag{font-size:8.5px;font-weight:800;color:#9A742E;letter-spacing:.3px;text-transform:uppercase}
+  .kw-spec-mini .k-ico{width:100%;height:46px;border-radius:7px;background:#fff;border:1px solid #E2E8F0;display:flex;align-items:center;justify-content:center}
+  .kw-spec-mini .k-lbl{font-size:9.5px;font-weight:800;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
   .seg-box{background:var(--surface-soft);border:1px solid var(--border);border-radius:14px;padding:7px}
   .seg-row{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
@@ -327,6 +363,12 @@
   .slip-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .slip-badge{background:#0F172A;color:#E7CFA0;font-size:10px;font-weight:800;padding:3px 9px;border-radius:6px}
   .codes-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed #CBD5E1;flex-wrap:wrap}
+  .scan-row{display:flex;align-items:center;gap:7px}
+  .scan-row .field{flex:1;min-width:0}
+  .scanner-box{background:#0F172A;border:2px solid var(--gold);border-radius:16px;overflow:hidden;min-height:220px;position:relative;display:flex;align-items:center;justify-content:center;color:#E2E8F0}
+  .scanner-box video,.scanner-box img{width:100%!important;max-height:300px;object-fit:cover;display:block}
+  #qrReaderBox{width:100%}
+  #qrReaderBox__dashboard_section_csr button,#qrReaderBox button{background:var(--gold)!important;color:#0F172A!important;border:none!important;border-radius:8px!important;padding:6px 12px!important;font-weight:700!important}
 
   .lock-bg{
     position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;padding:16px;
@@ -346,12 +388,13 @@
   .user-chip.active{border-color:var(--gold);background:rgba(197,160,89,.22);color:#fff}
 
   @media print{
-    .topbar,.dock,.pos-cart-bar,.toast,.no-print,.lock-bg{display:none!important}
-    body{background:#fff!important;color:#0F172A!important;padding:0!important}
-    .modal-bg{position:static!important;background:none!important;display:block!important;padding:0!important}
-    .modal{max-height:none!important;border:none!important;box-shadow:none!important;padding:0!important;max-width:100%!important;background:#fff!important}
+    .topbar,.dock,.pos-cart-bar,.toast,.no-print,.lock-bg,#posCartFloat{display:none!important}
+    html,body{background:#fff!important;color:#0F172A!important;padding:0!important;margin:0!important;height:auto!important;overflow:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .modal-bg{position:static!important;inset:auto!important;background:none!important;backdrop-filter:none!important;display:block!important;padding:0!important;height:auto!important;overflow:visible!important}
+    .modal{max-height:none!important;height:auto!important;overflow:visible!important;border:none!important;box-shadow:none!important;padding:0!important;margin:0!important;max-width:100%!important;background:#fff!important;color:#0F172A!important;border-radius:0!important}
     body.printing-modal #appMain{display:none!important}
-    .slip{break-inside:avoid;page-break-inside:avoid;margin-bottom:14px}
+    .slip{break-inside:avoid;page-break-inside:avoid;margin:0 0 14px 0!important;border:1.5px solid #0F172A!important;box-shadow:none!important}
+    .slip svg,.kw-spec-mini{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
 </head>
@@ -390,7 +433,6 @@
 </div>
 
 <script>
-(function(){
   var EMBEDDED_SEED = /*__SEED_DATA__*/null;
   var DEFAULT_LOGO_DATA_URL = /*__DEFAULT_LOGO__*/null;
   var STORAGE_KEY = 'mystyle_atelier_luxury_v3';
@@ -426,17 +468,34 @@
     { value:'Plain Straight (سادة مستقيم)', label:'Plain Straight', ar:'سادة مستقيم', shape:'p_r3_5' }
   ];
 
-  var DEFAULT_COLLAR_MODELS = [
-    'Kuwaiti Single Button','Kuwaiti Double Button','Kuwaiti Press 1 (ضغط واحد)',
-    'Kuwaiti Press 2 (ضغط اثنين)','Kuwaiti Round Collar','No Button Collar (بدون زر)',
-    'Open Neck (رقبة مفتوحة)','Kuwaiti Square / Sharp Tip','Hidden Snap Collar',
-    'Soft Shirt Collar (Qatari)','Half-Collar V-Neck','None (بدون ياقة)'
+  var COLLAR_META = [
+    { value:'Kuwaiti Single Button', label:'Single Button', ar:'زر واحد', shape:'single' },
+    { value:'Kuwaiti Double Button', label:'Double Button', ar:'زرين', shape:'double' },
+    { value:'Kuwaiti Press 1 (ضغط واحد)', label:'Press 1', ar:'ضغط واحد', shape:'press_1' },
+    { value:'Kuwaiti Press 2 (ضغط اثنين)', label:'Press 2', ar:'ضغط اثنين', shape:'press_2' },
+    { value:'Kuwaiti Round Collar', label:'Round Collar', ar:'كولر دائري', shape:'round' },
+    { value:'No Button Collar (بدون زر)', label:'No Button', ar:'بدون زر', shape:'no_btn' },
+    { value:'Open Neck (رقبة مفتوحة)', label:'Open Neck', ar:'رقبة مفتوحة', shape:'open_neck' },
+    { value:'Kuwaiti Square / Sharp Tip', label:'Square Tip', ar:'كولر مربع', shape:'square' },
+    { value:'Hidden Snap Collar', label:'Hidden Snap', ar:'طقطق مخفي', shape:'snap' },
+    { value:'Soft Shirt Collar (Qatari)', label:'Qatari Shirt', ar:'ياقة قطري', shape:'shirt' },
+    { value:'Half-Collar V-Neck', label:'Half Collar', ar:'نصف ياقة', shape:'half_v' },
+    { value:'None (بدون ياقة)', label:'None', ar:'بدون ياقة', shape:'none' }
   ];
-  var DEFAULT_PLACKET_MODELS = [
-    'Hidden Button (In-Button)','Visible Shell Buttons','Hidden Zip','Saada Button (زر سادة)',
-    'Hidden Snap (Tich)','Double Buttons Placket','Fabric-Covered Buttons',
-    'Tich + Hidden Zip','Single Loop Closure','None (بدون أزرار / سحاب)'
+  var PLACKET_META = [
+    { value:'Hidden Button (In-Button)', label:'In-Button', ar:'أزرار مخفية', shape:'in_button' },
+    { value:'Visible Shell Buttons', label:'Out-Button', ar:'أزرار ظاهرة', shape:'visible' },
+    { value:'Hidden Zip', label:'Chain / Zip', ar:'سحاب / تشين', shape:'zip' },
+    { value:'Saada Button (زر سادة)', label:'Saada Button', ar:'زر سادة', shape:'saada' },
+    { value:'Hidden Snap (Tich)', label:'Press Button', ar:'طقطق مخفي', shape:'tich' },
+    { value:'Double Buttons Placket', label:'Double Btn', ar:'أزرار مزدوجة', shape:'double' },
+    { value:'Fabric-Covered Buttons', label:'Covered Btn', ar:'أزرار قماش', shape:'covered' },
+    { value:'Tich + Hidden Zip', label:'Zip + Snap', ar:'سحاب + طقطق', shape:'combo' },
+    { value:'Single Loop Closure', label:'Omani Loop', ar:'عروة عمانية', shape:'loop' },
+    { value:'None (بدون أزرار / سحاب)', label:'None', ar:'بدون', shape:'none' }
   ];
+  var DEFAULT_COLLAR_MODELS = COLLAR_META.map(function(x){ return x.value; });
+  var DEFAULT_PLACKET_MODELS = PLACKET_META.map(function(x){ return x.value; });
 
   // Exact 12-point measurement chart matching Android AtelierConstants.PRIMARY_MEASUREMENTS
   var PRIMARY_MEASUREMENTS = [
@@ -908,8 +967,8 @@
     if (v.indexOf('cross')!==-1) return CHEST_POCKET_MODELS[11];
     return CHEST_POCKET_MODELS[15];
   }
-  function pocketSvg(shape, sizePx){
-    var sz = sizePx || 48, m = '#0F172A', g = '#B0883D';
+  function pocketSvg(shape, sizePx, darkBg){
+    var sz = sizePx || 48, m = darkBg ? '#E2E8F0' : '#0F172A', g = darkBg ? '#E7CFA0' : '#B0883D';
     // ViewBox 0 0 60 66 -> Pocket x0=10, y0=8, pw=40, ph=48, x1=50, y1=56, bandY=19, cx=30
     var base = '<rect x="10" y="8" width="40" height="48" stroke="'+m+'" stroke-width="2.2" fill="none"/><line x1="10" y1="19" x2="50" y2="19" stroke="'+m+'" stroke-width="2.2"/>';
     var inner = '';
@@ -933,6 +992,123 @@
       default: inner = '';
     }
     return '<svg width="'+sz+'" height="'+sz+'" viewBox="0 0 60 66" xmlns="http://www.w3.org/2000/svg">'+base+inner+'</svg>';
+  }
+
+  // ============== KUWAITI COLLAR & FRONT PLACKET VECTOR SVGs (Matches AtelierVisualPickers.kt) ==============
+  function collarOptFor(val){
+    var f = COLLAR_META.find(function(x){ return x.value===val; });
+    if (f) return f;
+    var v = String(val||'').toLowerCase();
+    if (v.indexOf('double')!==-1) return COLLAR_META[1];
+    if (v.indexOf('press 1')!==-1) return COLLAR_META[2];
+    if (v.indexOf('press 2')!==-1) return COLLAR_META[3];
+    if (v.indexOf('round')!==-1) return COLLAR_META[4];
+    if (v.indexOf('no button')!==-1) return COLLAR_META[5];
+    if (v.indexOf('open')!==-1) return COLLAR_META[6];
+    if (v.indexOf('square')!==-1) return COLLAR_META[7];
+    if (v.indexOf('snap')!==-1) return COLLAR_META[8];
+    if (v.indexOf('shirt')!==-1||v.indexOf('qatari')!==-1) return COLLAR_META[9];
+    if (v.indexOf('half')!==-1||v.indexOf('v-neck')!==-1) return COLLAR_META[10];
+    if (v.indexOf('none')!==-1) return COLLAR_META[11];
+    return { value:val||'', label:val||'Custom', ar:'', shape:'single' };
+  }
+  function collarSvg(shape, darkBg, w, h){
+    var W = w||84, H = h||48, cx = W/2, cy = H/2;
+    var s = darkBg ? '#E2E8F0' : '#0F172A', g = darkBg ? '#E7CFA0' : '#C5A059', body = '';
+    switch(shape){
+      case 'none':
+        body = '<path d="M '+(cx-24)+' '+(cy-6)+' Q '+cx+' '+(cy+18)+' '+(cx+24)+' '+(cy-6)+'" stroke="'+s+'" stroke-width="2.2" stroke-dasharray="4 3" fill="none"/><line x1="'+(cx-12)+'" y1="'+(cy+12)+'" x2="'+(cx+12)+'" y2="'+(cy-12)+'" stroke="'+g+'" stroke-width="2.2"/>';
+        break;
+      case 'press_1':
+        body = '<rect x="'+(cx-28)+'" y="'+(cy-11)+'" width="56" height="22" rx="7" stroke="'+s+'" stroke-width="2.2" fill="none"/><circle cx="'+(cx+11)+'" cy="'+cy+'" r="5" stroke="'+g+'" stroke-width="2" fill="none"/><circle cx="'+(cx+11)+'" cy="'+cy+'" r="2" fill="'+g+'"/>';
+        break;
+      case 'press_2':
+        body = '<rect x="'+(cx-28)+'" y="'+(cy-12)+'" width="56" height="24" rx="7" stroke="'+s+'" stroke-width="2.2" fill="none"/><circle cx="'+(cx+6)+'" cy="'+(cy-4)+'" r="4.5" stroke="'+g+'" stroke-width="1.8" fill="none"/><circle cx="'+(cx+6)+'" cy="'+(cy-4)+'" r="1.8" fill="'+g+'"/><circle cx="'+(cx+16)+'" cy="'+(cy+4)+'" r="4.5" stroke="'+g+'" stroke-width="1.8" fill="none"/><circle cx="'+(cx+16)+'" cy="'+(cy+4)+'" r="1.8" fill="'+g+'"/>';
+        break;
+      case 'square':
+        body = '<rect x="'+(cx-28)+'" y="'+(cy-12)+'" width="56" height="24" stroke="'+s+'" stroke-width="2.2" fill="none"/><rect x="'+(cx+10)+'" y="'+(cy-12)+'" width="18" height="24" fill="'+g+'" fill-opacity="0.28"/><circle cx="'+(cx+19)+'" cy="'+cy+'" r="3.8" fill="'+g+'"/>';
+        break;
+      case 'snap':
+        body = '<rect x="'+(cx-28)+'" y="'+(cy-11)+'" width="56" height="22" rx="9" stroke="'+s+'" stroke-width="2.2" fill="none"/><line x1="'+(cx+4)+'" y1="'+(cy-11)+'" x2="'+(cx+4)+'" y2="'+(cy+11)+'" stroke="'+g+'" stroke-width="1.8" stroke-dasharray="3 2.5"/><circle cx="'+(cx+15)+'" cy="'+cy+'" r="4" stroke="'+g+'" stroke-width="1.9" fill="none"/>';
+        break;
+      case 'shirt':
+        body = '<path d="M '+(cx-26)+' '+(cy-13)+' L '+cx+' '+(cy+2)+' L '+(cx+26)+' '+(cy-13)+' L '+(cx+20)+' '+(cy+13)+' L '+(cx+4)+' '+(cy+2)+' M '+(cx-26)+' '+(cy-13)+' L '+(cx-20)+' '+(cy+13)+' L '+(cx-4)+' '+(cy+2)+'" stroke="'+s+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle cx="'+cx+'" cy="'+(cy+9)+'" r="3" fill="'+g+'"/>';
+        break;
+      case 'half_v':
+        body = '<path d="M '+(cx-26)+' '+(cy-10)+' L '+(cx-10)+' '+(cy-10)+' L '+cx+' '+(cy+13)+' L '+(cx+10)+' '+(cy-10)+' L '+(cx+26)+' '+(cy-10)+'" stroke="'+s+'" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><line x1="'+cx+'" y1="'+(cy+13)+'" x2="'+cx+'" y2="'+(cy+21)+'" stroke="'+g+'" stroke-width="2.4"/>';
+        break;
+      case 'double':
+        body = '<rect x="'+(cx-28)+'" y="'+(cy-13)+'" width="56" height="26" rx="10" stroke="'+s+'" stroke-width="2.2" fill="none"/><line x1="'+(cx-28)+'" y1="'+(cy+3)+'" x2="'+(cx+28)+'" y2="'+(cy+3)+'" stroke="'+s+'" stroke-width="1.3" stroke-opacity="0.45"/><circle cx="'+(cx+12)+'" cy="'+(cy-5)+'" r="3.6" fill="'+g+'"/><circle cx="'+(cx+12)+'" cy="'+(cy+6)+'" r="3.6" fill="'+g+'"/>';
+        break;
+      case 'round':
+        body = '<path d="M '+(cx-28)+' '+(cy+11)+' L '+(cx-28)+' '+(cy-1)+' Q '+(cx-28)+' '+(cy-12)+' '+(cx-14)+' '+(cy-12)+' L '+(cx+14)+' '+(cy-12)+' Q '+(cx+28)+' '+(cy-12)+' '+(cx+28)+' '+(cy-1)+' Q '+(cx+28)+' '+(cy+11)+' '+(cx+15)+' '+(cy+11)+' Z" stroke="'+s+'" stroke-width="2.2" fill="none"/><circle cx="'+(cx+13)+'" cy="'+cy+'" r="4" fill="'+g+'"/>';
+        break;
+      case 'no_btn':
+        body = '<rect x="'+(cx-28)+'" y="'+(cy-11)+'" width="56" height="22" rx="10" stroke="'+s+'" stroke-width="2.2" fill="none"/><path d="M '+(cx-22)+' '+cy+' L '+(cx+22)+' '+cy+'" stroke="'+g+'" stroke-width="1.6" stroke-dasharray="4 3"/>';
+        break;
+      case 'open_neck':
+        body = '<path d="M '+(cx-26)+' '+(cy-11)+' L '+(cx-8)+' '+(cy-11)+' Q '+cx+' '+(cy+16)+' '+(cx+8)+' '+(cy-11)+' L '+(cx+26)+' '+(cy-11)+'" stroke="'+s+'" stroke-width="2.3" stroke-linecap="round" fill="none"/><path d="M '+(cx-12)+' '+(cy-11)+' Q '+cx+' '+(cy+8)+' '+(cx+12)+' '+(cy-11)+'" stroke="'+g+'" stroke-width="1.8" fill="none"/>';
+        break;
+      default: // single
+        body = '<rect x="'+(cx-28)+'" y="'+(cy-11)+'" width="56" height="22" rx="10" stroke="'+s+'" stroke-width="2.2" fill="none"/><circle cx="'+(cx+12)+'" cy="'+cy+'" r="4.2" fill="'+g+'"/><circle cx="'+(cx+11)+'" cy="'+cy+'" r="1.2" fill="'+s+'"/><circle cx="'+(cx+13)+'" cy="'+cy+'" r="1.2" fill="'+s+'"/>';
+    }
+    return '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">'+body+'</svg>';
+  }
+  function placketOptFor(val){
+    var f = PLACKET_META.find(function(x){ return x.value===val; });
+    if (f) return f;
+    var v = String(val||'').toLowerCase();
+    if (v.indexOf('visible')!==-1||v.indexOf('out')!==-1) return PLACKET_META[1];
+    if (v.indexOf('combo')!==-1||(v.indexOf('zip')!==-1&&v.indexOf('tich')!==-1)) return PLACKET_META[7];
+    if (v.indexOf('zip')!==-1||v.indexOf('chain')!==-1) return PLACKET_META[2];
+    if (v.indexOf('saada')!==-1) return PLACKET_META[3];
+    if (v.indexOf('snap')!==-1||v.indexOf('tich')!==-1) return PLACKET_META[4];
+    if (v.indexOf('double')!==-1) return PLACKET_META[5];
+    if (v.indexOf('covered')!==-1) return PLACKET_META[6];
+    if (v.indexOf('loop')!==-1) return PLACKET_META[8];
+    if (v.indexOf('none')!==-1) return PLACKET_META[9];
+    return { value:val||'', label:val||'Custom', ar:'', shape:'in_button' };
+  }
+  function placketSvg(shape, darkBg, w, h){
+    var W = w||76, H = h||48, cx = W/2;
+    var s = darkBg ? '#E2E8F0' : '#0F172A', g = darkBg ? '#E7CFA0' : '#C5A059';
+    var strip = '<rect x="'+(cx-11)+'" y="'+(H*0.1)+'" width="22" height="'+(H*0.8)+'" rx="4" stroke="'+s+'" stroke-width="2" fill="none"/>';
+    var inner = '';
+    switch(shape){
+      case 'in_button':
+        inner = '<line x1="'+(cx-2.5)+'" y1="'+(H*0.18)+'" x2="'+(cx-2.5)+'" y2="'+(H*0.82)+'" stroke="'+g+'" stroke-width="1.6" stroke-dasharray="3.5 2.5"/>'+[0.30,0.50,0.70].map(function(f){ return '<circle cx="'+(cx+3.5)+'" cy="'+(H*f)+'" r="3" fill="'+g+'" fill-opacity="0.45"/>'; }).join('');
+        break;
+      case 'visible':
+        inner = [0.28,0.50,0.72].map(function(f){ return '<circle cx="'+cx+'" cy="'+(H*f)+'" r="4" fill="'+g+'"/><circle cx="'+(cx-1.3)+'" cy="'+(H*f)+'" r="1.1" fill="'+s+'"/><circle cx="'+(cx+1.3)+'" cy="'+(H*f)+'" r="1.1" fill="'+s+'"/>'; }).join('');
+        break;
+      case 'zip':
+        inner = '<line x1="'+cx+'" y1="'+(H*0.14)+'" x2="'+cx+'" y2="'+(H*0.85)+'" stroke="'+g+'" stroke-width="2.6" stroke-dasharray="3 2.5"/><rect x="'+(cx-4)+'" y="'+(H*0.15)+'" width="8" height="11" rx="2" fill="'+g+'"/>';
+        break;
+      case 'saada':
+        inner = '<circle cx="'+cx+'" cy="'+(H*0.3)+'" r="5" stroke="'+g+'" stroke-width="2" fill="none"/><line x1="'+cx+'" y1="'+(H*0.42)+'" x2="'+cx+'" y2="'+(H*0.82)+'" stroke="'+s+'" stroke-opacity="0.5" stroke-width="1.6"/>';
+        break;
+      case 'tich':
+        inner = [0.30,0.50,0.70].map(function(f){ return '<circle cx="'+cx+'" cy="'+(H*f)+'" r="4" stroke="'+g+'" stroke-width="1.8" fill="none"/><circle cx="'+cx+'" cy="'+(H*f)+'" r="1.6" fill="'+s+'"/>'; }).join('');
+        break;
+      case 'double':
+        inner = [0.30,0.52,0.74].map(function(f){ return '<circle cx="'+(cx-4.5)+'" cy="'+(H*f)+'" r="2.8" fill="'+g+'"/><circle cx="'+(cx+4.5)+'" cy="'+(H*f)+'" r="2.8" fill="'+g+'"/>'; }).join('');
+        break;
+      case 'covered':
+        inner = [0.28,0.50,0.72].map(function(f){ return '<circle cx="'+cx+'" cy="'+(H*f)+'" r="4.2" fill="'+s+'" stroke="'+g+'" stroke-width="1.6"/>'; }).join('');
+        break;
+      case 'combo':
+        inner = '<line x1="'+(cx-3.5)+'" y1="'+(H*0.2)+'" x2="'+(cx-3.5)+'" y2="'+(H*0.84)+'" stroke="'+g+'" stroke-width="2" stroke-dasharray="3 2.3"/><circle cx="'+(cx+4)+'" cy="'+(H*0.32)+'" r="3.6" fill="'+g+'"/><circle cx="'+(cx+4)+'" cy="'+(H*0.58)+'" r="3.6" stroke="'+g+'" stroke-width="1.8" fill="none"/>';
+        break;
+      case 'loop':
+        inner = '<path d="M '+(cx-8)+' '+(H*0.46)+' Q '+cx+' '+(H*0.2)+' '+(cx+8)+' '+(H*0.46)+' Q '+cx+' '+(H*0.72)+' '+(cx-8)+' '+(H*0.46)+'" stroke="'+g+'" stroke-width="2" fill="none"/><circle cx="'+(cx+2)+'" cy="'+(H*0.46)+'" r="3.4" fill="'+g+'"/>';
+        break;
+      case 'none':
+        inner = '<line x1="'+(cx-9)+'" y1="'+(H*0.76)+'" x2="'+(cx+9)+'" y2="'+(H*0.24)+'" stroke="'+g+'" stroke-width="2.2"/>';
+        break;
+      default:
+        inner = '<circle cx="'+cx+'" cy="'+(H*0.34)+'" r="3.5" fill="'+g+'"/><circle cx="'+cx+'" cy="'+(H*0.58)+'" r="3.5" fill="'+g+'"/>';
+    }
+    return '<svg width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'" xmlns="http://www.w3.org/2000/svg">'+strip+inner+'</svg>';
   }
 
   // Render saved sketch strokes (shared format with Android SketchStroke) as SVG
@@ -1120,15 +1296,15 @@
   function visibleCollarOptions(){
     var hidden = db.settings.hiddenCollarModels||[], custom = db.settings.customCollarModels||[], ren = db.settings.renamedCollarLabels||{};
     var out = [];
-    DEFAULT_COLLAR_MODELS.forEach(function(v){ if(hidden.indexOf(v)===-1) out.push({ value:v, label:ren[v]||v }); });
-    custom.forEach(function(v){ out.push({ value:v, label:ren[v]||v }); });
+    COLLAR_META.forEach(function(m){ if(hidden.indexOf(m.value)===-1) out.push({ value:m.value, label:ren[m.value]||m.label, fullLabel:ren[m.value]||m.value, ar:m.ar, shape:m.shape }); });
+    custom.forEach(function(v){ out.push({ value:v, label:ren[v]||v, fullLabel:ren[v]||v, ar:'', shape:'single' }); });
     return out;
   }
   function visiblePlacketOptions(){
     var hidden = db.settings.hiddenPlacketModels||[], custom = db.settings.customPlacketModels||[], ren = db.settings.renamedPlacketLabels||{};
     var out = [];
-    DEFAULT_PLACKET_MODELS.forEach(function(v){ if(hidden.indexOf(v)===-1) out.push({ value:v, label:ren[v]||v }); });
-    custom.forEach(function(v){ out.push({ value:v, label:ren[v]||v }); });
+    PLACKET_META.forEach(function(m){ if(hidden.indexOf(m.value)===-1) out.push({ value:m.value, label:ren[m.value]||m.label, fullLabel:ren[m.value]||m.value, ar:m.ar, shape:m.shape }); });
+    custom.forEach(function(v){ out.push({ value:v, label:ren[v]||v, fullLabel:ren[v]||v, ar:'', shape:'in_button' }); });
     return out;
   }
 
@@ -1142,7 +1318,8 @@
     sheets: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>',
     dashboard: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>',
     settings: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
-    lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+    lock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    scan: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>'
   };
   var BOTTOM_TABS = [
     { id:'bespoke', label:'Bespoke' }, { id:'clients', label:'Clients' },
@@ -1155,7 +1332,7 @@
     document.getElementById('hdrShop').textContent = db.settings.name || 'MY STYLE Gents Garments';
     var dot = syncState==='busy'?'<span class="sync-dot sync-busy"></span>':(syncState==='err'?'<span class="sync-dot sync-err"></span>':(syncState==='ok'?'<span class="sync-dot sync-ok"></span>':''));
     document.getElementById('hdrRole').innerHTML = dot + esc(isTailorUser() ? ('Tailor: '+shortTailor(u.name)+' · Assigned Only') : (roleBadgeLabel(u.role)+' · '+u.name));
-    var acts = '';
+    var acts = '<button class="icon-btn scan-btn" title="Scan QR Code / Barcode" aria-label="Scan QR Code" onclick="openBarcodeScanner(\'auto\')">'+ICONS.scan+'</button>';
     if (isOwnerOrManager()) {
       acts += '<button class="icon-btn '+(activeTab==='sheets'?'active':'')+'" title="Sheets & Sync" onclick="goTab(\'sheets\')">'+ICONS.sheets+'</button>';
       acts += '<button class="icon-btn '+(activeTab==='dashboard'?'active':'')+'" title="Dashboard" onclick="goTab(\'dashboard\')">'+ICONS.dashboard+'</button>';
@@ -1174,14 +1351,360 @@
   window.goTab = function(t){
     if (isTailorUser() && t!=='kot') return;
     if ((t==='sheets'||t==='dashboard'||t==='settings') && !isOwnerOrManager()) { toast('Owner or Shop Manager access required.'); return; }
-    activeTab = t; render(); window.scrollTo({top:0,behavior:'instant'});
+    activeTab = t; render(); window.scrollTo(0, 0);
   };
-  window.closeModal = function(){ document.getElementById('modalBg').style.display='none'; document.body.classList.remove('printing-modal'); };
+  window.closeModal = function(){
+    if (typeof stopBarcodeScanner === 'function') stopBarcodeScanner();
+    document.getElementById('modalBg').style.display='none';
+    document.body.classList.remove('printing-modal');
+  };
   function openModal(html, forPrint){
+    if (typeof stopBarcodeScanner === 'function') stopBarcodeScanner();
     document.getElementById('modalContent').innerHTML = html;
     document.getElementById('modalBg').style.display = 'flex';
     document.body.classList.toggle('printing-modal', !!forPrint);
   }
+
+  // ============== BARCODE & QR READER (html5-qrcode + Native BarcodeDetector + Photo + Manual) ==============
+  var activeQrInstance = null;
+  var activeNativeStream = null;
+  var activeNativeTimer = null;
+  var scannerTarget = 'pos';
+  var scanLocked = false;
+
+  function stopBarcodeScanner(){
+    if (activeNativeTimer) { clearInterval(activeNativeTimer); activeNativeTimer = null; }
+    if (activeNativeStream) {
+      try { activeNativeStream.getTracks().forEach(function(tr){ tr.stop(); }); } catch(e){}
+      activeNativeStream = null;
+    }
+    if (activeQrInstance) {
+      var inst = activeQrInstance; activeQrInstance = null;
+      try {
+        var pr = inst.stop();
+        if (pr && pr.then) pr.then(function(){ try{ inst.clear(); }catch(e){} }).catch(function(){ try{ inst.clear(); }catch(e){} });
+        else try{ inst.clear(); }catch(e){}
+      } catch(e){}
+    }
+    scanLocked = false;
+  }
+
+  function setScanStatus(msg, isErr){
+    var el = document.getElementById('scanStatus');
+    if (el) { el.textContent = msg; el.style.color = isErr ? '#FCA5A5' : '#94A3B8'; }
+  }
+
+  window.openBarcodeScanner = function(target){
+    scannerTarget = target || 'auto';
+    scanLocked = false;
+    var title = scannerTarget === 'auto' ? (isTailorUser() ? 'Scan Tailor KOT QR' : 'Scan QR Code / Barcode')
+              : (scannerTarget === 'clients' ? 'Scan Client QR / Barcode'
+              : (scannerTarget === 'orders' ? 'Scan Order QR / Barcode' : 'Scan Product Barcode / QR'));
+    var hint = scannerTarget === 'auto' ? (isTailorUser() ? 'Scan your Tailor KOT slip QR or invoice barcode to open the job sheet.' : 'Scan any Customer QR Pass, Order Invoice QR/Barcode, or POS Product Barcode.')
+             : (scannerTarget === 'clients' ? 'Point at customer receipt QR, invoice barcode (#K-1001), or phone.'
+             : (scannerTarget === 'orders' ? 'Point at invoice or delivery slip QR / Code 128B barcode.'
+             : 'Point at product barcode (EAN-13, Code 128, UPC, QR) to add to cart.'));
+    openModal(
+      '<div class="between" style="margin-bottom:8px"><div class="card-title">'+esc(title)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+      '<div class="scanner-box"><div id="qrReaderBox"></div><video id="nativeScanVideo" playsinline autoplay muted style="display:none;width:100%;max-height:280px;object-fit:cover"></video></div>'+
+      '<div id="scanStatus" style="font-size:11.5px;color:#64748B;text-align:center;margin:7px 0">Starting camera...</div>'+
+      '<div class="muted" style="text-align:center;margin-bottom:9px">'+esc(hint)+'</div>'+
+      '<div class="scan-row" style="margin-bottom:8px">'+
+        '<input class="field" id="manualScanInput" placeholder="Type barcode / SKU / #K-1001..." onkeydown="if(event.key===\'Enter\')submitManualScan()">'+
+        '<button type="button" class="btn btn-gold" onclick="submitManualScan()">Lookup</button>'+
+      '</div>'+
+      '<div class="row" style="justify-content:center;gap:8px">'+
+        '<label class="btn btn-sm" style="cursor:pointer">Scan from Photo<input type="file" accept="image/*" capture="environment" style="display:none" onchange="scanBarcodeFromFile(event)"></label>'+
+        '<button type="button" class="btn btn-sm btn-navy" onclick="startScannerEngine()">Retry Camera</button>'+
+      '</div>', false
+    );
+    setTimeout(startScannerEngine, 80);
+  };
+
+  window.submitManualScan = function(){
+    var inp = document.getElementById('manualScanInput');
+    var v = inp ? String(inp.value||'').trim() : '';
+    if (!v) { toast('Enter a barcode or invoice number'); return; }
+    handleScannedCode(v, scannerTarget);
+  };
+
+  window.startScannerEngine = function(){
+    stopBarcodeScanner();
+    var readerEl = document.getElementById('qrReaderBox');
+    var videoEl = document.getElementById('nativeScanVideo');
+    if (!readerEl) return;
+    readerEl.innerHTML = '';
+    if (videoEl) videoEl.style.display = 'none';
+
+    if (typeof Html5Qrcode !== 'undefined') {
+      try {
+        setScanStatus('Opening rear camera (html5-qrcode)...');
+        var formats = (typeof Html5QrcodeSupportedFormats !== 'undefined') ? [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E
+        ] : undefined;
+        activeQrInstance = new Html5Qrcode('qrReaderBox', formats ? { formatsToSupport: formats, verbose: false } : false);
+        activeQrInstance.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 240, height: 170 }, aspectRatio: 1.333 },
+          function(decodedText){
+            if (scanLocked || !decodedText) return;
+            scanLocked = true;
+            try { if (navigator.vibrate) navigator.vibrate(70); } catch(e){}
+            handleScannedCode(decodedText, scannerTarget);
+          },
+          function(){}
+        ).then(function(){
+          setScanStatus('Camera live — hold barcode or QR inside box');
+        }).catch(function(err){
+          setScanStatus('Camera unavailable ('+(err&&err.message?err.message:'permission/HTTPS needed')+'). Use Photo or Manual input.', true);
+          startNativeBarcodeFallback();
+        });
+        return;
+      } catch(e){}
+    }
+    startNativeBarcodeFallback();
+  };
+
+  function startNativeBarcodeFallback(){
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setScanStatus('Scanner library offline — use Scan from Photo or type barcode below.', true);
+      return;
+    }
+    var videoEl = document.getElementById('nativeScanVideo');
+    if (!videoEl) return;
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function(stream){
+      activeNativeStream = stream;
+      videoEl.srcObject = stream;
+      videoEl.style.display = 'block';
+      var det = new BarcodeDetector({ formats: ['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e'] });
+      setScanStatus('Camera live (native scanner) — hold code steady');
+      activeNativeTimer = setInterval(function(){
+        if (scanLocked || videoEl.readyState < 2) return;
+        det.detect(videoEl).then(function(codes){
+          if (codes && codes.length && codes[0].rawValue && !scanLocked) {
+            scanLocked = true;
+            try { if (navigator.vibrate) navigator.vibrate(70); } catch(e){}
+            handleScannedCode(codes[0].rawValue, scannerTarget);
+          }
+        }).catch(function(){});
+      }, 280);
+    }).catch(function(){
+      setScanStatus('Allow camera permission or use Scan from Photo / Manual input.', true);
+    });
+  }
+
+  window.scanBarcodeFromFile = function(ev){
+    var file = ev.target && ev.target.files && ev.target.files[0];
+    if (!file) return;
+    setScanStatus('Scanning image...');
+    if (typeof Html5Qrcode !== 'undefined') {
+      try {
+        var tempId = 'qrFileTmp';
+        var tmp = document.getElementById(tempId);
+        if (!tmp) { tmp = document.createElement('div'); tmp.id = tempId; tmp.style.display='none'; document.body.appendChild(tmp); }
+        var hq = new Html5Qrcode(tempId);
+        hq.scanFile(file, false).then(function(text){
+          try{ hq.clear(); }catch(e){}
+          handleScannedCode(text, scannerTarget);
+        }).catch(function(){
+          try{ hq.clear(); }catch(e){}
+          setScanStatus('No barcode or QR detected in photo. Try a sharper photo or enter manually.', true);
+        });
+        return;
+      } catch(e){}
+    }
+    if ('BarcodeDetector' in window && typeof createImageBitmap === 'function') {
+      createImageBitmap(file).then(function(bmp){
+        var det = new BarcodeDetector({ formats: ['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e'] });
+        return det.detect(bmp);
+      }).then(function(codes){
+        if (codes && codes.length && codes[0].rawValue) handleScannedCode(codes[0].rawValue, scannerTarget);
+        else setScanStatus('No barcode or QR detected in photo.', true);
+      }).catch(function(){ setScanStatus('Could not scan photo on this browser.', true); });
+    } else {
+      setScanStatus('Offline photo scan unsupported here — connect internet once to load html5-qrcode.', true);
+    }
+  };
+
+  window.handleScannedCode = function(raw, target){
+    var code = String(raw||'').trim();
+    if (!code) return;
+    closeModal();
+    var upper = code.toUpperCase();
+    var normInv = upper.replace(/^#/, '');
+    var parts = code.split('|');
+    var kv = {};
+    parts.forEach(function(seg){
+      var idx = seg.indexOf(':');
+      if (idx > 0) kv[seg.slice(0, idx).trim().toUpperCase()] = seg.slice(idx + 1).trim();
+    });
+    var parsedInv = kv.INV || (parts.length >= 2 && parts[1].indexOf(':') === -1 ? parts[1].trim() : '');
+    var parsedName = kv.NAME || (parts.length >= 3 && parts[2].indexOf(':') === -1 ? parts[2].trim() : '');
+    var parsedPhone = kv.TEL || (parts.length >= 4 && parts[3].indexOf(':') === -1 ? parts[3].trim() : '');
+    var parsedClientKey = kv.CLIENT || '';
+    var digitsOnly = (parsedPhone || code).replace(/\D/g, '');
+
+    if (target === 'auto') {
+      var oKeyNeedle = (parsedInv || normInv).toUpperCase().replace(/^#/, '');
+      if (isTailorUser()) {
+        var lName = lockedTailorName();
+        var lPrefix = shortTailor(lName).toLowerCase();
+        var tOrd = db.orders.find(function(o){
+          if (String(o.invoiceNo||'').toUpperCase().replace(/^#/, '') !== oKeyNeedle) return false;
+          return (o.items||[]).some(function(it){
+            var at = String((it.spec&&it.spec.assignedTailor)||'').toLowerCase();
+            return at === lName.toLowerCase() || (lPrefix && at.indexOf(lPrefix) !== -1);
+          });
+        });
+        if (tOrd) {
+          activeTab = 'kot';
+          render();
+          openSlipModal(tOrd.id, 'kot');
+          toast('Opened KOT job ' + tOrd.invoiceNo);
+        } else {
+          toast('No assigned KOT job matched "' + code + '".');
+        }
+        return;
+      }
+      if (parsedClientKey) {
+        var allCliA = aggregateClients();
+        var cliA = allCliA.find(function(c){ return c.key === parsedClientKey; })
+          || (parsedName ? allCliA.find(function(c){ return String(c.name||'').toLowerCase() === parsedName.toLowerCase(); }) : null)
+          || (digitsOnly.length >= 6 ? allCliA.find(function(c){ return String(c.phone||'').replace(/\D/g,'').indexOf(digitsOnly) !== -1; }) : null);
+        if (cliA) {
+          clientSearch = cliA.name; clientFilter = 'ALL'; activeTab = 'clients'; render();
+          openClientHistory(cliA.key);
+          toast('Found client: ' + cliA.name);
+          return;
+        }
+      }
+      var autoOrd = db.orders.find(function(o){
+        return String(o.invoiceNo||'').toUpperCase().replace(/^#/, '') === oKeyNeedle;
+      });
+      if (autoOrd) {
+        orderSearch = autoOrd.invoiceNo; orderFilter = 'ALL'; activeTab = 'orders'; render();
+        openSlipModal(autoOrd.id, 'all');
+        toast('Opened order ' + autoOrd.invoiceNo);
+        return;
+      }
+      var autoProd = db.products.find(function(p){
+        return String(p.barcode||'').trim().toUpperCase() === upper ||
+               String(p.sku||'').trim().toUpperCase() === upper ||
+               String(p.id||'').trim().toUpperCase() === upper;
+      });
+      if (autoProd) {
+        addCart(autoProd.id); posSearch = '';
+        if (activeTab !== 'pos') goTab('pos'); else render();
+        toast('Scanned & added: ' + autoProd.name);
+        return;
+      }
+      var allCliB = aggregateClients();
+      var cliB = (digitsOnly.length >= 6 ? allCliB.find(function(c){
+        var cd = String(c.phone||'').replace(/\D/g,'');
+        return cd && (cd.indexOf(digitsOnly) !== -1 || digitsOnly.indexOf(cd) !== -1);
+      }) : null) || (code.length >= 3 ? allCliB.find(function(c){ return String(c.name||'').toLowerCase().indexOf((parsedName||code).toLowerCase()) !== -1; }) : null);
+      if (cliB) {
+        clientSearch = cliB.name; clientFilter = 'ALL'; activeTab = 'clients'; render();
+        openClientHistory(cliB.key);
+        toast('Found client: ' + cliB.name);
+        return;
+      }
+      var prodByName = code.length >= 3 ? db.products.find(function(p){ return String(p.name||'').toUpperCase().indexOf(upper) !== -1; }) : null;
+      if (prodByName) {
+        addCart(prodByName.id); posSearch = '';
+        if (activeTab !== 'pos') goTab('pos'); else render();
+        toast('Scanned & added: ' + prodByName.name);
+        return;
+      }
+      toast('No client, order, or product matched "' + code + '".');
+      return;
+    }
+
+    if (target === 'pos') {
+      var prod = db.products.find(function(p){
+        return String(p.barcode||'').trim().toUpperCase() === upper ||
+               String(p.sku||'').trim().toUpperCase() === upper ||
+               String(p.id||'').trim().toUpperCase() === upper;
+      });
+      if (!prod) {
+        prod = db.products.find(function(p){ return String(p.name||'').toUpperCase().indexOf(upper) !== -1; });
+      }
+      if (prod) {
+        addCart(prod.id);
+        posSearch = '';
+        if (activeTab !== 'pos') goTab('pos'); else render();
+        toast('Scanned & added: ' + prod.name);
+      } else {
+        posSearch = code;
+        if (activeTab !== 'pos') goTab('pos'); else render();
+        toast('Scanned "' + code + '" — no exact barcode match, filtered search.');
+      }
+      return;
+    }
+
+    if (target === 'clients') {
+      var clients = aggregateClients();
+      var cli = parsedClientKey ? clients.find(function(c){ return c.key === parsedClientKey; }) : null;
+      if (!cli) {
+        var invNeedle = (parsedInv || code).toUpperCase().replace(/^#/, '');
+        var ordMatch = db.orders.find(function(o){
+          return String(o.invoiceNo||'').toUpperCase().replace(/^#/, '') === invNeedle;
+        });
+        if (ordMatch) {
+          var oKey = String(ordMatch.customerPhone||'').replace(/[^0-9+]/g,'') || String(ordMatch.customerName||'').trim().toLowerCase();
+          cli = clients.find(function(c){ return c.key === oKey; });
+        }
+      }
+      if (!cli && digitsOnly.length >= 6) {
+        cli = clients.find(function(c){ return String(c.phone||'').replace(/\D/g,'').indexOf(digitsOnly) !== -1 || digitsOnly.indexOf(String(c.phone||'').replace(/\D/g,'')) !== -1; });
+      }
+      if (!cli) {
+        var nameNeedle = (parsedName || code).toLowerCase();
+        cli = clients.find(function(c){ return String(c.name||'').toLowerCase().indexOf(nameNeedle) !== -1; });
+      }
+      if (cli) {
+        clientSearch = cli.name;
+        clientFilter = 'ALL';
+        activeTab = 'clients';
+        render();
+        openClientHistory(cli.key);
+        toast('Found client: ' + cli.name);
+      } else {
+        clientSearch = parsedPhone || parsedName || code;
+        clientFilter = 'ALL';
+        activeTab = 'clients';
+        render();
+        toast('Scanned "' + code + '" — filtered contacts.');
+      }
+      return;
+    }
+
+    // Orders
+    var oNeedle = (parsedInv || normInv).toUpperCase().replace(/^#/, '');
+    var foundOrd = db.orders.find(function(o){
+      return String(o.invoiceNo||'').toUpperCase().replace(/^#/, '') === oNeedle;
+    });
+    if (foundOrd) {
+      orderSearch = foundOrd.invoiceNo;
+      orderFilter = 'ALL';
+      activeTab = 'orders';
+      render();
+      openSlipModal(foundOrd.id, 'all');
+      toast('Opened order ' + foundOrd.invoiceNo);
+    } else {
+      orderSearch = parsedInv || code;
+      orderFilter = 'ALL';
+      activeTab = 'orders';
+      render();
+      toast('Scanned "' + code + '" — filtered orders.');
+    }
+  };
 
   // ============== CLIENTS AGGREGATION ==============
   function aggregateClients(){
@@ -1241,17 +1764,33 @@
     var pRate = calcPieceRate(draft, draft.m);
     var conv = computeCutConversion(draft.style, draft.measurementSystem, draft.m.length);
     var selPocket = pocketOptFor(draft.chestPocketModel);
-    var collarOpts = visibleCollarOptions().map(function(o){
-      return '<option value="'+esc(o.value)+'" '+(draft.collarType===o.value?'selected':'')+'>'+esc(o.label)+'</option>';
+    var visCollars = visibleCollarOptions();
+    var visPlackets = visiblePlacketOptions();
+    var collarRowHtml = visCollars.map(function(o){
+      var sel = draft.collarType === o.value;
+      return '<div class="v-card '+(sel?'active':'')+'" onclick="draft.collarType=\''+esc(o.value)+'\';render()">'+
+        '<div class="v-ico">'+collarSvg(o.shape, sel, 84, 46)+'</div>'+
+        '<div class="v-lbl">'+esc(o.label)+'</div>'+
+        (o.ar?'<div class="v-ar">'+esc(o.ar)+'</div>':'')+'</div>';
     }).join('');
-    var placketOpts = visiblePlacketOptions().map(function(o){
-      return '<option value="'+esc(o.value)+'" '+(draft.placketType===o.value?'selected':'')+'>'+esc(o.label)+'</option>';
+    var placketRowHtml = visPlackets.map(function(o){
+      var sel = draft.placketType === o.value;
+      return '<div class="v-card '+(sel?'active':'')+'" onclick="draft.placketType=\''+esc(o.value)+'\';render()">'+
+        '<div class="v-ico">'+placketSvg(o.shape, sel, 76, 46)+'</div>'+
+        '<div class="v-lbl">'+esc(o.label)+'</div>'+
+        (o.ar?'<div class="v-ar">'+esc(o.ar)+'</div>':'')+'</div>';
     }).join('');
-
+    var pocketRowHtml = CHEST_POCKET_MODELS.map(function(pm){
+      var sel = draft.chestPocketModel === pm.value;
+      return '<div class="v-card '+(sel?'active':'')+'" onclick="draft.chestPocketModel=\''+esc(pm.value)+'\';render()">'+
+        '<div class="v-ico">'+pocketSvg(pm.shape, 46, sel)+'</div>'+
+        '<div class="v-lbl">'+esc(pm.label)+'</div><div class="v-ar">'+esc(pm.ar)+'</div></div>';
+    }).join('');
     var pocketGridHtml = draft.showPocketPicker ? (
       '<div class="model-grid" style="margin-top:8px">'+CHEST_POCKET_MODELS.map(function(pm){
-        return '<div class="model-card '+(draft.chestPocketModel===pm.value?'active':'')+'" onclick="draft.chestPocketModel=\''+esc(pm.value)+'\';draft.showPocketPicker=false;render()">'+
-          '<div class="m-ico">'+pocketSvg(pm.shape,48)+'</div>'+
+        var sel = draft.chestPocketModel === pm.value;
+        return '<div class="model-card '+(sel?'active':'')+'" onclick="draft.chestPocketModel=\''+esc(pm.value)+'\';draft.showPocketPicker=false;render()">'+
+          '<div class="m-ico">'+pocketSvg(pm.shape,48,sel)+'</div>'+
           '<div class="m-lbl">'+esc(pm.label)+'</div><div class="m-ar">'+esc(pm.ar)+'</div></div>';
       }).join('')+'</div>'
     ) : '';
@@ -1301,20 +1840,21 @@
             '</div></div>'+
           '<div class="grid2">'+
             '<div><div class="lbl">Fabric</div><select class="field" onchange="draft.fabric=this.value">'+fabricOpts+'</select></div>'+
-            '<div><div class="lbl">Tailor <button type="button" class="btn-xs" style="border:1px solid var(--gold);background:var(--gold-soft);color:var(--gold-dark);margin-left:4px;cursor:pointer" onclick="draft.assignedTailor=pickFairTailor(draft.style,draft.m.length);render()">Auto</button></div><select class="field" onchange="draft.autoTailor=false;draft.assignedTailor=this.value">'+tailorOpts+'</select></div>'+
+            '<div><div class="lbl">Tailor <button type="button" class="btn-xs" style="border:1px solid var(--gold);background:var(--gold-soft);color:var(--gold-dark);margin-left:4px;cursor:pointer" onclick="draft.assignedTailor=pickFairTailor(draft.style,draft.m.length);render()">Auto</button></div><select id="tailorSelect" class="field" onchange="draft.autoTailor=false;draft.assignedTailor=this.value">'+tailorOpts+'</select></div>'+
           '</div>'+
           '<div><div class="lbl">Fabric Color · '+esc(draft.fabricColorName)+'</div><div class="pill-scroll">'+swatchBtns+'</div></div>'+
           (isKw ? (
-            '<div class="grid2">'+
-              '<div><div class="between"><span class="lbl" style="margin:0">Collar</span><button type="button" class="btn-xs" style="border:none;background:none;color:var(--gold-dark);cursor:pointer;font-weight:700" onclick="editModelList(\'collar\')">Edit</button></div><select class="field" onchange="draft.collarType=this.value">'+collarOpts+'</select></div>'+
-              '<div><div class="between"><span class="lbl" style="margin:0">Placket</span><button type="button" class="btn-xs" style="border:none;background:none;color:var(--gold-dark);cursor:pointer;font-weight:700" onclick="editModelList(\'placket\')">Edit</button></div><select class="field" onchange="draft.placketType=this.value">'+placketOpts+'</select></div>'+
-            '</div>'+
-            '<div class="pocket-badge" onclick="draft.showPocketPicker=!draft.showPocketPicker;render()" style="cursor:pointer">'+
-              '<div class="pb-ico">'+pocketSvg(selPocket.shape,48)+'</div>'+
-              '<div style="flex:1;min-width:0"><div style="font-size:9.5px;font-weight:800;color:var(--gold-dark)">CHEST POCKET · 16 MODELS (TAP TO CHANGE)</div>'+
-              '<div style="font-size:13px;font-weight:800">'+esc(selPocket.label)+'</div><div style="font-size:11px;color:#64748B">'+esc(selPocket.ar)+'</div></div>'+
-              '<span class="btn btn-sm">'+(draft.showPocketPicker?'Hide':'Pick')+'</span>'+
-            '</div>'+pocketGridHtml
+            '<div><div class="between" style="margin-bottom:4px"><span class="lbl" style="margin:0">Kuwaiti Collar Model · موديل الياقة</span><button type="button" class="btn-xs" style="border:none;background:none;color:var(--gold-dark);cursor:pointer;font-weight:700" onclick="editModelList(\'collar\')">Edit</button></div><div class="visual-row">'+collarRowHtml+'</div></div>'+
+            '<div><div class="between" style="margin-bottom:4px"><span class="lbl" style="margin:0">Front Chain / Placket · الأزرار / سحاب</span><button type="button" class="btn-xs" style="border:none;background:none;color:var(--gold-dark);cursor:pointer;font-weight:700" onclick="editModelList(\'placket\')">Edit</button></div><div class="visual-row">'+placketRowHtml+'</div></div>'+
+            '<div class="stack" style="gap:6px">'+
+              '<div class="pocket-badge" onclick="draft.showPocketPicker=!draft.showPocketPicker;render()" style="cursor:pointer">'+
+                '<div class="pb-ico">'+pocketSvg(selPocket.shape,48,false)+'</div>'+
+                '<div style="flex:1;min-width:0"><div style="font-size:9.5px;font-weight:800;color:var(--gold-dark)">CHEST POCKET · 16 MODELS · جيب الصدر</div>'+
+                '<div style="font-size:13px;font-weight:800">'+esc(selPocket.label)+'</div><div style="font-size:11px;color:#64748B">'+esc(selPocket.ar)+'</div></div>'+
+                '<span class="btn btn-sm">'+(draft.showPocketPicker?'Hide':'Grid')+'</span>'+
+              '</div>'+
+              (draft.showPocketPicker ? pocketGridHtml : '<div class="visual-row">'+pocketRowHtml+'</div>')+
+            '</div>'
           ) : '<div class="muted" style="padding:6px 10px;border-radius:10px;background:var(--surface-soft)">Arabic / Emirati: Collar &amp; Cuff hidden — use Tailoring Notes below if needed.</div>')+
           '<div class="row">'+
             '<button type="button" class="btn btn-sm" onclick="draft.showPocketPad=!draft.showPocketPad;render();if(draft.showPocketPad)setTimeout(initSketchPads,40)">'+(draft.pocketSketchStrokes.length?'✓ Pocket Drawing ('+draft.pocketSketchStrokes.length+')':'+ Pocket Draw')+'</button>'+
@@ -1332,7 +1872,7 @@
           '<button type="button" class="pill '+(draft.measurementSystem==='Arabic (عربي)'?'active':'')+'" onclick="draft.measurementSystem=\'Arabic (عربي)\';render()">Arabic <span class="ar">عربي</span></button>'+
           '<button type="button" class="pill '+(draft.measurementSystem==='Kuwaiti (كويتي)'?'active':'')+'" onclick="draft.measurementSystem=\'Kuwaiti (كويتي)\';render()">Kuwaiti <span class="ar">كويتي</span></button>'+
         '</div>'+
-        (conv.needed ? '<div style="margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;font-weight:700">⚠ '+esc(conv.summary)+' (Applied on Tailor KOT &amp; Print)</div>' : '')+
+        '<div id="cutConvBanner">'+(conv.needed ? '<div style="margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;font-weight:700">⚠ '+esc(conv.summary)+' (Applied on Tailor KOT &amp; Print)</div>' : '')+'</div>'+
         '<div class="grid4">'+mInputs+'</div>'+
         '<div style="margin-top:10px"><div class="lbl">Tailoring Notes</div><textarea class="field" rows="2" placeholder="Tarboosha, pocket, collar, or custom notes..." oninput="draft.notes=this.value">'+esc(draft.notes)+'</textarea></div>'+
       '</div>'+
@@ -1361,7 +1901,18 @@
   };
   window.onMeasureInput = function(k, v){
     draft.m[k] = v;
-    if (k==='length' && draft.autoTailor) draft.assignedTailor = pickFairTailor(draft.style, v);
+    if (k==='length') {
+      if (draft.autoTailor) {
+        draft.assignedTailor = pickFairTailor(draft.style, v);
+        var ts = document.getElementById('tailorSelect');
+        if (ts) ts.value = draft.assignedTailor;
+      }
+      var cb = document.getElementById('cutConvBanner');
+      if (cb) {
+        var cv = computeCutConversion(draft.style, draft.measurementSystem, v);
+        cb.innerHTML = cv.needed ? '<div style="margin-bottom:10px;padding:8px 10px;border-radius:10px;background:var(--amber-soft);color:var(--amber);font-size:11.5px;font-weight:700">⚠ '+esc(cv.summary)+' (Applied on Tailor KOT &amp; Print)</div>' : '';
+      }
+    }
   };
   window.setDraftStyle = function(st){
     var p = STYLES.find(function(x){ return x.value===st; }) || STYLES[0];
@@ -1526,22 +2077,117 @@
         '<div class="row" style="margin-top:9px">'+
           '<button class="btn btn-sm btn-gold" onclick="reorderFromOrder(\''+esc(c.last.id)+'\')">Same Size</button>'+
           '<button class="btn btn-sm" onclick="openClientHistory(\''+esc(c.key)+'\')">History</button>'+
+          '<button class="btn btn-sm btn-navy" onclick="openClientQrModal(\''+esc(c.key)+'\')">QR Code</button>'+
+          '<button class="btn btn-sm" onclick="saveCustomerContact(\''+esc(c.key)+'\')" title="Save as Name [Last Bill] to Phone Contacts">Save Contact</button>'+
           (c.phone?'<a class="btn btn-sm btn-wa" target="_blank" rel="noopener" href="'+esc(wa)+'">WhatsApp</a>':'')+
         '</div></div>';
     }).join('') || '<div class="card muted" style="text-align:center">No clients match.</div>';
 
     var fTabs = ['ALL','READY','PENDING','VIP']; if (showFin) fTabs.push('DUE');
-    return '<div class="page-head"><div><h1 class="page-title">Clients ('+all.length+')</h1><div class="page-sub">Directory, readiness &amp; quick repeat orders</div></div>'+
-      '<button class="btn btn-gold btn-sm" onclick="goTab(\'bespoke\')">+ New Order</button></div>'+
+    return '<div class="page-head"><div><h1 class="page-title">Clients ('+all.length+')</h1><div class="page-sub">Directory, customer QR pass, Caller Bill ID &amp; contacts</div></div>'+
+      '<div class="row" style="gap:6px"><button class="btn btn-sm" onclick="openCallerLookupModal()">Caller Bill</button><button class="btn btn-sm" onclick="exportAllContactsVcard()">Save All (.vcf)</button><button class="btn btn-gold btn-sm" onclick="goTab(\'bespoke\')">+ New Order</button></div></div>'+
       '<div class="kpi-grid">'+
         '<div class="kpi"><div class="kpi-lbl">Total Clients</div><div class="kpi-val">'+all.length+'</div></div>'+
         '<div class="kpi"><div class="kpi-lbl">Ready Pickup</div><div class="kpi-val" style="color:var(--green)">'+readyCnt+'</div></div>'+
         '<div class="kpi"><div class="kpi-lbl">In Process</div><div class="kpi-val" style="color:var(--gold-dark)">'+pendingCnt+'</div></div>'+
         (showFin?'<div class="kpi"><div class="kpi-lbl">Pending Balance</div><div class="kpi-val" style="color:var(--red)">'+esc(fmt0(totalDue))+'</div></div>':'<div class="kpi"><div class="kpi-lbl">VIP Clients</div><div class="kpi-val" style="color:var(--gold-dark)">'+vip+'</div></div>')+
       '</div>'+
-      '<div class="card stack"><input class="field" placeholder="Search client name or phone..." value="'+esc(clientSearch)+'" oninput="clientSearch=this.value;render()">'+
+      '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search client, phone, or scan QR/barcode..." value="'+esc(clientSearch)+'" oninput="clientSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'clients\')">'+
+      '<button type="button" class="btn btn-navy" onclick="openBarcodeScanner(\'clients\')" title="Scan Client QR / Barcode">'+ICONS.scan+'<span>Scan</span></button></div>'+
       '<div class="pill-scroll">'+fTabs.map(function(f){ return '<button class="pill '+(clientFilter===f?'active':'')+'" onclick="clientFilter=\''+f+'\';render()">'+(f==='DUE'?'Balance Due':f)+'</button>'; }).join('')+'</div></div>'+cards;
   }
+  function vcfEsc(s){ return String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/;/g,'\\;').replace(/,/g,'\\,'); }
+  function buildContactVcard(name, phone, lastInv, note){
+    var cleanName = String(name||'Customer').trim() || 'Customer';
+    var cleanInv = String(lastInv||'').trim();
+    var displayName = cleanInv ? (cleanName + ' [' + cleanInv + ']') : cleanName;
+    var billPart = cleanInv ? ('Last Bill: ' + cleanInv) : 'Customer';
+    var fullNote = [db.settings.name, billPart, String(note||'').trim()].filter(Boolean).join(' | ');
+    var lines = ['BEGIN:VCARD','VERSION:3.0','FN:'+vcfEsc(displayName),'N:'+vcfEsc(displayName)+';;;;'];
+    if (phone) lines.push('TEL;TYPE=CELL:'+String(phone).trim());
+    if (db.settings.name) lines.push('ORG:'+vcfEsc(db.settings.name));
+    lines.push('TITLE:'+vcfEsc(billPart));
+    lines.push('NOTE:'+vcfEsc(fullNote));
+    lines.push('END:VCARD');
+    return lines.join('\r\n');
+  }
+  function downloadVcardFile(filename, content){
+    try {
+      var blob = new Blob([content], { type:'text/vcard;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+    } catch(e){ toast('Could not export contact file'); }
+  }
+  window.saveCustomerContact = function(key){
+    var c = aggregateClients().find(function(x){ return x.key===key; }); if(!c) return;
+    var lastInv = (c.last && c.last.invoiceNo) ? c.last.invoiceNo : '';
+    var vcf = buildContactVcard(c.name, c.phone, lastInv, c.tier + (c.last&&c.last.status?' · '+c.last.status:''));
+    var safe = String(c.name||'client').replace(/[^A-Za-z0-9_-]/g,'_');
+    downloadVcardFile(safe + (lastInv?'_'+lastInv:'') + '.vcf', vcf);
+    toast('Saved vCard: ' + c.name + (lastInv?' ['+lastInv+']':'') + ' — tap to add to Contacts');
+  };
+  window.saveOrderContact = function(oid){
+    var o = db.orders.find(function(x){ return x.id===oid; }); if(!o) return;
+    var vcf = buildContactVcard(o.customerName, o.customerPhone, o.invoiceNo, o.status);
+    var safe = String(o.customerName||'client').replace(/[^A-Za-z0-9_-]/g,'_');
+    downloadVcardFile(safe + '_' + String(o.invoiceNo||'bill').replace(/[^A-Za-z0-9_-]/g,'') + '.vcf', vcf);
+    toast('Saved vCard: ' + o.customerName + ' [' + o.invoiceNo + ']');
+  };
+  window.exportAllContactsVcard = function(){
+    var all = aggregateClients();
+    if (!all.length) { toast('No customers to export yet.'); return; }
+    var vcf = all.map(function(c){
+      return buildContactVcard(c.name, c.phone, c.last?c.last.invoiceNo:'', c.tier + (c.last&&c.last.status?' · '+c.last.status:''));
+    }).join('\r\n');
+    downloadVcardFile('MY_STYLE_Contacts_With_Bills.vcf', vcf);
+    toast('Exported ' + all.length + ' contacts with Last Bill #');
+  };
+  window.openCallerLookupModal = function(){
+    openModal('<div class="between"><div class="card-title">Caller ID · Last Bill Popup</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+      '<div class="muted" style="margin:6px 0 8px">Save customers as <strong>Name [Last Bill #]</strong> via Save Contact / Save All (.vcf) so your iPhone/Android incoming call screen automatically shows their last bill!</div>'+
+      '<input class="field" id="callerLookupInp" placeholder="Enter caller phone number, name, or bill #..." oninput="renderCallerResults(this.value)">'+
+      '<div id="callerResultsBox" style="margin-top:8px"></div>', false);
+    renderCallerResults('');
+  };
+  window.renderCallerResults = function(raw){
+    var box = document.getElementById('callerResultsBox'); if (!box) return;
+    var q = String(raw||'').trim().toLowerCase(), qDigits = q.replace(/\D/g,'');
+    var showFin = canViewFinancials();
+    var all = aggregateClients();
+    var matches = !q ? all.slice(0,5) : all.filter(function(c){
+      var cd = String(c.phone||'').replace(/\D/g,'');
+      return (qDigits.length>=3 && cd.indexOf(qDigits)!==-1) || String(c.name||'').toLowerCase().indexOf(q)!==-1 || c.orders.some(function(o){ return String(o.invoiceNo||'').toLowerCase().indexOf(q)!==-1; });
+    }).slice(0,5);
+    box.innerHTML = matches.map(function(c){
+      var last = c.last;
+      return '<div class="card-flat" style="margin-top:8px;border:1.5px solid var(--gold)">'+
+        '<div class="between"><strong>'+esc(c.name)+'</strong><span class="mono" style="color:var(--gold-dark);font-weight:800">'+esc(last?last.invoiceNo:'—')+'</span></div>'+
+        '<div class="muted">'+esc(c.phone)+' · '+esc(last?last.status:'No order')+(showFin&&c.due>0.01?' · Due '+esc(fmt(c.due)):'')+'</div>'+
+        '<div class="row" style="margin-top:6px">'+(last?'<button class="btn btn-sm btn-navy" onclick="openSlipModal(\''+esc(last.id)+'\',\'all\')">Open Bill</button>':'')+
+        '<button class="btn btn-sm btn-gold" onclick="saveCustomerContact(\''+esc(c.key)+'\')">Save Contact</button></div></div>';
+    }).join('') || '<div class="muted" style="text-align:center;padding:12px">No matching customer found.</div>';
+  };
+  window.openClientQrModal = function(key){
+    var c = aggregateClients().find(function(x){ return x.key===key; }); if(!c) return;
+    var showFin = canViewFinancials();
+    var lastInv = (c.last && c.last.invoiceNo) ? c.last.invoiceNo : 'CLIENT';
+    var qrPayload = 'CLIENT:'+c.key+'|NAME:'+c.name+'|TEL:'+c.phone+'|INV:'+lastInv+'|SHOP:'+db.settings.name;
+    var barText = String(lastInv !== 'CLIENT' ? lastInv : (c.phone||'CLIENT')).replace(/[^A-Za-z0-9-]/g,'') || 'CLIENT';
+    var brandHdr = '<div class="row-nowrap" style="gap:9px;align-items:center"><div style="width:42px;height:42px;border:1px solid #CBD5E1;border-radius:8px;padding:3px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(34)+'</div><div><div style="font-family:var(--serif);font-size:15px;font-weight:800">'+esc(db.settings.name)+'</div><div style="font-size:9.5px;color:#9A742E;font-weight:700">CUSTOMER QR PASS · بطاقة العميل</div></div></div>';
+    var cardHtml = '<div class="slip" style="text-align:center"><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">'+esc(c.tier.toUpperCase())+'</span></div><hr>'+
+      '<div style="font-size:18px;font-weight:800">'+esc(c.name)+'</div>'+
+      '<div class="mono" style="font-size:12px;color:#475569">'+esc(c.phone)+'</div>'+
+      '<div style="font-size:11px;font-weight:700;color:#9A742E;margin:4px 0 10px">'+c.orders.length+' ORDERS'+(showFin&&c.due>0.01?' · DUE '+esc(fmt(c.due)):'')+'</div>'+
+      '<div style="display:inline-block;padding:10px;background:#fff;border:1.5px solid #C5A059;border-radius:14px">'+qrSvg(qrPayload,176)+'</div>'+
+      '<div style="margin-top:10px">'+barcodeSvg(barText)+'</div>'+
+      '<div style="font-size:10px;color:#64748B;margin-top:6px">Scan in Clients, POS, or Orders to open profile immediately</div></div>';
+    openModal('<div class="no-print"><div class="between"><div class="card-title">Customer QR · '+esc(c.name)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+      '<div class="grid2" style="margin-top:8px"><button type="button" class="btn btn-gold" onclick="printSlipNow(\'QR_'+esc(c.name)+'\')">Print / Save PDF</button><button type="button" class="btn" onclick="downloadSlipHtml(\'QR_'+esc(c.name)+'\')">Download QR</button></div></div>'+
+      '<div id="printableSlipArea">'+cardHtml+'</div>', true);
+  };
   window.openClientHistory = function(key){
     var c=aggregateClients().find(function(x){ return x.key===key; }); if(!c) return;
     var showFin = canViewFinancials();
@@ -1550,7 +2196,7 @@
         '<div class="muted">'+(o.createdAtIso||'').slice(0,10)+' · '+orderPieces(o)+' pcs'+(showFin?' · '+esc(fmt(o.totalAmount)):' · Due '+esc(o.deliveryDate||''))+'</div>'+
         '<div class="row" style="margin-top:6px"><button class="btn btn-sm" onclick="openSlipModal(\''+esc(o.id)+'\',\'all\')">Print</button><button class="btn btn-sm btn-gold" onclick="reorderFromOrder(\''+esc(o.id)+'\')">Reorder</button></div></div>';
     }).join('');
-    openModal('<div class="between"><div class="card-title">'+esc(c.name)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div><div class="muted">'+esc(c.phone)+' · '+c.orders.length+' orders'+(showFin?' · Spent '+esc(fmt(c.spent)):'')+'</div>'+rows, false);
+    openModal('<div class="between"><div class="card-title">'+esc(c.name)+'</div><div class="row" style="gap:6px"><button class="btn btn-sm" onclick="saveCustomerContact(\''+esc(c.key)+'\')">Save Contact</button><button class="btn btn-sm btn-navy" onclick="openClientQrModal(\''+esc(c.key)+'\')">QR Code</button><button class="btn btn-sm" onclick="closeModal()">Close</button></div></div><div class="muted">'+esc(c.phone)+' · '+c.orders.length+' orders'+(showFin?' · Spent '+esc(fmt(c.spent)):'')+'</div>'+rows, false);
   };
 
   // ============== SCREEN 3: POS REGISTER (WITH DISCOUNT + CANCEL & REFUND) ==============
@@ -1572,7 +2218,8 @@
 
     return '<div class="page-head"><div><h1 class="page-title">POS Register</h1><div class="page-sub">Discounts (AED/%), retail bills, Cancel &amp; Refund</div></div>'+
       '<div class="row" style="gap:6px"><button class="btn btn-sm" onclick="openPosHistory()">Bills ('+db.retailSales.length+')</button><button class="btn btn-sm" onclick="promptNewCat()">+ Cat</button></div></div>'+
-      '<div class="card stack"><input class="field" placeholder="Search product, SKU, or barcode..." value="'+esc(posSearch)+'" oninput="posSearch=this.value;render()"><div class="pill-scroll">'+catPills+'</div></div>'+
+      '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search product, SKU, or scan barcode..." value="'+esc(posSearch)+'" oninput="posSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'pos\')">'+
+      '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'pos\')" title="Scan Product Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div><div class="pill-scroll">'+catPills+'</div></div>'+
       '<div class="pos-grid" style="padding-bottom:76px">'+cards+'</div>';
   }
   function posCartTotals(){
@@ -1619,13 +2266,39 @@
       var prod = db.products.find(function(p){ return p.id===line.productId; });
       if (prod) prod.stock = Math.max(0, (Number(prod.stock)||0)-line.qty);
     });
-    db.retailSales.unshift({
+    var newSale = {
       id:'pos-'+Date.now(), billNo:billNo, customerName:'Walk-in Client', customerPhone:'',
       staffName:activeUser().name, dateIso:new Date().toISOString(), items:cart.slice(),
       subtotal:t.sub, discountType:t.disc>0?posDiscountType:'', discountValue:t.disc>0?posDiscountValue:0, discountAmount:t.disc,
       totalAmount:t.total, vatAmount:t.vat, paymentMode:mode, status:'Paid', refundReason:''
-    });
-    cart=[]; posDiscountValue=0; save(); closeModal(); render(); toast('POS Bill '+billNo+' saved ('+mode+')');
+    };
+    db.retailSales.unshift(newSale);
+    cart=[]; posDiscountValue=0; save(); render(); toast('POS Bill '+billNo+' saved ('+mode+')');
+    openPosSlipModal(newSale.id);
+  };
+  window.openPosSlipModal = function(saleId){
+    var s = db.retailSales.find(function(x){ return x.id===saleId; }); if(!s) return;
+    var barText = String(s.billNo||'POS-501').replace(/[^A-Za-z0-9-]/g,'') || 'POS-501';
+    var qrText = db.settings.name+'|'+s.billNo+'|'+s.customerName+'|'+(s.customerPhone||'')+'|TOTAL:'+Number(s.totalAmount||0).toFixed(2);
+    var brandHdr = '<div class="row-nowrap" style="gap:9px;align-items:center"><div style="width:42px;height:42px;border:1px solid #CBD5E1;border-radius:8px;padding:3px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(34)+'</div><div><div style="font-family:var(--serif);font-size:16px;font-weight:800">'+esc(db.settings.name)+'</div><div style="font-size:10px;color:#475569">TRN: '+esc(db.settings.trn)+' · '+esc(db.settings.phone)+'</div></div></div>';
+    var itemRows = (s.items||[]).map(function(i){
+      var lineTot = (Number(i.price)||0)*(Number(i.qty)||1);
+      return '<div class="between" style="font-size:12px;margin:4px 0"><span>'+esc(i.name)+' ×'+i.qty+'</span><strong class="mono">'+esc(fmt(lineTot))+'</strong></div>';
+    }).join('');
+    var isClosed = s.status==='Cancelled'||s.status==='Refunded';
+    var slipHtml = '<div class="slip"><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">TAX INVOICE · POS</span></div><hr>'+
+      '<div class="between"><div><strong>'+esc(s.customerName||'Walk-in Client')+'</strong>'+(s.customerPhone?'<div style="font-size:11px;color:#475569">'+esc(s.customerPhone)+'</div>':'')+'</div>'+
+      '<div style="text-align:right"><strong class="mono">'+esc(s.billNo)+'</strong><div style="font-size:11px;color:#475569">'+(s.dateIso||'').slice(0,10)+' · '+esc(s.paymentMode)+'</div></div></div><hr>'+
+      itemRows+'<hr>'+
+      (s.discountAmount>0?'<div class="between" style="font-family:var(--mono);font-size:11.5px;color:#059669"><span>Discount ('+esc(discountTag(s.discountType,s.discountValue))+')</span><strong>-'+esc(fmt(s.discountAmount))+'</strong></div>':'')+
+      '<div class="between" style="font-family:var(--mono);font-size:11.5px;color:#475569"><span>VAT 5% (incl.)</span><strong>'+esc(fmt(s.vatAmount))+'</strong></div>'+
+      '<div class="between" style="font-family:var(--mono);font-size:14px;margin-top:4px"><span>TOTAL PAID</span><strong>'+esc(fmt(s.totalAmount))+'</strong></div>'+
+      (isClosed?'<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:#FEF2F2;color:#DC2626;font-size:11.5px;font-weight:700">'+esc(s.status)+(s.refundReason?' — '+esc(s.refundReason):'')+'</div>':'')+
+      '<div class="codes-row">'+qrSvg(qrText,84)+barcodeSvg(barText)+'</div>'+
+      '<div style="text-align:center;font-size:10px;color:#64748B;margin-top:8px">Thank you for shopping with '+esc(db.settings.name)+'</div></div>';
+    openModal('<div class="no-print"><div class="between"><div class="card-title">POS Bill · '+esc(s.billNo)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+      '<div class="grid2" style="margin-top:8px"><button type="button" class="btn btn-gold" onclick="printSlipNow(\''+esc(s.billNo)+'\')">Print / Save PDF</button><button type="button" class="btn" onclick="downloadSlipHtml(\''+esc(s.billNo)+'\')">Download Bill</button></div></div>'+
+      '<div id="printableSlipArea">'+slipHtml+'</div>', true);
   };
   window.openPosHistory = function(){
     var rows = db.retailSales.map(function(s){
@@ -1633,8 +2306,9 @@
       var itemsTxt = (s.items||[]).map(function(i){ return esc(i.name)+' ×'+i.qty; }).join(', ');
       return '<div class="card-flat" style="margin-top:8px"><div class="between"><strong class="mono">'+esc(s.billNo)+'</strong><span class="badge '+(isClosed?'b-red':'b-green')+'">'+esc(s.status)+'</span></div>'+
         '<div class="muted">'+(s.dateIso||'').slice(0,10)+' · '+esc(s.paymentMode)+' · '+itemsTxt+'</div>'+
-        '<div class="between" style="margin-top:6px"><strong class="mono">'+esc(fmt(s.totalAmount))+(s.discountAmount>0?' <span style="font-size:10px;color:var(--green)">(Disc -'+esc(fmt(s.discountAmount))+')</span>':'')+'</strong>'+
-        (!isClosed?'<div class="row" style="gap:5px"><button class="btn btn-xs btn-amber" onclick="cancelOrRefundPos(\''+esc(s.id)+'\',\'Cancelled\')">Cancel</button><button class="btn btn-xs btn-red" onclick="cancelOrRefundPos(\''+esc(s.id)+'\',\'Refunded\')">Refund</button></div>':'<span class="muted" style="color:var(--red)">'+esc(s.refundReason||s.status)+'</span>')+
+        '<div class="between" style="margin-top:6px;gap:6px"><strong class="mono">'+esc(fmt(s.totalAmount))+(s.discountAmount>0?' <span style="font-size:10px;color:var(--green)">(Disc -'+esc(fmt(s.discountAmount))+')</span>':'')+'</strong>'+
+        '<div class="row" style="gap:5px"><button class="btn btn-xs btn-navy" onclick="openPosSlipModal(\''+esc(s.id)+'\')">Print</button>'+
+        (!isClosed?'<button class="btn btn-xs btn-amber" onclick="cancelOrRefundPos(\''+esc(s.id)+'\',\'Cancelled\')">Cancel</button><button class="btn btn-xs btn-red" onclick="cancelOrRefundPos(\''+esc(s.id)+'\',\'Refunded\')">Refund</button>':'<span class="muted" style="color:var(--red)">'+esc(s.refundReason||s.status)+'</span>')+'</div>'+
         '</div></div>';
     }).join('') || '<div class="muted" style="margin-top:10px">No POS bills yet.</div>';
     openModal('<div class="between"><div class="card-title">POS Bills History</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+rows, false);
@@ -1711,6 +2385,7 @@
         (isClosed?'<div style="margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--red-soft);color:var(--red);font-size:11.5px;font-weight:700">'+esc(o.status)+(o.refundAmount>0?' · '+esc(fmt(o.refundAmount)):'')+(o.refundReason?' — '+esc(o.refundReason):'')+'</div>':'')+
         '<div class="row" style="margin-top:9px">'+
           '<button class="btn btn-sm btn-navy" onclick="openSlipModal(\''+esc(o.id)+'\',\'all\')">3-in-1 Print</button>'+
+          '<button class="btn btn-sm" onclick="saveOrderContact(\''+esc(o.id)+'\')" title="Save as Name [Last Bill #]">Save Contact</button>'+
           '<button class="btn btn-sm" onclick="reorderFromOrder(\''+esc(o.id)+'\')">Reorder</button>'+
           (o.status==='Ready for Dispatch'?'<button class="btn btn-sm btn-wa" onclick="sendReminder(\''+esc(o.id)+'\',\''+esc(toUaeWa(o.customerPhone,waMsg))+'\')">Remind</button>':'')+
           (!isClosed&&o.status!=='Ready for Dispatch'&&o.status!=='Delivered'?'<button class="btn btn-sm btn-gold" onclick="setOrderStatus(\''+esc(o.id)+'\',\'Ready for Dispatch\')">Ready</button>':'')+
@@ -1726,7 +2401,8 @@
       '<div class="card stack">'+
         '<div class="row" style="justify-content:space-between"><span class="lbl" style="margin:0">Reminder Interval</span>'+
         '<div class="row" style="gap:5px">'+[3,7,14].map(function(d){ return '<button class="btn btn-xs '+((db.settings.reminderIntervalDays||7)===d?'btn-navy':'')+'" onclick="db.settings.reminderIntervalDays='+d+';save();render()">'+d+'d</button>'; }).join('')+'</div></div>'+
-        '<input class="field" placeholder="Search invoice, customer, phone, tailor..." value="'+esc(orderSearch)+'" oninput="orderSearch=this.value;render()">'+
+        '<div class="scan-row"><input class="field" placeholder="Search invoice, customer, phone, or scan..." value="'+esc(orderSearch)+'" oninput="orderSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'orders\')">'+
+        '<button type="button" class="btn btn-navy" onclick="openBarcodeScanner(\'orders\')" title="Scan Invoice QR / Barcode">'+ICONS.scan+'<span>Scan</span></button></div>'+
         '<div class="pill-scroll">'+filters.map(function(f){ return '<button class="pill '+(orderFilter===f.k?'active':'')+'" onclick="orderFilter=\''+f.k+'\';render()">'+esc(f.l)+'</button>'; }).join('')+'</div>'+
       '</div>'+cards;
   }
@@ -1843,7 +2519,13 @@
         }
         var pocketHtml = isKuwaitiStyle(sp.style) ? (function(){
           var opt = pocketOptFor(sp.chestPocketModel);
-          return '<div class="pocket-badge"><div class="pb-ico">'+pocketSvg(opt.shape,46)+'</div><div><div style="font-size:9px;font-weight:800;color:var(--gold-dark)">CHEST POCKET · جيب الصدر</div><div style="font-size:12.5px;font-weight:800">'+esc(opt.label)+'</div><div style="font-size:10.5px;color:#64748B">'+esc(opt.ar)+'</div></div></div>';
+          var cOpt = collarOptFor(sp.collarType);
+          var plOpt = placketOptFor(sp.placketType);
+          return '<div class="kw-spec-strip">'+
+            '<div class="kw-spec-mini"><div class="k-tag">Collar · الياقة</div><div class="k-ico">'+collarSvg(cOpt.shape,false,74,40)+'</div><div class="k-lbl">'+esc(cOpt.label)+'</div></div>'+
+            '<div class="kw-spec-mini"><div class="k-tag">Placket · الأزرار</div><div class="k-ico">'+placketSvg(plOpt.shape,false,68,40)+'</div><div class="k-lbl">'+esc(plOpt.label)+'</div></div>'+
+            '<div class="kw-spec-mini"><div class="k-tag">Pocket · الجيب</div><div class="k-ico">'+pocketSvg(opt.shape,38,false)+'</div><div class="k-lbl">'+esc(opt.label)+'</div></div>'+
+          '</div>';
         })() : '';
         cards.push('<div class="card piece-card"><div class="piece-head">'+
           '<div class="row-nowrap"><span class="piece-idx">'+(idx+1)+'</span><div><div class="piece-name mono" style="font-size:13.5px">'+esc(o.invoiceNo)+' · '+esc(sp.style||'')+'</div><div style="font-size:10.5px;color:var(--gold-light)">'+esc(shortTailor(nm))+' · '+doneNums.length+'/'+qty+' Done · Due '+esc(o.deliveryDate||'')+'</div></div></div>'+
@@ -2045,13 +2727,20 @@
     var o=db.orders.find(function(x){ return x.id===oid; }); if(!o) return;
     var mode=tab||'all', pcs=orderPieces(o), paid=(Number(o.advancePaid)||0)+(Number(o.balancePaid)||0), due=orderDue(o);
     var it=(o.items&&o.items[0])||{spec:{},measurements:{}}, sp=it.spec||{}, m=it.measurements||{};
-    var qrText = db.settings.name+'|'+o.invoiceNo+'|'+o.customerName+'|'+o.customerPhone+'|PCS:'+pcs+'|BAL:'+due.toFixed(2);
+    var qrText = 'INV:'+o.invoiceNo+'|NAME:'+o.customerName+'|TEL:'+o.customerPhone+'|PCS:'+pcs+'|BAL:'+due.toFixed(2);
     var barText = String(o.invoiceNo||'K-1001').replace(/[^A-Za-z0-9-]/g,'') || 'K-1001';
     var brandHdr = '<div class="row-nowrap" style="gap:9px;align-items:center"><div style="width:42px;height:42px;border:1px solid #CBD5E1;border-radius:8px;padding:3px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(34)+'</div><div><div style="font-family:var(--serif);font-size:16px;font-weight:800">'+esc(db.settings.name)+'</div><div style="font-size:10px;color:#475569">TRN: '+esc(db.settings.trn)+' · '+esc(db.settings.phone)+'</div></div></div>';
 
+    var pOpt = pocketOptFor(sp.chestPocketModel);
+    var cOpt = collarOptFor(sp.collarType);
+    var plOpt = placketOptFor(sp.placketType);
+    var showPocketOnAll = isKuwaitiStyle(sp.style) || (sp.chestPocketModel && String(sp.chestPocketModel).toLowerCase() !== 'none');
+    var pocketMiniHtml = showPocketOnAll
+      ? '<div class="pocket-badge" style="margin-top:8px;padding:7px 10px;border:1.2px solid #C5A059"><div class="pb-ico" style="width:58px;height:58px">'+pocketSvg(pOpt.shape,50,false)+'</div><div><div style="font-size:8.5px;font-weight:800;color:#9A742E">POCKET · جيب الصدر</div><div style="font-size:12.5px;font-weight:800;color:#0F172A">'+esc(pOpt.label)+'</div><div style="font-size:10.5px;color:#475569">'+esc(pOpt.ar)+'</div></div></div>'
+      : '';
     var invHtml = '<div class="slip"><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">INVOICE · A4</span></div><hr>'+
       '<div class="between"><div><strong>'+esc(o.customerName)+'</strong><div style="font-size:11px;color:#475569">'+esc(o.customerPhone)+'</div></div><div style="text-align:right"><strong class="mono">'+esc(o.invoiceNo)+'</strong><div style="font-size:11px;color:#475569">Due '+esc(o.deliveryDate||'')+'</div></div></div>'+
-      '<div style="margin-top:8px;font-size:12px">'+pcs+' PCS · '+esc(sp.style||'')+' · '+esc(sp.finishStyle||'')+' · '+esc(sp.fabric||'')+'</div><hr>'+
+      '<div style="margin-top:8px;font-size:12px">'+pcs+' PCS · '+esc(sp.style||'')+' · '+esc(sp.finishStyle||'')+' · '+esc(sp.fabric||'')+'</div>'+pocketMiniHtml+'<hr>'+
       (o.discountAmount>0?'<div class="between" style="font-family:var(--mono);font-size:11.5px;color:#059669"><span>Discount ('+esc(discountTag(o.discountType,o.discountValue))+')</span><strong>-'+esc(fmt(o.discountAmount))+'</strong></div>':'')+
       '<div class="between" style="font-family:var(--mono);font-size:12px"><span>Total (incl. 5% VAT '+esc(fmt(o.vatAmount))+')</span><strong>'+esc(fmt(o.totalAmount))+'</strong></div>'+
       '<div class="between" style="font-family:var(--mono);font-size:12px;color:#059669"><span>Paid</span><strong>'+esc(fmt(paid))+'</strong></div>'+
@@ -2061,30 +2750,110 @@
     var delHtml = '<div class="slip"><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">DELIVERY · A4</span></div><hr>'+
       '<div class="grid2" style="font-size:13px"><div><div style="font-size:10px;color:#64748B;font-weight:700">CUSTOMER</div><strong>'+esc(o.customerName)+'</strong></div><div><div style="font-size:10px;color:#64748B;font-weight:700">PHONE</div><strong class="mono">'+esc(o.customerPhone)+'</strong></div>'+
       '<div><div style="font-size:10px;color:#64748B;font-weight:700">PIECES</div><strong class="mono" style="font-size:17px">'+pcs+' PCS</strong></div><div><div style="font-size:10px;color:#64748B;font-weight:700">BALANCE DUE</div><strong class="mono" style="font-size:16px;color:'+(due>0.01?'#DC2626':'#059669')+'">'+(due<=0.01?'PAID':esc(fmt(due)))+'</strong></div></div>'+
+      pocketMiniHtml+
+      (sp.pocketSketchStrokes&&sp.pocketSketchStrokes.length?'<div style="margin-top:6px">'+sketchStrokesSvg(sp.pocketSketchStrokes,true,260,105)+'</div>':'')+
       '<div class="codes-row">'+qrSvg(qrText,120)+'<div style="flex:1;text-align:center">'+barcodeSvg(barText)+'</div></div></div>';
 
     var kConv = computeCutConversion(sp.style, sp.measurementSystem||'Arabic (عربي)', m.length);
     var kLenTxt = (kConv.needed&&kConv.cutStr) ? (kConv.cutStr+' (Orig '+(m.length||'-')+')') : (m.length||'-');
-    var pOpt = pocketOptFor(sp.chestPocketModel);
-    var kotHtml = '<div class="slip"><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">KOT · A3</span></div><hr>'+
+    var showPocketOnKot = showPocketOnAll;
+    var kotHtml = '<div class="slip"><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">TAILOR KOT · A3</span></div><hr>'+
       '<div style="font-size:12.5px"><strong class="mono">'+esc(o.invoiceNo)+'</strong> · '+esc(sp.style||'')+' · '+esc(sp.finishStyle||'')+' · '+pcs+' PCS · Tailor: <strong>'+esc(sp.assignedTailor||'Unassigned')+'</strong></div>'+
       (canViewTailorWages()?'<div style="font-size:11px;color:#9A742E;font-weight:700;margin-top:3px">Rate: '+esc(fmt(calcPieceRate(sp,m).total))+'/pc</div>':'')+
-      (isKuwaitiStyle(sp.style)?'<div class="pocket-badge" style="margin-top:8px"><div class="pb-ico">'+pocketSvg(pOpt.shape,48)+'</div><div><div style="font-size:9px;font-weight:800;color:#9A742E">CHEST POCKET · جيب الصدر</div><strong>'+esc(pOpt.label)+'</strong><div style="font-size:10.5px;color:#64748B">'+esc(pOpt.ar)+' · Collar: '+esc(sp.collarType||'')+' · Placket: '+esc(sp.placketType||'')+'</div></div></div>':'')+
+      (isKuwaitiStyle(sp.style)?'<div class="kw-spec-strip" style="margin-top:8px">'+
+        '<div class="kw-spec-mini"><div class="k-tag">Collar · الياقة</div><div class="k-ico">'+collarSvg(cOpt.shape,false,76,42)+'</div><div class="k-lbl">'+esc(cOpt.label)+'</div></div>'+
+        '<div class="kw-spec-mini"><div class="k-tag">Placket · الأزرار</div><div class="k-ico">'+placketSvg(plOpt.shape,false,70,42)+'</div><div class="k-lbl">'+esc(plOpt.label)+'</div></div>'+
+        '<div class="kw-spec-mini"><div class="k-tag">Pocket · جيب الصدر</div><div class="k-ico">'+pocketSvg(pOpt.shape,42,false)+'</div><div class="k-lbl">'+esc(pOpt.label)+'</div></div>'+
+      '</div>':'')+
+      (showPocketOnKot?'<div class="pocket-badge" style="margin-top:8px;border:1.5px solid #C5A059"><div class="pb-ico" style="width:82px;height:82px">'+pocketSvg(pOpt.shape,72,false)+'</div><div><div style="font-size:9.5px;font-weight:800;color:#9A742E">TAILOR POCKET DIAGRAM · جيب الصدر</div><div style="font-size:14px;font-weight:800;color:#0F172A">'+esc(pOpt.label)+'</div><div style="font-size:11.5px;color:#475569">'+esc(pOpt.ar)+' · '+esc(sp.chestPocketModel||pOpt.value)+'</div></div></div>':'')+
       (kConv.needed?'<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:#FEF2F2;border:1px solid #DC2626;color:#991B1B;font-size:11.5px;font-weight:700">⚠ '+esc(kConv.summary)+'</div>':'')+
       '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;font-family:var(--mono);font-size:11px">'+
         PRIMARY_MEASUREMENTS.map(function(f){ return '<div>'+f.idx+'. '+esc(f.label.replace(' (opt)',''))+': <strong>'+esc(f.key==='length'?kLenTxt:(m[f.key]||'-'))+'</strong></div>'; }).join('')+
       '</div>'+
-      (sp.pocketSketchStrokes&&sp.pocketSketchStrokes.length?'<div style="margin-top:8px"><div style="font-size:10px;font-weight:700;color:#9A742E">Extra Pocket Drawing:</div>'+sketchStrokesSvg(sp.pocketSketchStrokes,true,300,115)+(sp.pocketSketchNote?'<div style="font-size:11px">'+esc(sp.pocketSketchNote)+'</div>':'')+'</div>':'')+
-      (sp.sketchStrokes&&sp.sketchStrokes.length?'<div style="margin-top:8px"><div style="font-size:10px;font-weight:700;color:#9A742E">Collar / Front Drawing:</div>'+sketchStrokesSvg(sp.sketchStrokes,false,300,115)+'</div>':'')+
-      (o.notes?'<div style="margin-top:8px;font-size:11.5px;background:#FBF6EA;padding:6px 8px;border-radius:6px">Note: '+esc(o.notes)+'</div>':'')+'</div>';
+      (sp.pocketSketchStrokes&&sp.pocketSketchStrokes.length?'<div style="margin-top:8px"><div style="font-size:10px;font-weight:700;color:#9A742E">Extra Pocket Drawing · رسم الجيب:</div>'+sketchStrokesSvg(sp.pocketSketchStrokes,true,300,125)+(sp.pocketSketchNote?'<div style="font-size:11px">'+esc(sp.pocketSketchNote)+'</div>':'')+'</div>':'')+
+      (sp.sketchStrokes&&sp.sketchStrokes.length?'<div style="margin-top:8px"><div style="font-size:10px;font-weight:700;color:#9A742E">Collar / Front Drawing:</div>'+sketchStrokesSvg(sp.sketchStrokes,false,300,120)+'</div>':'')+
+      (o.notes?'<div style="margin-top:8px;font-size:11.5px;background:#FBF6EA;padding:6px 8px;border-radius:6px">Note: '+esc(o.notes)+'</div>':'')+
+      '<div class="codes-row">'+qrSvg(qrText,84)+barcodeSvg(barText)+'</div></div>';
 
     var tabBtns = [['all','All 3'],['inv','Invoice A4'],['del','Delivery A4'],['kot','Tailor A3']].map(function(p){
       return '<button class="pill '+(mode===p[0]?'active':'')+'" onclick="openSlipModal(\''+esc(o.id)+'\',\''+p[0]+'\')">'+p[1]+'</button>';
     }).join('');
     openModal('<div class="no-print"><div class="between"><div class="card-title">3-in-1 Print · '+esc(o.invoiceNo)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
       '<div class="pill-scroll" style="margin-top:8px">'+tabBtns+'</div>'+
-      '<button class="btn btn-gold" style="width:100%;margin-top:8px" onclick="window.print()">Print / Save PDF</button></div>'+
-      (mode==='inv'?invHtml:(mode==='del'?delHtml:(mode==='kot'?kotHtml:(invHtml+delHtml+kotHtml)))), true);
+      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1" onclick="printSlipNow(\''+esc(o.invoiceNo)+'\')">Print / Save PDF</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(o.invoiceNo)+'\')">Download Bill</button><button type="button" class="btn btn-navy" onclick="saveOrderContact(\''+esc(o.id)+'\')" title="Save as Name [Last Bill #]">Save Contact</button></div></div>'+
+      '<div id="printableSlipArea">'+(mode==='inv'?invHtml:(mode==='del'?delHtml:(mode==='kot'?kotHtml:(invHtml+delHtml+kotHtml))))+'</div>', true);
+  };
+
+  function buildPrintableDoc(title, innerHtml){
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
+      '<title>'+esc(db.settings.name+' — '+(title||'Bill'))+'</title>'+
+      '<style>'+
+      '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+      'body{margin:0;padding:12px;background:#fff;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.4}'+
+      '.slip{background:#fff;color:#0F172A;border:1.5px solid #0F172A;border-radius:12px;padding:14px;margin-bottom:14px;break-inside:avoid;page-break-inside:avoid}'+
+      '.slip hr{border:none;border-top:1px dashed #94A3B8;margin:9px 0}'+
+      '.slip-hdr,.between{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}'+
+      '.row-nowrap{display:flex;align-items:center;gap:8px}'+
+      '.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}'+
+      '.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}'+
+      '.slip-badge{background:#0F172A;color:#E7CFA0;font-size:10px;font-weight:800;padding:3px 9px;border-radius:6px}'+
+      '.codes-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px;padding-top:10px;border-top:1px dashed #CBD5E1;flex-wrap:wrap}'+
+      '.kw-spec-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}'+
+      '.kw-spec-mini{background:#FAF8F3;border:1px solid #D9D1C0;border-radius:10px;padding:6px;text-align:center;color:#0F172A;display:flex;flex-direction:column;align-items:center;gap:3px}'+
+      '.kw-spec-mini .k-tag{font-size:8.5px;font-weight:800;color:#9A742E;text-transform:uppercase}'+
+      '.kw-spec-mini .k-ico{width:100%;height:46px;border-radius:7px;background:#fff;border:1px solid #E2E8F0;display:flex;align-items:center;justify-content:center}'+
+      '.kw-spec-mini .k-lbl{font-size:9.5px;font-weight:800}'+
+      '.pocket-badge{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;background:#FAF8F3;border:1.5px solid #C5A059;color:#0F172A}'+
+      '.pocket-badge .pb-ico{width:82px;height:82px;border-radius:10px;background:#fff;border:1px solid #E2E8F0;flex-shrink:0;display:flex;align-items:center;justify-content:center}'+
+      '.no-print{margin-bottom:10px;text-align:right}'+
+      '@media print{body{padding:0}.no-print{display:none!important}.slip{margin-bottom:10px}}'+
+      '</style></head><body>'+
+      '<div class="no-print"><button onclick="window.print()" style="background:#0F172A;color:#E7CFA0;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">Print / Save PDF</button></div>'+
+      innerHtml+'</body></html>';
+  }
+
+  window.printSlipNow = function(title){
+    var area = document.getElementById('printableSlipArea');
+    if (!area) { try { window.print(); } catch(e){ toast('Printing not supported here — tap Download Bill.'); } return; }
+    var docHtml = buildPrintableDoc(title, area.innerHTML);
+    try {
+      var old = document.getElementById('atelierPrintFrame');
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var iframe = document.createElement('iframe');
+      iframe.id = 'atelierPrintFrame';
+      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+      document.body.appendChild(iframe);
+      var idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+      if (!idoc) throw new Error('no iframe doc');
+      idoc.open(); idoc.write(docHtml); idoc.close();
+      setTimeout(function(){
+        try {
+          if (iframe.contentWindow) {
+            iframe.contentWindow.focus();
+            iframe.contentWindow.print();
+          } else {
+            window.print();
+          }
+        } catch(err) {
+          try { window.print(); } catch(e2){ toast('Use Download Bill button to print/save PDF.'); }
+        }
+      }, 220);
+    } catch(e) {
+      try { window.print(); } catch(e2){ toast('Use Download Bill button to print/save PDF.'); }
+    }
+  };
+
+  window.downloadSlipHtml = function(title){
+    var area = document.getElementById('printableSlipArea');
+    if (!area) return;
+    var safe = String(title||'Bill').replace(/[^A-Za-z0-9_-]/g,'');
+    var docHtml = buildPrintableDoc(title, area.innerHTML);
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([docHtml], { type:'text/html;charset=utf-8' }));
+    a.download = 'MY_STYLE_' + (safe || 'Bill') + '.html';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); }, 250);
+    toast('Printable bill downloaded — open & print/Save PDF!');
   };
 
   // ============== EXPORTS & PIN LOCK ==============
@@ -2170,7 +2939,6 @@
 
   render();
   if (db.settings.pinLockEnabled) lockScreen();
-})();
 </script>
 </body>
 </html>

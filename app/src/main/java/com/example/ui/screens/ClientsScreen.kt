@@ -22,8 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.ContactPhone
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -36,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,10 +57,18 @@ import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
 import com.example.data.BespokeOrder
 import com.example.data.CustomerSummary
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import com.example.ui.components.AtelierCard
+import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.StatusPill
 import com.example.ui.components.dialPhone
 import com.example.ui.components.openWhatsApp
+import com.example.util.ContactsHelper
+import com.example.util.PdfPrintEngine
+import com.example.util.RealBarcode128Image
+import com.example.util.RealQrCodeImage
+import com.example.util.ShopLogoImage
 import com.example.ui.theme.AmberHighlight
 import com.example.ui.theme.AmberSoft
 import com.example.ui.theme.CrimsonError
@@ -72,14 +86,82 @@ fun ClientsScreen(
     onLogCall: (String, String, String?, String, String) -> Unit,
     onNewOrder: () -> Unit = {},
     onOpenSlip: (BespokeOrder, String) -> Unit = { _, _ -> },
-    showFinancialTotals: Boolean = true
+    showFinancialTotals: Boolean = true,
+    pendingScanClientKey: String? = null,
+    onPendingScanConsumed: () -> Unit = {},
+    onShowToast: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     var filterTab by remember { mutableStateOf("ALL") }
     var historyClient by remember { mutableStateOf<CustomerSummary?>(null) }
+    var qrClient by remember { mutableStateOf<CustomerSummary?>(null) }
+    var showScanner by remember { mutableStateOf(false) }
+    var showCallerLookup by remember { mutableStateOf(false) }
+    var callerQuery by remember { mutableStateOf("") }
 
     val allCustomers = remember(db.orders) { AtelierLogic.aggregateCustomers(db.orders) }
+
+    LaunchedEffect(pendingScanClientKey, allCustomers) {
+        if (!pendingScanClientKey.isNullOrBlank()) {
+            val match = allCustomers.find { it.key == pendingScanClientKey }
+            if (match != null) {
+                search = match.name
+                filterTab = "ALL"
+                historyClient = match
+            }
+            onPendingScanConsumed()
+        }
+    }
+
+    fun handleClientScan(raw: String) {
+        val code = raw.trim()
+        if (code.isBlank()) return
+        val kv = mutableMapOf<String, String>()
+        val parts = code.split("|")
+        parts.forEach { seg ->
+            val idx = seg.indexOf(':')
+            if (idx > 0) kv[seg.substring(0, idx).trim().uppercase()] = seg.substring(idx + 1).trim()
+        }
+        val parsedKey = kv["CLIENT"].orEmpty()
+        val parsedInv = kv["INV"] ?: if (parts.size >= 2 && !parts[1].contains(":")) parts[1].trim() else ""
+        val parsedName = kv["NAME"] ?: if (parts.size >= 3 && !parts[2].contains(":")) parts[2].trim() else ""
+        val parsedPhone = kv["TEL"] ?: if (parts.size >= 4 && !parts[3].contains(":")) parts[3].trim() else ""
+        val digits = (parsedPhone.ifBlank { code }).filter { it.isDigit() }
+
+        var match = if (parsedKey.isNotBlank()) allCustomers.find { it.key == parsedKey } else null
+        if (match == null) {
+            val invNeedle = parsedInv.ifBlank { code }.uppercase().removePrefix("#")
+            val ord = db.orders.find { it.invoiceNo.uppercase().removePrefix("#") == invNeedle }
+            if (ord != null) {
+                val oKey = ord.customerPhone.filter { it.isDigit() || it == '+' }
+                    .ifBlank { ord.customerName.trim().lowercase() }
+                match = allCustomers.find { it.key == oKey }
+            }
+        }
+        if (match == null && digits.length >= 6) {
+            match = allCustomers.find { c ->
+                val cDigits = c.phone.filter { it.isDigit() }
+                cDigits.isNotBlank() && (cDigits.contains(digits) || digits.contains(cDigits))
+            }
+        }
+        if (match == null) {
+            val nameNeedle = parsedName.ifBlank { code }.lowercase()
+            match = allCustomers.find { it.name.lowercase().contains(nameNeedle) }
+        }
+
+        if (match != null) {
+            search = match.name
+            filterTab = "ALL"
+            historyClient = match
+            onShowToast("Found client: ${match.name}")
+        } else {
+            search = parsedPhone.ifBlank { parsedName.ifBlank { code } }
+            filterTab = "ALL"
+            onShowToast("Scanned \"$code\" — filtered contacts.")
+        }
+    }
+
     val readyCount = allCustomers.count { it.readinessTone == "ready" }
     val pendingCount = allCustomers.count { it.readinessTone != "ready" }
     val totalPendingBal = allCustomers.sumOf { it.outstandingDue }
@@ -121,19 +203,72 @@ fun ClientsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    onClick = onNewOrder,
-                    shape = RoundedCornerShape(12.dp),
-                    color = NavyObsidian,
-                    modifier = Modifier.height(44.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Surface(
+                        onClick = { showScanner = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, GoldDark),
+                        modifier = Modifier.height(48.dp).testTag("clients_scan_qr_button")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                        Text("New Client Order", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan Client QR", tint = GoldDark, modifier = Modifier.size(18.dp))
+                            Text("Scan QR", color = GoldDark, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        }
+                    }
+                    Surface(
+                        onClick = { callerQuery = ""; showCallerLookup = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.height(48.dp).testTag("clients_caller_lookup_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Default.ContactPhone, contentDescription = "Caller ID Last Bill Lookup", modifier = Modifier.size(18.dp))
+                            Text("Caller Bill", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        }
+                    }
+                    Surface(
+                        onClick = { ContactsHelper.exportAllClientsVcard(context, allCustomers, db.settings) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.height(48.dp).testTag("clients_export_vcf_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Default.FileDownload, contentDescription = "Export all contacts with last bill", modifier = Modifier.size(18.dp))
+                            Text("Save All", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        }
+                    }
+                    Surface(
+                        onClick = onNewOrder,
+                        shape = RoundedCornerShape(12.dp),
+                        color = NavyObsidian,
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                            Text("New Order", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+                        }
                     }
                 }
             }
@@ -201,19 +336,40 @@ fun ClientsScreen(
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    placeholder = { Text("Search client name, phone, or invoice #...", fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        placeholder = { Text("Search name, phone, or invoice #...", fontSize = 13.sp) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        onClick = { showScanner = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = NavyObsidian,
+                        modifier = Modifier.size(52.dp).testTag("clients_search_scan_qr_button")
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Default.QrCodeScanner,
+                                contentDescription = "Scan Customer QR Code",
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -312,11 +468,46 @@ fun ClientsScreen(
                         shape = RoundedCornerShape(10.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.height(40.dp)
+                        modifier = Modifier.height(48.dp)
                     ) {
                         Row(modifier = Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(15.dp))
                             Text("History (${c.ordersCount})", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+
+                    Surface(
+                        onClick = { qrClient = c },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, GoldDark),
+                        modifier = Modifier.height(48.dp).testTag("client_qr_button")
+                    ) {
+                        Row(modifier = Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.QrCode2, contentDescription = "Show Customer QR Code", tint = GoldDark, modifier = Modifier.size(16.dp))
+                            Text("QR", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                        }
+                    }
+
+                    Surface(
+                        onClick = {
+                            ContactsHelper.saveCustomerToContacts(
+                                context = context,
+                                name = c.name,
+                                phone = c.phone,
+                                lastInvoiceNo = c.lastOrder?.invoiceNo,
+                                shopName = db.settings.name,
+                                note = "${c.vipTier} · ${c.lastOrder?.status.orEmpty()}"
+                            )
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.height(48.dp).testTag("client_save_contact_button")
+                    ) {
+                        Row(modifier = Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Icon(Icons.Default.PersonAdd, contentDescription = "Save to Phone Contacts with last bill number", modifier = Modifier.size(16.dp))
+                            Text("Save Contact", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
 
@@ -402,6 +593,173 @@ fun ClientsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { historyClient = null }) { Text("Close") }
+            }
+        )
+    }
+
+    qrClient?.let { client ->
+        val qrPayload = remember(client, db.settings) { PdfPrintEngine.buildClientQrPayload(client, db.settings) }
+        val barCode = remember(client) {
+            (client.lastOrder?.invoiceNo ?: client.phone).filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "CLIENT" }
+        }
+        AlertDialog(
+            onDismissRequest = { qrClient = null },
+            title = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ShopLogoImage(
+                        settings = db.settings,
+                        contentDescription = db.settings.name,
+                        modifier = Modifier.size(34.dp)
+                    )
+                    Column {
+                        Text(client.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Customer QR Pass · ${client.phone}", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.5.dp, GoldDark)
+                    ) {
+                        Box(modifier = Modifier.padding(10.dp)) {
+                            RealQrCodeImage(content = qrPayload, size = 180.dp)
+                        }
+                    }
+                    RealBarcode128Image(
+                        code = barCode,
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    )
+                    Text(
+                        "${client.vipTier} · ${client.ordersCount} Orders" +
+                            if (showFinancialTotals && client.outstandingDue > 0.01) " · Due ${AtelierLogic.formatMoney(client.outstandingDue, db.settings.currency)}" else "",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        color = NavyObsidian
+                    )
+                    Text(
+                        "Scan this QR in Clients, POS, or Orders to instantly open ${client.name}'s profile.",
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { PdfPrintEngine.printClientQrCard(context, client, db.settings) },
+                    modifier = Modifier.testTag("print_client_qr_button")
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Print QR")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { qrClient = null }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showScanner) {
+        BarcodeScannerDialog(
+            title = "Scan Client QR / Barcode",
+            hint = "Point camera at a Customer QR Pass, receipt QR, invoice barcode (#K-1001), or pick a photo.",
+            onResult = { code ->
+                showScanner = false
+                handleClientScan(code)
+            },
+            onDismiss = { showScanner = false }
+        )
+    }
+
+    if (showCallerLookup) {
+        val qDigits = callerQuery.filter { it.isDigit() }
+        val qLow = callerQuery.trim().lowercase()
+        val matchedCallers = remember(allCustomers, callerQuery) {
+            if (qLow.isBlank()) allCustomers.take(5)
+            else allCustomers.filter { c ->
+                val cd = c.phone.filter { it.isDigit() }
+                (qDigits.length >= 3 && cd.contains(qDigits)) ||
+                    c.name.lowercase().contains(qLow) ||
+                    c.orders.any { it.invoiceNo.lowercase().contains(qLow) }
+            }.take(5)
+        }
+        AlertDialog(
+            onDismissRequest = { showCallerLookup = false },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(Icons.Default.ContactPhone, contentDescription = null, tint = GoldDark)
+                    Text("Caller ID · Last Bill Popup", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                }
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Save customers via \"Save Contact\" or \"Save All\" so your phone automatically shows their name & last bill (e.g. Ali [K-1004]) on incoming calls!",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = callerQuery,
+                        onValueChange = { callerQuery = it },
+                        label = { Text("Enter caller phone number or name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("caller_lookup_input")
+                    )
+                    matchedCallers.forEach { c ->
+                        val last = c.lastOrder
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.2.dp, GoldDark.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Text(c.name, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                    Text(last?.invoiceNo ?: "—", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, color = GoldDark, fontSize = 13.sp)
+                                }
+                                Text(
+                                    "${c.phone} · ${last?.status ?: "No order"}" +
+                                        if (showFinancialTotals && c.outstandingDue > 0.01) " · Due ${AtelierLogic.formatMoney(c.outstandingDue, db.settings.currency)}" else "",
+                                    fontSize = 11.5.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    last?.let { o ->
+                                        TextButton(onClick = {
+                                            showCallerLookup = false
+                                            onOpenSlip(o, "ALL")
+                                        }) { Text("Open Bill", fontSize = 12.sp) }
+                                    }
+                                    TextButton(onClick = {
+                                        ContactsHelper.saveCustomerToContacts(
+                                            context = context,
+                                            name = c.name,
+                                            phone = c.phone,
+                                            lastInvoiceNo = last?.invoiceNo,
+                                            shopName = db.settings.name
+                                        )
+                                    }) { Text("Save Contact", fontSize = 12.sp, color = GoldDark) }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showCallerLookup = false }) { Text("Close") }
             }
         )
     }

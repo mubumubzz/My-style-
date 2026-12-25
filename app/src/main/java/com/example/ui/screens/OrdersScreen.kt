@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
@@ -58,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.example.util.ContactsHelper
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -171,18 +173,23 @@ fun OrdersScreen(
     }
 
     fun handleScanResult(raw: String) {
-        // Support QR payload like INV:K-1001|NAME:...|BAL:...
-        val extracted = if (raw.contains("INV:")) {
-            raw.substringAfter("INV:").substringBefore("|").trim()
-        } else {
-            raw.trim()
+        val code = raw.trim()
+        val parts = code.split("|")
+        val kv = mutableMapOf<String, String>()
+        parts.forEach { seg ->
+            val idx = seg.indexOf(':')
+            if (idx > 0) kv[seg.substring(0, idx).trim().uppercase()] = seg.substring(idx + 1).trim()
         }
+        val extracted = kv["INV"]
+            ?: (if (parts.size >= 2 && !parts[1].contains(":")) parts[1].trim() else null)
+            ?: code
+        val norm = extracted.replace("#", "")
         val matched = db.orders.find { o ->
             o.invoiceNo.equals(extracted, ignoreCase = true) ||
-                o.invoiceNo.replace("#", "").equals(extracted.replace("#", ""), ignoreCase = true) ||
+                o.invoiceNo.replace("#", "").equals(norm, ignoreCase = true) ||
                 o.items.any { it.spec.barcode.equals(extracted, ignoreCase = true) }
         }
-        search = extracted
+        search = matched?.invoiceNo ?: extracted
         if (matched != null) {
             onOpenSlip(matched, "DELIVERY")
         }
@@ -213,7 +220,7 @@ fun OrdersScreen(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLowest,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.height(44.dp).testTag("orders_scan_barcode_button")
+                        modifier = Modifier.height(48.dp).testTag("orders_scan_barcode_button")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp),
@@ -221,7 +228,7 @@ fun OrdersScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text("Scan Barcode", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            Text("Scan QR / Code", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                         }
                     }
                     Surface(
@@ -790,6 +797,20 @@ fun OrdersScreen(
                         icon = Icons.Default.Print,
                         label = "3-in-1 Print",
                         onClick = { onOpenSlip(order, "ALL") }
+                    )
+                    OrderPillButton(
+                        icon = Icons.Default.PersonAdd,
+                        label = "Save Contact",
+                        onClick = {
+                            ContactsHelper.saveCustomerToContacts(
+                                context = context,
+                                name = order.customerName,
+                                phone = order.customerPhone,
+                                lastInvoiceNo = order.invoiceNo,
+                                shopName = db.settings.name,
+                                note = order.status
+                            )
+                        }
                     )
                     OrderPillButton(
                         icon = Icons.Default.Refresh,

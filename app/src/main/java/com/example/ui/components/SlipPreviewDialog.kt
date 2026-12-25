@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Share
@@ -62,6 +63,7 @@ import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
+import com.example.util.ContactsHelper
 import com.example.util.PdfPrintEngine
 import com.example.util.RealBarcode128Image
 import com.example.util.RealQrCodeImage
@@ -223,6 +225,12 @@ fun SlipPreviewDialog(
                                     fontSize = 13
                                 )
                             }
+                            if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))) {
+                                SelectedChestPocketCard(
+                                    chestPocketValue = s.chestPocketModel,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
                         }
                         HorizontalDivider(color = Color(0xFFE2E8F0))
                         SlipAmountRow("Subtotal", AtelierLogic.formatMoney(order.subtotal, settings.currency))
@@ -365,6 +373,24 @@ fun SlipPreviewDialog(
                                 }
                             }
 
+                            val delSpec = order.items.firstOrNull()?.spec
+                            if (delSpec != null && (AtelierLogic.getStyleSkillCategory(delSpec.style) == "kuwaiti" || (delSpec.chestPocketModel.isNotBlank() && !delSpec.chestPocketModel.equals("None", ignoreCase = true)))) {
+                                SelectedChestPocketCard(
+                                    chestPocketValue = delSpec.chestPocketModel,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            if (delSpec != null && delSpec.pocketSketchStrokes.isNotEmpty()) {
+                                KandooraSketchCanvas(
+                                    guide = "POCKET_ONLY",
+                                    strokes = delSpec.pocketSketchStrokes,
+                                    onGuideChange = {},
+                                    onStrokesChange = {},
+                                    readOnly = true,
+                                    canvasHeightDp = 120
+                                )
+                            }
+
                             RealQrCodeImage(content = qrPayload, size = 132.dp)
                             Text("QR Code · ${order.invoiceNo}", fontSize = 10.sp, color = Color(0xFF64748B))
 
@@ -415,7 +441,13 @@ fun SlipPreviewDialog(
                                 Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} · ${s.fabric} (${s.fabricColorName} #${s.fabricColorNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
                                 Text("Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: ${s.chestPocketModel}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
                                 Text("Cuff: ${s.sleeveCuffType} | Tarboosha: ${s.tarbooshaType}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
-                                if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
+                                if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))) {
+                                    Text(
+                                        "TAILOR POCKET DIAGRAM · جيب الصدر",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldDark
+                                    )
                                     SelectedChestPocketCard(
                                         chestPocketValue = s.chestPocketModel,
                                         modifier = Modifier.fillMaxWidth()
@@ -504,6 +536,27 @@ fun SlipPreviewDialog(
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp), tint = CrimsonError)
                         Spacer(modifier = Modifier.width(4.dp))
                         Text("Save PDF", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, GoldDark)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                ContactsHelper.saveCustomerToContacts(
+                                    context = context,
+                                    name = order.customerName,
+                                    phone = order.customerPhone,
+                                    lastInvoiceNo = order.invoiceNo,
+                                    shopName = settings.name,
+                                    note = order.status
+                                )
+                            },
+                            modifier = Modifier.testTag("slip_save_contact_button")
+                        ) {
+                            Icon(Icons.Default.PersonAdd, contentDescription = "Save customer and bill to Phone Contacts", tint = GoldDark)
+                        }
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),

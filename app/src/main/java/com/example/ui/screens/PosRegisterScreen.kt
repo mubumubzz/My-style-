@@ -49,6 +49,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -103,7 +104,9 @@ fun PosRegisterScreen(
     onAddCategory: (Category) -> Unit,
     onCancelSale: (String, String) -> Unit = { _, _ -> },
     onRefundSale: (String, String) -> Unit = { _, _ -> },
-    onShowToast: (String) -> Unit
+    onShowToast: (String) -> Unit,
+    pendingScanCode: String? = null,
+    onPendingScanConsumed: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -160,7 +163,9 @@ fun PosRegisterScreen(
     fun handleBarcodeLookup(raw: String) {
         val q = raw.trim().lowercase()
         val match = db.products.find {
-            it.barcode.equals(q, ignoreCase = true) || it.sku.equals(q, ignoreCase = true)
+            it.barcode.equals(q, ignoreCase = true) ||
+                it.sku.equals(q, ignoreCase = true) ||
+                it.id.equals(q, ignoreCase = true)
         } ?: db.products.find {
             it.barcode.lowercase().contains(q) || it.sku.lowercase().contains(q) || it.name.lowercase().contains(q)
         }
@@ -171,6 +176,13 @@ fun PosRegisterScreen(
         } else {
             search = raw.trim()
             onShowToast("No product matched \"$raw\". Filtered catalog.")
+        }
+    }
+
+    LaunchedEffect(pendingScanCode) {
+        if (!pendingScanCode.isNullOrBlank()) {
+            handleBarcodeLookup(pendingScanCode)
+            onPendingScanConsumed()
         }
     }
 
@@ -228,7 +240,7 @@ fun PosRegisterScreen(
                         onClick = { showScanner = true },
                         shape = RoundedCornerShape(12.dp),
                         color = NavyObsidian,
-                        modifier = Modifier.height(44.dp).testTag("pos_scan_barcode_button")
+                        modifier = Modifier.height(48.dp).testTag("pos_scan_barcode_button")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp),
@@ -236,7 +248,7 @@ fun PosRegisterScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = GoldLight, modifier = Modifier.size(18.dp))
-                            Text("Scan Barcode", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                            Text("Scan QR / Code", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
                         }
                     }
 

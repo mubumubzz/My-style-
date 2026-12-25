@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.LocalMall
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAddAlt1
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,7 +53,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,6 +74,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AtelierLogic
 import com.example.data.AtelierWorkspace
 import com.example.ui.AtelierViewModel
+import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.PinLockScreen
 import com.example.ui.components.SlipPreviewDialog
 import com.example.ui.screens.BespokeOrderScreen
@@ -159,6 +163,118 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
         BackHandler { vm.navigate(AtelierWorkspace.BESPOKE) }
     }
 
+    var showGlobalScanner by remember { mutableStateOf(false) }
+    var pendingClientKey by remember { mutableStateOf<String?>(null) }
+    var pendingPosBarcode by remember { mutableStateOf<String?>(null) }
+
+    fun handleGlobalScan(raw: String) {
+        val code = raw.trim()
+        if (code.isBlank()) return
+        val kv = mutableMapOf<String, String>()
+        val parts = code.split("|")
+        parts.forEach { seg ->
+            val idx = seg.indexOf(':')
+            if (idx > 0) kv[seg.substring(0, idx).trim().uppercase()] = seg.substring(idx + 1).trim()
+        }
+        val parsedClientKey = kv["CLIENT"].orEmpty()
+        val parsedInv = kv["INV"] ?: (if (parts.size >= 2 && !parts[1].contains(":")) parts[1].trim() else "")
+        val parsedName = kv["NAME"] ?: (if (parts.size >= 3 && !parts[2].contains(":")) parts[2].trim() else "")
+        val parsedPhone = kv["TEL"] ?: (if (parts.size >= 4 && !parts[3].contains(":")) parts[3].trim() else "")
+        val invNeedle = parsedInv.ifBlank { code }.uppercase().removePrefix("#")
+
+        // Tailor RBAC: only open matching assigned KOT slip
+        if (isTailorUser) {
+            val matchedOrder = state.db.orders.find {
+                it.invoiceNo.uppercase().removePrefix("#") == invNeedle
+            }
+            if (matchedOrder != null && !lockedTailorName.isNullOrBlank()) {
+                val prefix = lockedTailorName.substringBefore(" (")
+                val scopedItems = matchedOrder.items.filter { item ->
+                    item.spec.assignedTailor.equals(lockedTailorName, ignoreCase = true) ||
+                        item.spec.assignedTailor.contains(prefix, ignoreCase = true)
+                }
+                if (scopedItems.isNotEmpty()) {
+                    vm.openPrintSlip(matchedOrder.copy(items = scopedItems), "KOT")
+                    vm.showToast("Opened KOT job ${matchedOrder.invoiceNo}")
+                    return
+                }
+            }
+            vm.showToast("No assigned KOT job matched \"$code\".")
+            return
+        }
+
+        // 1. Explicit CLIENT QR pass
+        if (parsedClientKey.isNotBlank()) {
+            val customers = AtelierLogic.aggregateCustomers(state.db.orders)
+            val cli = customers.find { it.key == parsedClientKey }
+                ?: customers.find { parsedName.isNotBlank() && it.name.equals(parsedName, ignoreCase = true) }
+                ?: parsedPhone.filter { it.isDigit() }.takeIf { it.length >= 6 }?.let { d ->
+                    customers.find { it.phone.filter { ch -> ch.isDigit() }.contains(d) }
+                }
+            if (cli != null) {
+                pendingClientKey = cli.key
+                vm.navigate(AtelierWorkspace.CLIENTS)
+                vm.showToast("Found client: ${cli.name}")
+                return
+            }
+        }
+
+        // 2. Order invoice QR / barcode
+        val matchedOrder = state.db.orders.find { o ->
+            o.invoiceNo.uppercase().removePrefix("#") == invNeedle ||
+                o.items.any { it.spec.barcode.equals(code, ignoreCase = true) }
+        }
+        if (matchedOrder != null) {
+            vm.navigate(AtelierWorkspace.ORDERS)
+            vm.openPrintSlip(matchedOrder, "ALL")
+            vm.showToast("Opened order ${matchedOrder.invoiceNo}")
+            return
+        }
+
+        // 3. Exact POS product barcode / SKU / ID
+        val matchedProd = state.db.products.find {
+            it.barcode.equals(code, ignoreCase = true) ||
+                it.sku.equals(code, ignoreCase = true) ||
+                it.id.equals(code, ignoreCase = true)
+        }
+        if (matchedProd != null) {
+            pendingPosBarcode = code
+            vm.navigate(AtelierWorkspace.POS)
+            return
+        }
+
+        // 4. Customer phone / name fallback
+        val digits = (parsedPhone.ifBlank { code }).filter { it.isDigit() }
+        val customers = AtelierLogic.aggregateCustomers(state.db.orders)
+        val cliFallback = (if (digits.length >= 6) {
+            customers.find { c ->
+                val cd = c.phone.filter { it.isDigit() }
+                cd.isNotBlank() && (cd.contains(digits) || digits.contains(cd))
+            }
+        } else null) ?: customers.find {
+            val nn = parsedName.ifBlank { code }.lowercase()
+            nn.length >= 3 && it.name.lowercase().contains(nn)
+        }
+        if (cliFallback != null) {
+            pendingClientKey = cliFallback.key
+            vm.navigate(AtelierWorkspace.CLIENTS)
+            vm.showToast("Found client: ${cliFallback.name}")
+            return
+        }
+
+        // 5. Product name fallback
+        val prodByName = if (code.length >= 3) {
+            state.db.products.find { it.name.contains(code, ignoreCase = true) }
+        } else null
+        if (prodByName != null) {
+            pendingPosBarcode = prodByName.sku.ifBlank { prodByName.name }
+            vm.navigate(AtelierWorkspace.POS)
+            return
+        }
+
+        vm.showToast("No client, order, or product matched \"$code\".")
+    }
+
     val isDark = state.db.settings.darkMode
 
     MyStyleTheme(darkTheme = isDark) {
@@ -194,129 +310,199 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                         color = if (isDark) Color(0xCC0B1120) else Color(0xEBFBF9F4),
                         border = BorderStroke(1.dp, if (isDark) Color(0x22FFFFFF) else Color(0xFFE5DFD3))
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .clickable(enabled = !isTailorUser) { vm.navigate(AtelierWorkspace.BESPOKE) }
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = Color.White,
-                                    border = BorderStroke(1.dp, Color(0xFFDDE3EC))
-                                ) {
-                                    ShopLogoImage(
-                                        settings = state.db.settings,
-                                        contentDescription = state.db.settings.name,
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .padding(3.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = state.db.settings.name,
-                                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                        color = MaterialTheme.colorScheme.onBackground,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = when {
-                                            isTailorUser -> "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
-                                            canViewFinancials -> "${AtelierLogic.roleBadgeLabel(activeStaff?.role ?: "owner")} · $activeStaffName"
-                                            else -> "Shop Staff · $activeStaffName"
-                                        },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isTailorUser || !canViewFinancials) BurnishedGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            Row(
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                if (canViewFinancials) {
-                                    HEADER_DOCK_ENTRIES.forEach { entry ->
-                                        val selected = effectiveWorkspace == entry.workspace
-                                        IconButton(
-                                            onClick = { vm.navigate(entry.workspace) },
-                                            modifier = Modifier.testTag("header_${entry.label.lowercase()}_button")
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable(enabled = !isTailorUser) { vm.navigate(AtelierWorkspace.BESPOKE) }
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, Color(0xFFDDE3EC))
+                                    ) {
+                                        ShopLogoImage(
+                                            settings = state.db.settings,
+                                            contentDescription = state.db.settings.name,
+                                            modifier = Modifier
+                                                .size(34.dp)
+                                                .padding(3.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = state.db.settings.name,
+                                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                            color = MaterialTheme.colorScheme.onBackground,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = when {
+                                                isTailorUser -> "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
+                                                canViewFinancials -> "${AtelierLogic.roleBadgeLabel(activeStaff?.role ?: "owner")} · $activeStaffName"
+                                                else -> "Shop Staff · $activeStaffName"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isTailorUser || !canViewFinancials) BurnishedGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    IconButton(
+                                        onClick = { showGlobalScanner = true },
+                                        modifier = Modifier.testTag("header_qr_scanner_button")
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = NavyObsidian,
+                                            border = BorderStroke(1.2.dp, BurnishedGold)
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = if (selected) NavyObsidian else if (isDark) Color(0xFF1E293B) else Color.White,
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (selected) BurnishedGold else MaterialTheme.colorScheme.outline
-                                                )
+                                            Box(
+                                                modifier = Modifier.size(36.dp),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Box(
-                                                    modifier = Modifier.size(36.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        entry.icon,
-                                                        contentDescription = entry.label,
-                                                        tint = if (selected) GoldLight else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
-                                                        modifier = Modifier.size(18.dp)
+                                                Icon(
+                                                    Icons.Default.QrCodeScanner,
+                                                    contentDescription = "Scan QR or Barcode",
+                                                    tint = GoldLight,
+                                                    modifier = Modifier.size(19.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (canViewFinancials && useRail) {
+                                        HEADER_DOCK_ENTRIES.forEach { entry ->
+                                            val selected = effectiveWorkspace == entry.workspace
+                                            IconButton(
+                                                onClick = { vm.navigate(entry.workspace) },
+                                                modifier = Modifier.testTag("header_${entry.label.lowercase()}_button")
+                                            ) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = if (selected) NavyObsidian else if (isDark) Color(0xFF1E293B) else Color.White,
+                                                    border = BorderStroke(
+                                                        1.dp,
+                                                        if (selected) BurnishedGold else MaterialTheme.colorScheme.outline
                                                     )
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier.size(36.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            entry.icon,
+                                                            contentDescription = entry.label,
+                                                            tint = if (selected) GoldLight else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
                                     }
-                                }
-                                IconButton(
-                                    onClick = { vm.setLocked(true) },
-                                    modifier = Modifier.testTag("switch_user_topbar_button")
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isDark) Color(0xFF1E293B) else Color.White,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                    IconButton(
+                                        onClick = { vm.setLocked(true) },
+                                        modifier = Modifier.testTag("switch_user_topbar_button")
                                     ) {
-                                        Box(
-                                            modifier = Modifier.size(36.dp),
-                                            contentAlignment = Alignment.Center
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isDark) Color(0xFF1E293B) else Color.White,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
                                         ) {
-                                            Icon(
-                                                Icons.Default.Lock,
-                                                contentDescription = "Lock and switch user",
-                                                tint = if (isTailorUser) BurnishedGold else Color(0xFF475569),
-                                                modifier = Modifier.size(17.dp)
-                                            )
+                                            Box(
+                                                modifier = Modifier.size(36.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.Lock,
+                                                    contentDescription = "Lock and switch user",
+                                                    tint = if (isTailorUser) BurnishedGold else Color(0xFF475569),
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { vm.updateSettings { it.copy(darkMode = !it.darkMode) } },
+                                        modifier = Modifier.testTag("toggle_theme_topbar_button")
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isDark) Color(0xFF1E293B) else Color.White,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(36.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                                    contentDescription = "Toggle theme",
+                                                    tint = if (isDark) BurnishedGold else Color(0xFF475569),
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                                IconButton(
-                                    onClick = { vm.updateSettings { it.copy(darkMode = !it.darkMode) } },
-                                    modifier = Modifier.testTag("toggle_theme_topbar_button")
+                            }
+                            if (canViewFinancials && !useRail) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isDark) Color(0xFF1E293B) else Color.White,
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.size(36.dp),
-                                            contentAlignment = Alignment.Center
+                                    HEADER_DOCK_ENTRIES.forEach { entry ->
+                                        val selected = effectiveWorkspace == entry.workspace
+                                        Surface(
+                                            onClick = { vm.navigate(entry.workspace) },
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (selected) NavyObsidian else if (isDark) Color(0xFF1E293B) else Color.White,
+                                            border = BorderStroke(
+                                                1.dp,
+                                                if (selected) BurnishedGold else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                                            ),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .height(48.dp)
+                                                .testTag("header_${entry.label.lowercase()}_button")
                                         ) {
-                                            Icon(
-                                                if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
-                                                contentDescription = "Toggle theme",
-                                                tint = if (isDark) BurnishedGold else Color(0xFF475569),
-                                                modifier = Modifier.size(17.dp)
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center,
+                                                modifier = Modifier.padding(horizontal = 6.dp)
+                                            ) {
+                                                Icon(
+                                                    entry.icon,
+                                                    contentDescription = entry.label,
+                                                    tint = if (selected) GoldLight else if (isDark) Color(0xFFCBD5E1) else Color(0xFF334155),
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text(
+                                                    text = entry.label,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                                    color = if (selected) Color.White else if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155),
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -500,7 +686,9 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onAddCategory = vm::addCategory,
                                     onCancelSale = vm::cancelRetailSale,
                                     onRefundSale = vm::refundRetailSale,
-                                    onShowToast = vm::showToast
+                                    onShowToast = vm::showToast,
+                                    pendingScanCode = pendingPosBarcode,
+                                    onPendingScanConsumed = { pendingPosBarcode = null }
                                 )
                                 AtelierWorkspace.ORDERS -> OrdersScreen(
                                     db = state.db,
@@ -545,7 +733,10 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onLogCall = vm::logCall,
                                     onNewOrder = { vm.navigate(AtelierWorkspace.BESPOKE) },
                                     onOpenSlip = vm::openPrintSlip,
-                                    showFinancialTotals = canViewFinancials
+                                    showFinancialTotals = canViewFinancials,
+                                    pendingScanClientKey = pendingClientKey,
+                                    onPendingScanConsumed = { pendingClientKey = null },
+                                    onShowToast = vm::showToast
                                 )
                                 AtelierWorkspace.DASHBOARD -> DashboardScreen(
                                     db = state.db,
@@ -590,6 +781,22 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                     initialTab = slip.tab,
                     showTailorWages = canViewFinancials,
                     onDismiss = vm::closePrintSlip
+                )
+            }
+
+            if (showGlobalScanner) {
+                BarcodeScannerDialog(
+                    title = if (isTailorUser) "Scan Tailor KOT QR" else "Scan QR Code / Barcode",
+                    hint = if (isTailorUser) {
+                        "Scan your Tailor KOT slip QR or invoice barcode to open the job sheet."
+                    } else {
+                        "Scan any Customer QR Pass, Order Invoice QR/Barcode, or POS Product Barcode."
+                    },
+                    onResult = { code ->
+                        showGlobalScanner = false
+                        handleGlobalScan(code)
+                    },
+                    onDismiss = { showGlobalScanner = false }
                 )
             }
         }

@@ -27,6 +27,7 @@ import com.example.data.AtelierLogic
 import com.example.ui.components.PocketVectorDrawing
 import com.example.data.BespokeKandooraItemWithMeasurements
 import com.example.data.BespokeOrder
+import com.example.data.CustomerSummary
 import com.example.data.ProductItem
 import com.example.data.ShopSettings
 import java.io.File
@@ -307,6 +308,87 @@ object PdfPrintEngine {
         return "INV:${order.invoiceNo}|NAME:${order.customerName}|TEL:${order.customerPhone}|PCS:$pcs|BAL:${settings.currency} ${"%.2f".format(bal)}|DUE:${order.deliveryDate}"
     }
 
+    fun buildClientQrPayload(client: CustomerSummary, settings: ShopSettings): String {
+        val lastInv = client.lastOrder?.invoiceNo ?: "CLIENT"
+        return "CLIENT:${client.key}|NAME:${client.name}|TEL:${client.phone}|INV:$lastInv|SHOP:${settings.name}"
+    }
+
+    fun printClientQrCard(context: Context, client: CustomerSummary, settings: ShopSettings) {
+        val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+        val safeName = client.name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Client" }
+        val jobName = "MY_STYLE_Client_QR_$safeName"
+        val adapter = object : PrintDocumentAdapter() {
+            override fun onLayout(
+                oldAttributes: PrintAttributes?,
+                newAttributes: PrintAttributes?,
+                cancellationSignal: CancellationSignal?,
+                callback: LayoutResultCallback,
+                extras: Bundle?
+            ) {
+                val info = PrintDocumentInfo.Builder("$jobName.pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                    .setPageCount(1)
+                    .build()
+                callback.onLayoutFinished(info, true)
+            }
+
+            override fun onWrite(
+                pages: Array<out PageRange>?,
+                destination: ParcelFileDescriptor,
+                cancellationSignal: CancellationSignal?,
+                callback: WriteResultCallback
+            ) {
+                val doc = PdfDocument()
+                val page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, 1).create())
+                val c = page.canvas
+                c.drawColor(Color.WHITE)
+                val logo = LogoHelper.loadShopLogoBitmap(context, settings)
+                val cx = A4_WIDTH / 2f
+                val card = RectF(64f, 64f, A4_WIDTH - 64f, 520f)
+                c.drawRoundRect(card, 18f, 18f, fillPaint(Color.parseColor("#FAF8F3")))
+                c.drawRoundRect(card, 18f, 18f, strokePaint(GOLD, 2.5f))
+                c.drawRoundRect(RectF(64f, 64f, A4_WIDTH - 64f, 146f), 18f, 18f, fillPaint(NAVY))
+                c.drawRect(64f, 120f, A4_WIDTH - 64f, 146f, fillPaint(NAVY))
+                if (logo != null) {
+                    c.drawRoundRect(RectF(86f, 80f, 134f, 128f), 10f, 10f, fillPaint(Color.WHITE))
+                    c.drawBitmap(logo, null, RectF(90f, 84f, 130f, 124f), null)
+                }
+                c.drawText(settings.name, if (logo != null) 148f else 88f, 106f, paint(Color.WHITE, 18f, bold = true))
+                c.drawText("CUSTOMER QR PASS · بطاقة العميل", if (logo != null) 148f else 88f, 126f, paint(Color.parseColor("#E7CFA0"), 10f, bold = true))
+
+                c.drawText(client.name, cx, 182f, paint(NAVY, 22f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                c.drawText(client.phone, cx, 206f, paint(SLATE, 13f, mono = true).apply { textAlign = Paint.Align.CENTER })
+                c.drawText("${client.vipTier.uppercase()} · ${client.ordersCount} ORDERS", cx, 228f, paint(GOLD_DARK, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+
+                val qrBmp = CodeGenerators.generateQrBitmap(buildClientQrPayload(client, settings), 420)
+                val qrRect = RectF(cx - 88f, 244f, cx + 88f, 420f)
+                c.drawRoundRect(RectF(qrRect.left - 8f, qrRect.top - 8f, qrRect.right + 8f, qrRect.bottom + 8f), 12f, 12f, fillPaint(Color.WHITE))
+                c.drawRoundRect(RectF(qrRect.left - 8f, qrRect.top - 8f, qrRect.right + 8f, qrRect.bottom + 8f), 12f, 12f, strokePaint(BORDER, 1.5f))
+                c.drawBitmap(qrBmp, null, qrRect, null)
+
+                val barCode = (client.lastOrder?.invoiceNo ?: client.phone).filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "CLIENT" }
+                val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 560, 120)
+                c.drawBitmap(barBmp, null, RectF(cx - 120f, 438f, cx + 120f, 482f), null)
+                c.drawText(barCode, cx, 502f, paint(NAVY, 11f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+
+                doc.finishPage(page)
+                try {
+                    FileOutputStream(destination.fileDescriptor).use { out -> doc.writeTo(out) }
+                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (e: Exception) {
+                    callback.onWriteFailed(e.message)
+                } finally {
+                    doc.close()
+                }
+            }
+        }
+        val attrs = PrintAttributes.Builder()
+            .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .build()
+        printManager.print(jobName, adapter, attrs)
+    }
+
     private fun drawInvoiceA4(
         c: Canvas,
         order: BespokeOrder,
@@ -379,11 +461,13 @@ object PdfPrintEngine {
             c.drawText("${s.style} — ${s.selectedModelLabel}".take(46), m + 30f, y + 14f, paint(NAVY, 10.5f, bold = true))
             c.drawText("${s.fabric} · ${s.fabricColorName} (#${s.fabricColorNumber}) · ${s.finishStyle}".take(58), m + 30f, y + 28f, paint(SLATE, 8.5f))
             c.drawText("Collar: ${s.collarType} · Placket: ${s.placketType}".take(54), m + 30f, y + 40f, paint(MUTED, 8f))
-            if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
+            val showInvPocket = AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" ||
+                (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))
+            if (showInvPocket) {
                 val pShape = AtelierConstants.chestPocketShapeForValue(s.chestPocketModel)
-                c.drawRoundRect(RectF(m + 296f, y + 2f, m + 332f, y + 38f), 4f, 4f, fillPaint(Color.parseColor("#FAF8F3")))
-                c.drawRoundRect(RectF(m + 296f, y + 2f, m + 332f, y + 38f), 4f, 4f, strokePaint(BORDER, 0.9f))
-                PocketVectorDrawing.drawOnAndroidCanvas(c, pShape, m + 296f, y + 2f, 36f, 36f, darkBg = false)
+                c.drawRoundRect(RectF(m + 294f, y + 1f, m + 332f, y + 39f), 5f, 5f, fillPaint(Color.parseColor("#FAF8F3")))
+                c.drawRoundRect(RectF(m + 294f, y + 1f, m + 332f, y + 39f), 5f, 5f, strokePaint(GOLD, 1.1f))
+                PocketVectorDrawing.drawOnAndroidCanvas(c, pShape, m + 295f, y + 2f, 36f, 36f, darkBg = false)
             }
             c.drawText("${s.quantity}", m + 344f, y + 16f, paint(NAVY, 10f, bold = true, mono = true))
             c.drawText("%.2f".format(s.price), m + 390f, y + 16f, paint(SLATE, 9.5f, mono = true))
@@ -521,33 +605,57 @@ object PdfPrintEngine {
         )
         y += 148f
 
-        // Piece Summary Strip
-        c.drawRoundRect(RectF(m + 20f, y, A4_WIDTH - m - 20f, y + 66f), 10f, 10f, fillPaint(LIGHT_BG))
-        c.drawRoundRect(RectF(m + 20f, y, A4_WIDTH - m - 20f, y + 66f), 10f, 10f, strokePaint(BORDER, 1f))
+        // Piece Summary + Pocket Drawing Strip
+        val delItem = order.items.firstOrNull()
+        val delSpec = delItem?.spec
+        val showDelPocket = delSpec != null && (
+            AtelierLogic.getStyleSkillCategory(delSpec.style) == "kuwaiti" ||
+                (delSpec.chestPocketModel.isNotBlank() && !delSpec.chestPocketModel.equals("None", ignoreCase = true)) ||
+                delSpec.pocketSketchStrokes.isNotEmpty()
+            )
+        val summaryBoxH = if (showDelPocket) 96f else 66f
+        c.drawRoundRect(RectF(m + 20f, y, A4_WIDTH - m - 20f, y + summaryBoxH), 10f, 10f, fillPaint(LIGHT_BG))
+        c.drawRoundRect(RectF(m + 20f, y, A4_WIDTH - m - 20f, y + summaryBoxH), 10f, 10f, strokePaint(BORDER, 1f))
         c.drawText("ITEMS INCLUDED", m + 34f, y + 18f, paint(MUTED, 8.5f, bold = true))
         val summaryLines = order.items.take(2).mapIndexed { i, it ->
             "${i + 1}. ${it.spec.style} (${it.spec.fabricColorName}) × ${it.spec.quantity} — ${it.spec.fabric}"
         }
         summaryLines.forEachIndexed { idx, line ->
-            c.drawText(line.take(66), m + 34f, y + 36f + idx * 17f, paint(NAVY, 10.5f, bold = true))
+            c.drawText(line.take(if (showDelPocket) 46 else 66), m + 34f, y + 36f + idx * 17f, paint(NAVY, 10.5f, bold = true))
         }
-        y += 88f
+        if (showDelPocket && delSpec != null) {
+            val pOpt = AtelierConstants.chestPocketOptionForValue(delSpec.chestPocketModel)
+            c.drawText("Pocket: ${pOpt.label} (${pOpt.labelAr})", m + 34f, y + 76f, paint(GOLD_DARK, 9.5f, bold = true))
+            val rightEdge = A4_WIDTH - m - 32f
+            val pLeft = rightEdge - 70f
+            c.drawRoundRect(RectF(pLeft, y + 10f, rightEdge, y + 80f), 8f, 8f, fillPaint(Color.parseColor("#FAF8F3")))
+            c.drawRoundRect(RectF(pLeft, y + 10f, rightEdge, y + 80f), 8f, 8f, strokePaint(GOLD, 1.5f))
+            PocketVectorDrawing.drawOnAndroidCanvas(c, pOpt.shape, pLeft + 6f, y + 14f, 58f, 58f, darkBg = false)
+            if (delSpec.pocketSketchStrokes.isNotEmpty()) {
+                val sLeft = pLeft - 92f
+                PocketVectorDrawing.drawSketchStrokesOnAndroidCanvas(
+                    c, delSpec.pocketSketchStrokes, isPocketGuide = true,
+                    left = sLeft, top = y + 10f, width = 82f, height = 70f
+                )
+            }
+        }
+        y += summaryBoxH + 16f
 
         // Big QR Code + Code-128 Barcode Block
-        val qrSize = 158f
+        val qrSize = 144f
         val qrBmp = CodeGenerators.generateQrBitmap(buildOrderQrPayload(order, settings), 420)
         val qrBox = RectF(A4_WIDTH / 2f - qrSize / 2f - 10f, y, A4_WIDTH / 2f + qrSize / 2f + 10f, y + qrSize + 20f)
         c.drawRoundRect(qrBox, 12f, 12f, strokePaint(BORDER, 1.5f))
         c.drawBitmap(qrBmp, null, RectF(qrBox.left + 10f, qrBox.top + 10f, qrBox.right - 10f, qrBox.bottom - 10f), null)
         c.drawText("SCAN QR CODE (ORDER & BALANCE)", A4_WIDTH / 2f, qrBox.bottom + 16f, paint(MUTED, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
-        y = qrBox.bottom + 34f
+        y = qrBox.bottom + 30f
 
         val barCode = order.items.firstOrNull()?.spec?.barcode?.ifBlank { order.invoiceNo } ?: order.invoiceNo
         val cleanBarCode = barCode.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "K-1001" }
         val barBmp = CodeGenerators.generateBarcode128Bitmap(cleanBarCode, 720, 180)
-        val barRect = RectF(m + 44f, y, A4_WIDTH - m - 44f, y + 76f)
+        val barRect = RectF(m + 44f, y, A4_WIDTH - m - 44f, y + 68f)
         c.drawBitmap(barBmp, null, barRect, null)
-        c.drawText(cleanBarCode, A4_WIDTH / 2f, barRect.bottom + 20f, paint(NAVY, 14f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText(cleanBarCode, A4_WIDTH / 2f, barRect.bottom + 18f, paint(NAVY, 14f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
         // Footer
         c.drawText("Status: ${order.status}  ·  ${settings.address.take(64)}", A4_WIDTH / 2f, A4_HEIGHT - m - 18f, paint(MUTED, 8.5f).apply { textAlign = Paint.Align.CENTER })
@@ -730,24 +838,30 @@ object PdfPrintEngine {
         val footY = A3_HEIGHT - 134f
         val availDrawH = (footY - 24f - y).coerceAtLeast(0f)
         if (availDrawH >= 110f) {
-            val cardH = minOf(150f, availDrawH)
+            val cardH = minOf(178f, availDrawH)
             val isKw = AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti"
+            val showPocketDiagram = isKw || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))
             var dx = margin
-            val boxW = (contentW - 24f) / 3f
+            val activeBoxes = (if (showPocketDiagram) 1 else 0) +
+                (if (s.pocketSketchStrokes.isNotEmpty()) 1 else 0) +
+                (if (s.sketchStrokes.isNotEmpty()) 1 else 0)
+            val boxCols = activeBoxes.coerceIn(1, 3)
+            val boxW = (contentW - 12f * (boxCols - 1)) / boxCols
 
-            if (isKw) {
+            if (showPocketDiagram) {
                 val pOpt = AtelierConstants.chestPocketOptionForValue(s.chestPocketModel)
-                c.drawRoundRect(RectF(dx, y, dx + boxW, y + cardH), 10f, 10f, fillPaint(Color.parseColor("#FAF8F3")))
-                c.drawRoundRect(RectF(dx, y, dx + boxW, y + cardH), 10f, 10f, strokePaint(GOLD, 1.8f))
-                c.drawText("SELECTED POCKET · جيب الصدر", dx + boxW / 2f, y + 16f, paint(GOLD_DARK, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                c.drawRoundRect(RectF(dx, y, dx + boxW, y + cardH), 12f, 12f, fillPaint(Color.parseColor("#FAF8F3")))
+                c.drawRoundRect(RectF(dx, y, dx + boxW, y + cardH), 12f, 12f, strokePaint(GOLD, 2.2f))
+                c.drawText("TAILOR POCKET · جيب الصدر", dx + boxW / 2f, y + 18f, paint(GOLD_DARK, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                val drawSz = minOf(cardH - 54f, boxW - 36f).coerceAtLeast(64f)
                 PocketVectorDrawing.drawOnAndroidCanvas(
                     c, pOpt.shape,
-                    dx + (boxW - (cardH - 46f)) / 2f, y + 20f,
-                    cardH - 46f, cardH - 46f,
+                    dx + (boxW - drawSz) / 2f, y + 24f,
+                    drawSz, drawSz,
                     darkBg = false
                 )
-                c.drawText(pOpt.label, dx + boxW / 2f, y + cardH - 16f, paint(NAVY, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
-                c.drawText(pOpt.labelAr, dx + boxW / 2f, y + cardH - 5f, paint(MUTED, 9f).apply { textAlign = Paint.Align.CENTER })
+                c.drawText(pOpt.label, dx + boxW / 2f, y + cardH - 18f, paint(NAVY, 11.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+                c.drawText(pOpt.labelAr, dx + boxW / 2f, y + cardH - 5f, paint(MUTED, 9.5f).apply { textAlign = Paint.Align.CENTER })
                 dx += boxW + 12f
             }
 

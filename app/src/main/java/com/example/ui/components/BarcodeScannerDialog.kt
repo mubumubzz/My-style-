@@ -1,9 +1,13 @@
 package com.example.ui.components
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -33,6 +37,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
@@ -75,6 +80,8 @@ import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
+import com.google.zxing.RGBLuminanceSource
+import com.google.zxing.common.GlobalHistogramBinarizer
 import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.Executors
 import kotlinx.coroutines.delay
@@ -99,11 +106,27 @@ fun BarcodeScannerDialog(
     var cameraReady by remember { mutableStateOf(false) }
     var retryTick by remember { mutableIntStateOf(0) }
     var detected by remember { mutableStateOf(false) }
+    var photoScanError by remember { mutableStateOf<String?>(null) }
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         hasPermission = granted
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            photoScanError = null
+            val decoded = decodeImageUri(context, uri)
+            if (!decoded.isNullOrBlank()) {
+                detected = true
+                onResult(decoded.trim())
+            } else {
+                photoScanError = "No QR code or barcode found in that photo. Try a sharper image."
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -327,8 +350,8 @@ fun BarcodeScannerDialog(
                         )
                         Box(
                             modifier = Modifier
-                                .size(width = 210.dp, height = 110.dp)
-                                .border(2.dp, GoldLight, RoundedCornerShape(12.dp))
+                                .size(width = 200.dp, height = 175.dp)
+                                .border(2.dp, GoldLight, RoundedCornerShape(14.dp))
                         )
                     } else {
                         Column(
@@ -372,11 +395,39 @@ fun BarcodeScannerDialog(
                     }
                 }
 
+                if (photoScanError != null) {
+                    Text(
+                        text = photoScanError ?: "",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        photoScanError = null
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("scan_from_photo_button")
+                ) {
+                    Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Scan QR / Barcode from Photo", fontWeight = FontWeight.SemiBold)
+                }
+
                 OutlinedTextField(
                     value = manualCode,
                     onValueChange = { manualCode = it },
-                    label = { Text("Or enter / scan barcode manually") },
-                    placeholder = { Text("e.g. K-1001 or RDY-EM-10") },
+                    label = { Text("Or enter / scan code manually") },
+                    placeholder = { Text("e.g. K-1001, RDY-EM-10, +971...") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = {
@@ -448,5 +499,54 @@ private fun decodeImageProxy(reader: MultiFormatReader, imageProxy: ImageProxy):
         null
     } finally {
         reader.reset()
+    }
+}
+
+private fun decodeImageUri(context: Context, uri: Uri): String? {
+    return try {
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        var sample = 1
+        while (opts.outWidth / sample > 1200 || opts.outHeight / sample > 1200) {
+            sample *= 2
+        }
+        val loadOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+        val bmp = context.contentResolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, loadOpts)
+        } ?: return null
+
+        val width = bmp.width
+        val height = bmp.height
+        val pixels = IntArray(width * height)
+        bmp.getPixels(pixels, 0, width, 0, 0, width, height)
+        bmp.recycle()
+
+        val source = RGBLuminanceSource(width, height, pixels)
+        val reader = MultiFormatReader().apply {
+            setHints(
+                mapOf(
+                    DecodeHintType.POSSIBLE_FORMATS to listOf(
+                        BarcodeFormat.QR_CODE,
+                        BarcodeFormat.CODE_128,
+                        BarcodeFormat.CODE_39,
+                        BarcodeFormat.EAN_13,
+                        BarcodeFormat.EAN_8,
+                        BarcodeFormat.UPC_A,
+                        BarcodeFormat.UPC_E
+                    ),
+                    DecodeHintType.TRY_HARDER to true
+                )
+            )
+        }
+        try {
+            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+        } catch (_: Exception) {
+            reader.reset()
+            reader.decodeWithState(BinaryBitmap(GlobalHistogramBinarizer(source))).text
+        } finally {
+            reader.reset()
+        }
+    } catch (_: Exception) {
+        null
     }
 }
