@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Official Central Bank of the UAE (CBUAE 2025) Dirham symbol:
+         Clean Latin D contour intersected by two centered horizontal parallel bars -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M22,12 L52,12 C73,12 84,28 84,50 C84,72 73,88 52,88 L22,88 Z M35,23 L35,77 L50,77 C64,77 71,65 71,50 C71,35 64,23 50,23 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M6,37 L92,37 L92,45 L6,45 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M6,55 L92,55 L92,63 L6,63 Z" />
+</vector>

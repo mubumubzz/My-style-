@@ -51,6 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.VisualModelOption
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.GoldDark
@@ -692,11 +693,12 @@ fun ChestPocketVisualRow(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        options.forEach { opt ->
+        options.forEachIndexed { idx, opt ->
+            val modelNo = idx + 1
             val selected = selectedValue == opt.value
             Surface(
                 modifier = Modifier
-                    .width(102.dp)
+                    .width(112.dp)
                     .clickable { onSelect(opt.value) },
                 shape = RoundedCornerShape(14.dp),
                 color = if (selected) NavyObsidian else MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -709,15 +711,30 @@ fun ChestPocketVisualRow(
                     modifier = Modifier.padding(7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (selected) BurnishedGold else NavyObsidian
+                    ) {
+                        Text(
+                            "MODEL $modelNo",
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            ),
+                            color = if (selected) NavyObsidian else BurnishedGold
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(5.dp))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp)
+                            .height(72.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .background(if (selected) NavySlate else Color(0xFFFAF8F3)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.fillMaxWidth().height(64.dp)) {
+                        Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
                             PocketVectorDrawing.drawOnCompose(this, opt.shape, darkBg = selected)
                         }
                     }

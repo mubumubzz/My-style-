@@ -29,11 +29,16 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Print
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,15 +54,18 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.AtelierConstants
 import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
 import com.example.data.BespokeKandooraItemWithMeasurements
 import com.example.data.BespokeOrder
 import com.example.data.OrderStatuses
 import com.example.ui.components.AtelierDropdown
+import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.KandooraSketchCanvas
 import com.example.ui.components.MonoText
 import com.example.ui.components.SelectedChestPocketCard
+import com.example.ui.components.TailorKotMeasureBlock
 import com.example.ui.theme.AmberHighlight
 import com.example.ui.theme.AmberSoft
 import com.example.ui.theme.BurnishedGold
@@ -88,6 +96,8 @@ fun KotScreen(
 ) {
     var stageFilter by remember { mutableStateOf("All Active") }
     var tailorFilter by remember { mutableStateOf("All Master Tailors") }
+    var kotSearch by remember { mutableStateOf("") }
+    var showScanner by remember { mutableStateOf(false) }
 
     val effectiveTailorFilter = lockedTailorName?.takeIf { it.isNotBlank() } ?: tailorFilter
     val isTailorLocked = !lockedTailorName.isNullOrBlank()
@@ -106,7 +116,8 @@ fun KotScreen(
         }
     }
 
-    val tickets = remember(db.orders, stageFilter, effectiveTailorFilter) {
+    val tickets = remember(db.orders, stageFilter, effectiveTailorFilter, kotSearch) {
+        val q = kotSearch.trim().lowercase()
         val list = mutableListOf<KotItemEntry>()
         db.orders.filter {
             it.status == OrderStatuses.IN_CUTTING ||
@@ -119,7 +130,14 @@ fun KotScreen(
                 val tOk = effectiveTailorFilter == "All Master Tailors" ||
                     it.spec.assignedTailor.equals(effectiveTailorFilter, ignoreCase = true) ||
                     (isTailorLocked && it.spec.assignedTailor.contains(effectiveTailorFilter.substringBefore(" ("), ignoreCase = true))
-                if (stOk && tOk) list.add(KotItemEntry(o, it))
+                val qOk = q.isEmpty() ||
+                    o.invoiceNo.lowercase().contains(q) ||
+                    o.customerName.lowercase().contains(q) ||
+                    o.customerPhone.lowercase().contains(q) ||
+                    it.spec.assignedTailor.lowercase().contains(q) ||
+                    it.spec.barcode.lowercase().contains(q) ||
+                    it.spec.style.lowercase().contains(q)
+                if (stOk && tOk && qOk) list.add(KotItemEntry(o, it))
             }
         }
         list
@@ -238,6 +256,36 @@ fun KotScreen(
                     }
                 }
             }
+        }
+
+        item {
+            OutlinedTextField(
+                value = kotSearch,
+                onValueChange = { kotSearch = it },
+                placeholder = { Text("Search ticket #, client, tailor, or scan barcode...", fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = {
+                    IconButton(
+                        onClick = { showScanner = true },
+                        modifier = Modifier.testTag("kot_search_scan_button")
+                    ) {
+                        Icon(
+                            Icons.Default.QrCodeScanner,
+                            contentDescription = "Scan KOT QR or barcode",
+                            tint = GoldDark,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = Color(0xFFDDE3EC),
+                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = Color.White
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("kot_search_input")
+            )
         }
 
         item {
@@ -422,7 +470,7 @@ fun KotScreen(
                                 SpecLine("Collar / Work:", "${s.collarType}${if (s.collarShape.isNotBlank() && AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") " (${s.collarShape.substringBefore(" (")})" else ""}")
                                 if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
                                     SpecLine("Placket / Chain:", s.placketType)
-                                    SpecLine("Chest Pocket:", s.chestPocketModel)
+                                    SpecLine("Chest Pocket:", "Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}")
                                 }
                                 if (s.tarbooshaModelNumber.isNotEmpty()) SpecLine("Tarboosha Model:", "#${s.tarbooshaModelNumber}")
                                 SpecLine("Hand Kuwaiti:", if (s.handKuwaiti) "Yes" else "None")
@@ -449,46 +497,15 @@ fun KotScreen(
                             }
                         }
 
-                        // 4x3 Measurement Grid (Matches Screenshot 9 EXACTLY!)
-                        // Tailor KOT shows converted cutting length ONLY here when Size Type != Model System
-                        val kotCutLen = if (conv.needed && conv.cutLength != null) {
-                            val cl = conv.cutLength
-                            if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
-                        } else {
-                            m.length
-                        }
-                        val cells = listOf(
-                            "Length" to kotCutLen, "Shoulder" to m.shoulder, "Hand Len" to m.sleeve, "Hand Open" to m.cuff,
-                            "Righal" to m.armhole, "Body" to m.chest, "Hip" to m.hip, "Bottom" to m.bottomFlare,
-                            "Neck" to m.neck, "Neck Tot" to m.neckTotal, "Seat" to m.seat, "Body Full" to m.bodyFull
+                        // Exact Master Tailor KOT measurement format:
+                        // Row 1: Length | Hand Len | Open/Righal | N <Neck>
+                        // Row 2: Body | Hip | Bottom
+                        // Row 3: SADA / PRESS / CHAIN  ·  TH SP / TH SADA
+                        TailorKotMeasureBlock(
+                            spec = s,
+                            measurements = m,
+                            conversion = conv
                         )
-                        cells.chunked(4).forEach { row ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                row.forEach { (lbl, value) ->
-                                    val isConvertedLen = lbl == "Length" && conv.needed && conv.cutLength != null
-                                    Surface(
-                                        modifier = Modifier.weight(1f),
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isConvertedLen) AmberSoft else Color(0xFFF6F9FC),
-                                        border = BorderStroke(if (isConvertedLen) 1.5.dp else 1.dp, if (isConvertedLen) AmberHighlight else Color(0xFFE2E8F0))
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        ) {
-                                            Text(if (isConvertedLen) "Cut Len" else lbl, fontSize = 9.5.sp, color = if (isConvertedLen) AmberHighlight else MutedSlate, maxLines = 1)
-                                            Text(value.ifEmpty { "—" }, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (isConvertedLen) Color(0xFF92400E) else NavyObsidian)
-                                            if (isConvertedLen) {
-                                                Text("Orig ${m.length}\"", fontSize = 8.5.sp, color = AmberHighlight, maxLines = 1)
-                                            }
-                                        }
-                                    }
-                                }
-                                repeat(4 - row.size) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
 
                         if (s.workTags.isNotEmpty()) {
                             Text("Work: ${s.workTags.joinToString(" · ")}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = GoldDark)
@@ -634,6 +651,23 @@ fun KotScreen(
                 }
             }
         }
+    }
+
+    if (showScanner) {
+        BarcodeScannerDialog(
+            title = "Scan KOT / Invoice Code",
+            hint = "Scan order QR code or garment barcode to jump straight to its cutting ticket",
+            onResult = { raw ->
+                showScanner = false
+                val kv = raw.split("|").mapNotNull { seg ->
+                    val idx = seg.indexOf(':')
+                    if (idx > 0) seg.substring(0, idx).trim().uppercase() to seg.substring(idx + 1).trim() else null
+                }.toMap()
+                val needle = (kv["INV"] ?: raw.trim()).removePrefix("#")
+                kotSearch = needle
+            },
+            onDismiss = { showScanner = false }
+        )
     }
 }
 

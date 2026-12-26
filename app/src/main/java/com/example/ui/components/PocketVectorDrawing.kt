@@ -8,6 +8,7 @@ import android.graphics.RectF
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AtelierConstants
 import com.example.data.SketchStroke
+import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.GoldDark
 import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.NavyObsidian
@@ -388,14 +390,16 @@ object PocketVectorDrawing {
 @Composable
 fun SelectedChestPocketCard(
     chestPocketValue: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    labelPrefix: String = ""
 ) {
     val opt = AtelierConstants.chestPocketOptionForValue(chestPocketValue)
+    val modelNo = AtelierConstants.chestPocketModelNumber(chestPocketValue)
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         color = Color(0xFFFAF8F3),
-        border = BorderStroke(1.dp, Color(0xFFD9D1C0))
+        border = BorderStroke(1.2.dp, Color(0xFFD9D1C0))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -404,9 +408,10 @@ fun SelectedChestPocketCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.White),
+                    .size(68.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -414,8 +419,25 @@ fun SelectedChestPocketCard(
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("CHEST POCKET · جيب الصدر", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = GoldDark)
-                Text(opt.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = NavyObsidian
+                    ) {
+                        Text(
+                            "MODEL $modelNo",
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = BurnishedGold
+                        )
+                    }
+                    Text("${labelPrefix}CHEST POCKET · جيب الصدر", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                }
+                Text("Model $modelNo · ${opt.label}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
                 Text(opt.labelAr, fontSize = 11.sp, color = MutedSlate)
             }
         }

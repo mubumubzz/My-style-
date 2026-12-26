@@ -68,7 +68,8 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     init {
         viewModelScope.launch {
             val loaded = repository.ensureSeeded()
-            val seeded = if (loaded.settings.webhookUrl.isBlank()) {
+            val curWebhook = loaded.settings.webhookUrl.trim()
+            val seeded = if (curWebhook.isBlank() || curWebhook == com.example.data.AtelierConstants.LEGACY_WEBHOOK_URL) {
                 val patched = loaded.copy(
                     settings = loaded.settings.copy(
                         webhookUrl = com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL,
@@ -255,6 +256,24 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 if (it.id == productId) it.copy(stock = (it.stock + delta).coerceAtLeast(0)) else it
             })
         }
+    }
+
+    fun setProductStock(productId: String, newStock: Int) {
+        val safe = newStock.coerceAtLeast(0)
+        updateDb { prev ->
+            prev.copy(products = prev.products.map {
+                if (it.id == productId) it.copy(stock = safe) else it
+            })
+        }
+    }
+
+    fun updateProduct(product: ProductItem) {
+        updateDb { prev ->
+            prev.copy(products = prev.products.map {
+                if (it.id == product.id) product else it
+            })
+        }
+        showToast("Updated ${product.name}.")
     }
 
     fun updateOrderStatus(orderId: String, status: String) {

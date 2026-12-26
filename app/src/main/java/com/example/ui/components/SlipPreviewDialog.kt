@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
+import com.example.data.AtelierConstants
 import com.example.data.AtelierLogic
 import com.example.data.BespokeOrder
 import com.example.data.ShopSettings
@@ -219,10 +220,13 @@ fun SlipPreviewDialog(
                                     Text("${idx + 1}. ${s.selectedModelLabel} (${s.style})", style = MaterialTheme.typography.bodyMedium, color = NavyObsidian, fontWeight = FontWeight.SemiBold)
                                     Text("${s.fabric} · ${s.fabricColorName} (#${s.fabricColorNumber}) · x${s.quantity}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B))
                                 }
-                                MonoText(
-                                    text = AtelierLogic.formatMoney(s.price * s.quantity, settings.currency),
+                                DirhamAmountText(
+                                    amount = s.price * s.quantity,
+                                    currency = settings.currency,
                                     color = NavyObsidian,
-                                    fontSize = 13
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFamily = JetBrainsMonoFamily
                                 )
                             }
                             if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))) {
@@ -233,18 +237,21 @@ fun SlipPreviewDialog(
                             }
                         }
                         HorizontalDivider(color = Color(0xFFE2E8F0))
-                        SlipAmountRow("Subtotal", AtelierLogic.formatMoney(order.subtotal, settings.currency))
+                        SlipAmountRow("Subtotal", order.subtotal, settings.currency)
                         if (order.discountAmount > 0) {
                             val dTag = AtelierLogic.formatDiscountTag(order.discountType, order.discountValue)
                             SlipAmountRow(
                                 "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}",
-                                "-${AtelierLogic.formatMoney(order.discountAmount, settings.currency)}"
+                                order.discountAmount,
+                                settings.currency,
+                                prefix = "-",
+                                valueColor = EmeraldSuccess
                             )
                         }
-                        SlipAmountRow("Total (incl. 5% VAT)", AtelierLogic.formatMoney(order.totalAmount, settings.currency), bold = true)
-                        SlipAmountRow("VAT Included (5%)", AtelierLogic.formatMoney(order.vatAmount, settings.currency))
-                        SlipAmountRow("Paid (${order.advancePaymentMode})", AtelierLogic.formatMoney(order.advancePaid + order.balancePaid, settings.currency))
-                        SlipAmountRow("Balance Due", AtelierLogic.formatMoney(balanceDue, settings.currency), bold = true)
+                        SlipAmountRow("Total (incl. 5% VAT)", order.totalAmount, settings.currency, bold = true)
+                        SlipAmountRow("VAT Included (5%)", order.vatAmount, settings.currency)
+                        SlipAmountRow("Paid (${order.advancePaymentMode})", order.advancePaid + order.balancePaid, settings.currency, valueColor = EmeraldSuccess)
+                        SlipAmountRow("Balance Due", balanceDue, settings.currency, bold = true, valueColor = if (balanceDue > 0.01) CrimsonError else EmeraldSuccess)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -361,34 +368,48 @@ fun SlipPreviewDialog(
                                             color = if (isPaid) EmeraldSuccess else CrimsonError,
                                             textAlign = TextAlign.Center
                                         )
-                                        Text(
-                                            if (isPaid) "PAID" else AtelierLogic.formatMoney(balanceDue, settings.currency),
-                                            fontFamily = JetBrainsMonoFamily,
-                                            fontSize = 15.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isPaid) EmeraldSuccess else CrimsonError,
-                                            textAlign = TextAlign.Center
-                                        )
+                                        if (isPaid) {
+                                            Text(
+                                                "PAID",
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontSize = 16.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = EmeraldSuccess,
+                                                textAlign = TextAlign.Center
+                                            )
+                                        } else {
+                                            DirhamAmountText(
+                                                amount = balanceDue,
+                                                currency = settings.currency,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontSize = 15.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = CrimsonError
+                                            )
+                                        }
                                     }
                                 }
                             }
 
-                            val delSpec = order.items.firstOrNull()?.spec
-                            if (delSpec != null && (AtelierLogic.getStyleSkillCategory(delSpec.style) == "kuwaiti" || (delSpec.chestPocketModel.isNotBlank() && !delSpec.chestPocketModel.equals("None", ignoreCase = true)))) {
-                                SelectedChestPocketCard(
-                                    chestPocketValue = delSpec.chestPocketModel,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (delSpec != null && delSpec.pocketSketchStrokes.isNotEmpty()) {
-                                KandooraSketchCanvas(
-                                    guide = "POCKET_ONLY",
-                                    strokes = delSpec.pocketSketchStrokes,
-                                    onGuideChange = {},
-                                    onStrokesChange = {},
-                                    readOnly = true,
-                                    canvasHeightDp = 120
-                                )
+                            order.items.forEachIndexed { idx, delItem ->
+                                val delSpec = delItem.spec
+                                if (AtelierLogic.getStyleSkillCategory(delSpec.style) == "kuwaiti" || (delSpec.chestPocketModel.isNotBlank() && !delSpec.chestPocketModel.equals("None", ignoreCase = true))) {
+                                    SelectedChestPocketCard(
+                                        chestPocketValue = delSpec.chestPocketModel,
+                                        labelPrefix = if (order.items.size > 1) "Item ${idx + 1} · " else "",
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (delSpec.pocketSketchStrokes.isNotEmpty()) {
+                                    KandooraSketchCanvas(
+                                        guide = "POCKET_ONLY",
+                                        strokes = delSpec.pocketSketchStrokes,
+                                        onGuideChange = {},
+                                        onStrokesChange = {},
+                                        readOnly = true,
+                                        canvasHeightDp = 120
+                                    )
+                                }
                             }
 
                             RealQrCodeImage(content = qrPayload, size = 132.dp)
@@ -439,7 +460,7 @@ fun SlipPreviewDialog(
                                     color = GoldDark
                                 )
                                 Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} · ${s.fabric} (${s.fabricColorName} #${s.fabricColorNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
-                                Text("Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: ${s.chestPocketModel}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                Text("Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
                                 Text("Cuff: ${s.sleeveCuffType} | Tarboosha: ${s.tarbooshaType}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
                                 if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))) {
                                     Text(
@@ -453,18 +474,10 @@ fun SlipPreviewDialog(
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
-                                val kotLenDisplay = if (conv.needed && conv.cutLength != null) {
-                                    val cl = conv.cutLength
-                                    val sCl = if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
-                                    "$sCl (Orig ${m.length})"
-                                } else {
-                                    m.length
-                                }
-                                Text(
-                                    "Cut L:$kotLenDisplay  Sh:${m.shoulder}  Hand L:${m.sleeve}  Open:${m.cuff}  Righal:${m.armhole}  Body:${m.chest}  Hip:${m.hip}  Bot:${m.bottomFlare}  Neck:${m.neck}  Neck Tot:${m.neckTotal.ifEmpty { "—" }}  Seat:${m.seat}  Body Full:${m.bodyFull}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = NavyObsidian,
-                                    fontWeight = FontWeight.Bold
+                                TailorKotMeasureBlock(
+                                    spec = s,
+                                    measurements = m,
+                                    conversion = conv
                                 )
                                 if (conv.needed) {
                                     Text("⚠ CUT CONVERSION: ${conv.summaryText}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
@@ -593,18 +606,33 @@ private fun SlipSectionTitle(text: String) {
 }
 
 @Composable
-private fun SlipAmountRow(label: String, value: String, bold: Boolean = false) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+private fun SlipAmountRow(
+    label: String,
+    amount: Double,
+    currency: String,
+    prefix: String = "",
+    bold: Boolean = false,
+    valueColor: Color? = null
+) {
+    val resolvedColor = valueColor ?: if (bold) NavyObsidian else Color(0xFF334155)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             label,
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal),
             color = if (bold) NavyObsidian else Color(0xFF475569)
         )
-        MonoText(
-            text = value,
-            color = if (bold) NavyObsidian else Color(0xFF334155),
-            fontSize = if (bold) 14 else 12,
-            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium
+        DirhamAmountText(
+            amount = amount,
+            currency = currency,
+            prefix = prefix,
+            color = resolvedColor,
+            fontSize = if (bold) 14.sp else 12.sp,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+            fontFamily = JetBrainsMonoFamily
         )
     }
 }

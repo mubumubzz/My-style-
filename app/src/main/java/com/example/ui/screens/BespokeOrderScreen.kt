@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
@@ -87,6 +88,7 @@ import com.example.data.defaultDeliveryDateStr
 import com.example.data.nowIso
 import com.example.ui.components.AtelierDropdown
 import com.example.ui.components.ButtonZipVisualGrid
+import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.ChestPocketVisualRow
 import com.example.ui.components.EmiratiWorkVisualCards
 import com.example.ui.components.KandooraSketchCanvas
@@ -138,6 +140,7 @@ fun BespokeOrderScreen(
     var newFabricInput by remember { mutableStateOf("") }
     var showAddTagDialog by remember { mutableStateOf(false) }
     var newTagInput by remember { mutableStateOf("") }
+    var showClientScanner by remember { mutableStateOf(false) }
 
     val existingCustomers = remember(db.orders) { AtelierLogic.aggregateCustomers(db.orders) }
 
@@ -298,11 +301,24 @@ fun BespokeOrderScreen(
                 OutlinedTextField(
                     value = clientSearch,
                     onValueChange = { clientSearch = it },
-                    placeholder = { Text("Find returning client (name, mobile, or #K-1001)...", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    placeholder = { Text("Find returning client or scan QR/code...", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = { showClientScanner = true },
+                            modifier = Modifier.testTag("bespoke_client_scan_button")
+                        ) {
+                            Icon(
+                                Icons.Default.QrCodeScanner,
+                                contentDescription = "Scan client QR or old bill",
+                                tint = GoldDark,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().testTag("bespoke_client_search_input")
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
@@ -626,6 +642,46 @@ fun BespokeOrderScreen(
                 }) { Text("Add") }
             },
             dismissButton = { TextButton(onClick = { showAddTagDialog = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (showClientScanner) {
+        BarcodeScannerDialog(
+            title = "Scan Client QR / Bill",
+            hint = "Scan a customer pass or past invoice to auto-load name, phone & last measurements",
+            onResult = { raw ->
+                showClientScanner = false
+                val kv = raw.split("|").mapNotNull { seg ->
+                    val idx = seg.indexOf(':')
+                    if (idx > 0) seg.substring(0, idx).trim().uppercase() to seg.substring(idx + 1).trim() else null
+                }.toMap()
+                val invNeedle = (kv["INV"] ?: raw.trim()).uppercase().removePrefix("#")
+                val cKey = kv["CLIENT"].orEmpty()
+                val pPhone = kv["TEL"].orEmpty()
+                val pName = kv["NAME"].orEmpty()
+                val digits = (pPhone.ifBlank { raw }).filter { it.isDigit() }
+                val ordMatch = db.orders.find { o ->
+                    o.invoiceNo.uppercase().removePrefix("#") == invNeedle ||
+                        o.items.any { it.spec.barcode.equals(raw.trim(), ignoreCase = true) }
+                }
+                val cliMatch = (if (cKey.isNotBlank()) existingCustomers.find { it.key == cKey } else null)
+                    ?: (if (ordMatch != null) existingCustomers.find { it.phone.filter { ch -> ch.isDigit() } == ordMatch.customerPhone.filter { ch -> ch.isDigit() } || it.name.equals(ordMatch.customerName, ignoreCase = true) } else null)
+                    ?: (if (digits.length >= 6) existingCustomers.find { it.phone.filter { ch -> ch.isDigit() }.contains(digits) } else null)
+                    ?: existingCustomers.find { it.name.contains(pName.ifBlank { raw.trim() }, ignoreCase = true) }
+                if (cliMatch != null) {
+                    customerName = cliMatch.name
+                    customerPhone = cliMatch.phone
+                    clientSearch = cliMatch.name
+                    cliMatch.lastOrder?.items?.firstOrNull()?.let { prev ->
+                        draftPieces[0] = draftPieces[0].copy(measurements = prev.measurements)
+                    }
+                    onShowToast("Loaded ${cliMatch.name} & last measurements!")
+                } else {
+                    clientSearch = raw.trim()
+                    onShowToast("No saved client matched \"$raw\".")
+                }
+            },
+            onDismiss = { showClientScanner = false }
         )
     }
 }

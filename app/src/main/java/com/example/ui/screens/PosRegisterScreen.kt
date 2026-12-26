@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.QrCodeScanner
@@ -81,11 +82,17 @@ import com.example.data.ProductItem
 import com.example.data.RetailCartLine
 import com.example.data.RetailSale
 import com.example.data.nowIso
+import com.example.data.ShopSettings
 import com.example.ui.components.AtelierCard
 import com.example.ui.components.AtelierDropdown
 import com.example.ui.components.BarcodeScannerDialog
+import com.example.ui.components.DirhamAmountText
 import com.example.ui.components.MonoText
+import com.example.ui.components.ProductEditorDialog
 import com.example.ui.components.StatusPill
+import com.example.ui.components.StockDetailsDialog
+import com.example.ui.components.StockValuationItemCard
+import com.example.ui.components.StockValuationSummaryCard
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonError
 import com.example.ui.theme.EmeraldSoft
@@ -95,6 +102,9 @@ import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
 import com.example.util.PdfPrintEngine
+import com.example.util.RealBarcode128Image
+import com.example.util.RealQrCodeImage
+import com.example.util.ShopLogoImage
 
 @Composable
 fun PosRegisterScreen(
@@ -102,6 +112,10 @@ fun PosRegisterScreen(
     activeStaffName: String,
     onCompleteSale: (RetailSale) -> Unit,
     onAddCategory: (Category) -> Unit,
+    onAddProduct: (ProductItem) -> Unit = {},
+    onUpdateProduct: (ProductItem) -> Unit = {},
+    onAdjustStock: (String, Int) -> Unit = { _, _ -> },
+    onSetStock: (String, Int) -> Unit = { _, _ -> },
     onCancelSale: (String, String) -> Unit = { _, _ -> },
     onRefundSale: (String, String) -> Unit = { _, _ -> },
     onShowToast: (String) -> Unit,
@@ -111,7 +125,7 @@ fun PosRegisterScreen(
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
     var selectedCatId by remember { mutableStateOf("ALL") }
-    var showHistory by remember { mutableStateOf(false) }
+    var posView by remember { mutableStateOf("CATALOG") } // CATALOG | STOCK | BILLS
     var showCartModal by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
     var showAddCategory by remember { mutableStateOf(false) }
@@ -119,7 +133,13 @@ fun PosRegisterScreen(
     var posActionSale by remember { mutableStateOf<RetailSale?>(null) }
     var posActionType by remember { mutableStateOf("CANCEL") }
     var posActionReason by remember { mutableStateOf("") }
+    var receiptSale by remember { mutableStateOf<RetailSale?>(null) }
+    var detailProductId by remember { mutableStateOf<String?>(null) }
+    var editingProduct by remember { mutableStateOf<ProductItem?>(null) }
+    var showProductEditor by remember { mutableStateOf(false) }
     val cart = remember { mutableStateListOf<RetailCartLine>() }
+    val showHistory = posView == "BILLS"
+    val showStock = posView == "STOCK"
 
     var customerName by remember { mutableStateOf("") }
     var customerPhone by remember { mutableStateOf("") }
@@ -170,9 +190,15 @@ fun PosRegisterScreen(
             it.barcode.lowercase().contains(q) || it.sku.lowercase().contains(q) || it.name.lowercase().contains(q)
         }
         if (match != null) {
-            addToCart(match)
-            onShowToast("Added ${match.name} to cart!")
-            search = ""
+            if (showStock) {
+                detailProductId = match.id
+                search = ""
+                onShowToast("Stock details: ${match.name}")
+            } else {
+                addToCart(match)
+                onShowToast("Added ${match.name} to cart!")
+                search = ""
+            }
         } else {
             search = raw.trim()
             onShowToast("No product matched \"$raw\". Filtered catalog.")
@@ -212,14 +238,18 @@ fun PosRegisterScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = if (showHistory) "Retail Bills (${db.retailSales.size})" else "POS Register",
+                        text = when (posView) {
+                            "BILLS" -> "Retail Bills (${db.retailSales.size})"
+                            "STOCK" -> "Stock & Valuation (${db.products.size})"
+                            else -> "POS Register"
+                        },
                         style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp)
                     )
                     Text(
-                        text = if (showHistory) {
-                            "Completed ready-to-wear & accessory bills"
-                        } else {
-                            "Ready-made Kandoora, Ghutra, Shemagh, Agal, Bisht & Oud"
+                        text = when (posView) {
+                            "BILLS" -> "Completed ready-to-wear & accessory bills"
+                            "STOCK" -> "Cost, selling price, pieces & total valuation · Scan barcode for QR info"
+                            else -> "Ready-made Kandoora, Ghutra, Shemagh, Agal, Bisht & Oud"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -293,11 +323,57 @@ fun PosRegisterScreen(
                     }
 
                     Surface(
-                        onClick = { showHistory = !showHistory },
+                        onClick = { posView = if (showStock) "CATALOG" else "STOCK" },
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (showStock) BurnishedGold.copy(alpha = 0.22f) else MaterialTheme.colorScheme.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, if (showStock) BurnishedGold else MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.height(48.dp).testTag("pos_stock_tab_button")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                if (showStock) Icons.Default.ShoppingBag else Icons.Default.Inventory2,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                if (showStock) "Catalog" else "Stock (${db.products.size})",
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    if (showStock) {
+                        Surface(
+                            onClick = { editingProduct = null; showProductEditor = true },
+                            shape = RoundedCornerShape(12.dp),
+                            color = BurnishedGold,
+                            modifier = Modifier.height(48.dp).testTag("pos_add_product_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                Text("Add Item", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                            }
+                        }
+                    }
+
+                    Surface(
+                        onClick = { posView = if (showHistory) "CATALOG" else "BILLS" },
                         shape = RoundedCornerShape(12.dp),
                         color = if (showHistory) BurnishedGold.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceContainerLowest,
                         border = BorderStroke(1.dp, if (showHistory) BurnishedGold else MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier.height(48.dp).testTag("pos_bills_tab_button")
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp),
@@ -336,7 +412,14 @@ fun PosRegisterScreen(
                                 Text("${sale.customerName} · ${sale.dateIso.take(10)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                MonoText(AtelierLogic.formatMoney(sale.totalAmount, db.settings.currency), fontSize = 14, color = if (isClosed) CrimsonError else GoldDark, fontWeight = FontWeight.Bold)
+                                DirhamAmountText(
+                                    amount = sale.totalAmount,
+                                    currency = db.settings.currency,
+                                    fontSize = 14.sp,
+                                    color = if (isClosed) CrimsonError else GoldDark,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = JetBrainsMonoFamily
+                                )
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     StatusPill(
                                         sale.status.ifBlank { "Paid" },
@@ -368,15 +451,30 @@ fun PosRegisterScreen(
                                 color = CrimsonError
                             )
                         }
-                        if (!isClosed) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Surface(
+                                onClick = { receiptSale = sale },
+                                shape = RoundedCornerShape(10.dp),
+                                color = NavyObsidian,
+                                modifier = Modifier.height(48.dp).testTag("pos_print_${sale.billNo}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(Icons.Default.Print, contentDescription = "Print POS Invoice", tint = GoldLight, modifier = Modifier.size(16.dp))
+                                    Text("Print A4", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            }
+                            if (!isClosed) {
                                 Surface(
                                     onClick = { posActionSale = sale; posActionType = "CANCEL"; posActionReason = "" },
                                     shape = RoundedCornerShape(10.dp),
                                     color = CrimsonError.copy(alpha = 0.1f),
                                     border = BorderStroke(1.dp, CrimsonError.copy(alpha = 0.45f)),
-                                    modifier = Modifier.height(38.dp).testTag("pos_cancel_${sale.billNo}")
+                                    modifier = Modifier.height(48.dp).testTag("pos_cancel_${sale.billNo}")
                                 ) {
                                     Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                                         Text("Cancel", color = CrimsonError, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -387,7 +485,7 @@ fun PosRegisterScreen(
                                     shape = RoundedCornerShape(10.dp),
                                     color = BurnishedGold.copy(alpha = 0.16f),
                                     border = BorderStroke(1.dp, BurnishedGold),
-                                    modifier = Modifier.height(38.dp).testTag("pos_refund_${sale.billNo}")
+                                    modifier = Modifier.height(48.dp).testTag("pos_refund_${sale.billNo}")
                                 ) {
                                     Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                                         Text("Refund", color = GoldDark, fontWeight = FontWeight.Bold, fontSize = 12.sp)
@@ -396,6 +494,78 @@ fun PosRegisterScreen(
                             }
                         }
                     }
+                }
+            } else if (showStock) {
+                item {
+                    StockValuationSummaryCard(
+                        products = filteredProducts,
+                        currency = db.settings.currency
+                    )
+                }
+                item {
+                    AtelierCard(padding = 12.dp) {
+                        OutlinedTextField(
+                            value = search,
+                            onValueChange = { search = it },
+                            placeholder = {
+                                Text(
+                                    "Search stock or scan barcode for full details...",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 13.sp
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { showScanner = true },
+                                    modifier = Modifier.testTag("stock_search_scan_button")
+                                ) {
+                                    Icon(
+                                        Icons.Default.QrCodeScanner,
+                                        contentDescription = "Scan stock barcode or QR",
+                                        tint = GoldDark,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = {
+                                if (search.isNotBlank()) handleBarcodeLookup(search)
+                            }),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                            ),
+                            modifier = Modifier.fillMaxWidth().testTag("stock_search_input")
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            PosCategoryChip("All Items", selectedCatId == "ALL") { selectedCatId = "ALL" }
+                            db.categories.forEach { cat ->
+                                PosCategoryChip(cat.name, selectedCatId == cat.id) { selectedCatId = cat.id }
+                            }
+                        }
+                    }
+                }
+                items(filteredProducts, key = { "stk_${it.id}" }) { product ->
+                    val catName = db.categories.find { it.id == product.categoryId }?.name ?: "Retail"
+                    StockValuationItemCard(
+                        product = product,
+                        categoryName = catName,
+                        currency = db.settings.currency,
+                        onOpenDetails = { detailProductId = product.id },
+                        onEdit = { editingProduct = product; showProductEditor = true },
+                        onAdjustStock = { delta -> onAdjustStock(product.id, delta) },
+                        onAddToCart = { addToCart(product); onShowToast("Added ${product.name} to cart") }
+                    )
                 }
             } else {
                 // Search & Category Pills Card matching screenshot
@@ -413,6 +583,19 @@ fun PosRegisterScreen(
                                 )
                             },
                             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { showScanner = true },
+                                    modifier = Modifier.testTag("pos_search_scan_button")
+                                ) {
+                                    Icon(
+                                        Icons.Default.QrCodeScanner,
+                                        contentDescription = "Scan product barcode or QR",
+                                        tint = GoldDark,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            },
                             singleLine = true,
                             shape = RoundedCornerShape(12.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -423,7 +606,7 @@ fun PosRegisterScreen(
                                 unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
                                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                             ),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth().testTag("pos_search_input")
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
@@ -466,7 +649,7 @@ fun PosRegisterScreen(
         }
 
         // Sticky Dark Navy POS Cart Bar above dock (matches screenshot #18 & #19)
-        if (!showHistory) {
+        if (!showHistory && !showStock) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -520,8 +703,9 @@ fun PosRegisterScreen(
                                     color = if (discountAmt > 0.0) Color(0xFF6EE7B7) else Color(0xFFCBD5E1),
                                     fontSize = 11.sp
                                 )
-                                Text(
-                                    AtelierLogic.formatMoney(total, db.settings.currency),
+                                DirhamAmountText(
+                                    amount = total,
+                                    currency = db.settings.currency,
                                     fontFamily = JetBrainsMonoFamily,
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
@@ -681,25 +865,28 @@ fun PosRegisterScreen(
                     )
 
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PosAmountRow("Subtotal", AtelierLogic.formatMoney(subtotal, db.settings.currency))
+                        PosAmountRow("Subtotal", subtotal, db.settings.currency)
                         if (discountAmt > 0) {
                             val dTag = AtelierLogic.formatDiscountTag(discountType, discountValStr.toDoubleOrNull() ?: 0.0)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}",
                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                     color = EmeraldSuccess
                                 )
-                                MonoText(
-                                    "-${AtelierLogic.formatMoney(discountAmt, db.settings.currency)}",
-                                    fontSize = 12,
+                                DirhamAmountText(
+                                    amount = discountAmt,
+                                    currency = db.settings.currency,
+                                    prefix = "-",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess
+                                    color = EmeraldSuccess,
+                                    fontFamily = JetBrainsMonoFamily
                                 )
                             }
                         }
-                        PosAmountRow("Taxable Net (Excl. VAT)", AtelierLogic.formatMoney(taxableNet, db.settings.currency))
-                        PosAmountRow("Included 5% UAE VAT", AtelierLogic.formatMoney(vat, db.settings.currency))
+                        PosAmountRow("Taxable Net (Excl. VAT)", taxableNet, db.settings.currency)
+                        PosAmountRow("Included 5% UAE VAT", vat, db.settings.currency)
                         HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -707,11 +894,13 @@ fun PosRegisterScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text("Total", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            Text(
-                                AtelierLogic.formatMoney(total, db.settings.currency),
+                            DirhamAmountText(
+                                amount = total,
+                                currency = db.settings.currency,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp
+                                fontSize = 18.sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                     }
@@ -832,6 +1021,7 @@ fun PosRegisterScreen(
                             discountLabel = "No Discount"
                             discountValStr = ""
                             showCartModal = false
+                            receiptSale = sale
                         },
                         enabled = cart.isNotEmpty(),
                         shape = RoundedCornerShape(14.dp),
@@ -859,13 +1049,54 @@ fun PosRegisterScreen(
 
     if (showScanner) {
         BarcodeScannerDialog(
-            title = "Scan Product Barcode",
-            hint = "Scan retail item barcode / QR to instantly add it to POS cart",
+            title = if (showStock) "Scan Stock Barcode / QR" else "Scan Product Barcode",
+            hint = if (showStock) {
+                "Scan any item barcode or QR code to view its cost, price, quantity & total stock amount"
+            } else {
+                "Scan retail item barcode / QR to instantly add it to POS cart"
+            },
             onResult = { code ->
                 showScanner = false
                 handleBarcodeLookup(code)
             },
             onDismiss = { showScanner = false }
+        )
+    }
+
+    detailProductId?.let { pid ->
+        val prod = db.products.find { it.id == pid }
+        if (prod != null) {
+            val catName = db.categories.find { it.id == prod.categoryId }?.name ?: "Retail"
+            StockDetailsDialog(
+                product = prod,
+                categoryName = catName,
+                currency = db.settings.currency,
+                onAdjustStock = { delta -> onAdjustStock(prod.id, delta) },
+                onSetStock = { qty -> onSetStock(prod.id, qty) },
+                onEdit = {
+                    detailProductId = null
+                    editingProduct = prod
+                    showProductEditor = true
+                },
+                onAddToCart = {
+                    addToCart(prod)
+                    onShowToast("Added ${prod.name} to cart")
+                },
+                onDismiss = { detailProductId = null }
+            )
+        } else {
+            detailProductId = null
+        }
+    }
+
+    if (showProductEditor) {
+        ProductEditorDialog(
+            initial = editingProduct,
+            categories = db.categories,
+            onSave = { saved ->
+                if (editingProduct == null) onAddProduct(saved) else onUpdateProduct(saved)
+            },
+            onDismiss = { showProductEditor = false }
         )
     }
 
@@ -928,6 +1159,260 @@ fun PosRegisterScreen(
                 }
             },
             dismissButton = { TextButton(onClick = { posActionSale = null }) { Text("Keep Bill") } }
+        )
+    }
+
+    receiptSale?.let { sale ->
+        PosReceiptDialog(
+            sale = sale,
+            settings = db.settings,
+            onDismiss = { receiptSale = null }
+        )
+    }
+}
+
+@Composable
+private fun PosReceiptDialog(
+    sale: RetailSale,
+    settings: ShopSettings,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val isClosed = sale.status.equals("Cancelled", true) || sale.status.equals("Refunded", true)
+    val taxableNet = (sale.totalAmount - sale.vatAmount).coerceAtLeast(0.0)
+    val qrPayload = remember(sale, settings) { PdfPrintEngine.buildPosQrPayload(sale, settings) }
+    val barCode = remember(sale) {
+        sale.billNo.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "R-501" }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .padding(vertical = 14.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        ) {
+            Column(modifier = Modifier.padding(14.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "POS Tax Invoice · ${sale.billNo}",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "ISO A4 PDF · 210 × 297 mm",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = BurnishedGold,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close POS receipt")
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState())
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color.White)
+                        .border(1.5.dp, NavyObsidian, RoundedCornerShape(14.dp))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ShopLogoImage(
+                            settings = settings,
+                            contentDescription = settings.name,
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(settings.name, style = MaterialTheme.typography.titleMedium, color = NavyObsidian, fontWeight = FontWeight.Bold)
+                            Text("TRN: ${settings.trn} · Tel: ${settings.phone}", fontSize = 10.sp, color = Color(0xFF64748B))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (isClosed) CrimsonError else NavyObsidian
+                        ) {
+                            Text(
+                                if (isClosed) sale.status.uppercase() else "TAX INVOICE",
+                                color = GoldLight,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE2E8F0))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("BILL TO", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                            Text(sale.customerName.ifBlank { "Walk-in Client" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                            if (sale.customerPhone.isNotBlank()) {
+                                Text(sale.customerPhone, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp, color = Color(0xFF475569))
+                            }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Date: ${sale.dateIso.take(10)}", fontSize = 10.sp, color = Color(0xFF475569))
+                            Text("Mode: ${sale.paymentMode}", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                            Text("Cashier: ${sale.staffName}", fontSize = 9.5.sp, color = Color(0xFF64748B))
+                        }
+                    }
+
+                    HorizontalDivider(color = NavyObsidian, thickness = 1.dp)
+
+                    sale.items.forEachIndexed { idx, line ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${idx + 1}. ${line.name}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = NavyObsidian)
+                                Text("${line.sku} · Qty ${line.qty}", fontSize = 10.sp, color = Color(0xFF64748B))
+                            }
+                            DirhamAmountText(
+                                amount = line.price * line.qty,
+                                currency = settings.currency,
+                                color = NavyObsidian,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = JetBrainsMonoFamily
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE2E8F0))
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFFBF6EA))
+                            .border(1.dp, BurnishedGold, RoundedCornerShape(10.dp))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        PosReceiptSumRow("Subtotal", sale.subtotal, settings.currency)
+                        if (sale.discountAmount > 0.0) {
+                            PosReceiptSumRow("Discount", sale.discountAmount, settings.currency, prefix = "-", valueColor = EmeraldSuccess)
+                        }
+                        PosReceiptSumRow("Taxable Net (Excl. VAT)", taxableNet, settings.currency)
+                        PosReceiptSumRow("Included 5% UAE VAT", sale.vatAmount, settings.currency)
+                        HorizontalDivider(color = BurnishedGold, modifier = Modifier.padding(vertical = 2.dp))
+                        PosReceiptSumRow(
+                            if (isClosed) sale.status.uppercase() else "TOTAL PAID",
+                            sale.totalAmount,
+                            settings.currency,
+                            bold = true,
+                            valueColor = if (isClosed) CrimsonError else NavyObsidian
+                        )
+                        if (sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0) {
+                            PosReceiptSumRow("Cash Tendered", sale.cashTendered, settings.currency)
+                            PosReceiptSumRow("Change Due", sale.changeDue, settings.currency, bold = true, valueColor = EmeraldSuccess)
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        RealQrCodeImage(content = qrPayload, size = 76.dp)
+                        Spacer(modifier = Modifier.width(12.dp))
+                        RealBarcode128Image(
+                            code = barCode,
+                            height = 48.dp,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Text(
+                        "Thank you for shopping at ${settings.name}",
+                        fontSize = 10.sp,
+                        color = Color(0xFF64748B),
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = { PdfPrintEngine.printPosReceiptA4(context, sale, settings) },
+                        colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = Color.White),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1.2f).height(48.dp).testTag("pos_receipt_print_a4_button")
+                    ) {
+                        Icon(Icons.Default.Print, contentDescription = null, tint = GoldLight, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Print A4 PDF", fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { PdfPrintEngine.sharePosReceiptPdf(context, sale, settings) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f).height(48.dp).testTag("pos_receipt_share_pdf_button")
+                    ) {
+                        Text("Save PDF", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosReceiptSumRow(
+    label: String,
+    amount: Double,
+    currency: String,
+    prefix: String = "",
+    bold: Boolean = false,
+    valueColor: Color = NavyObsidian
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            label,
+            fontSize = if (bold) 12.5.sp else 11.sp,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+            color = if (bold) NavyObsidian else Color(0xFF475569)
+        )
+        DirhamAmountText(
+            amount = amount,
+            currency = currency,
+            prefix = prefix,
+            fontSize = if (bold) 13.5.sp else 11.5.sp,
+            fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium,
+            color = valueColor,
+            fontFamily = JetBrainsMonoFamily
         )
     }
 }
@@ -1027,8 +1512,9 @@ private fun PosProductGridCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = AtelierLogic.formatMoney(product.price, currency),
+                    DirhamAmountText(
+                        amount = product.price,
+                        currency = currency,
                         fontFamily = JetBrainsMonoFamily,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
@@ -1046,9 +1532,19 @@ private fun PosProductGridCard(
 }
 
 @Composable
-private fun PosAmountRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+private fun PosAmountRow(label: String, amount: Double, currency: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontFamily = JetBrainsMonoFamily, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+        DirhamAmountText(
+            amount = amount,
+            currency = currency,
+            fontFamily = JetBrainsMonoFamily,
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }

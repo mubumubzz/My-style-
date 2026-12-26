@@ -181,11 +181,37 @@ object AtelierLogic {
         else -> "arabic"
     }
 
+    fun kotOpeningCode(spec: BespokeKandooraItem): String {
+        val hay = "${spec.emiratiButtonType} ${spec.placketType} ${spec.finishStyle}".lowercase()
+        return when {
+            hay.contains("chain") || hay.contains("zip") || hay.contains("تشين") || hay.contains("سحاب") -> "CHAIN"
+            hay.contains("press") || hay.contains("tich") || hay.contains("snap") || hay.contains("طقطق") -> "PRESS"
+            spec.finishStyle.lowercase().contains("bath") || spec.finishStyle.contains("باث") -> "BATH"
+            else -> "SADA"
+        }
+    }
+
+    fun kotTarbooshaCode(spec: BespokeKandooraItem): String {
+        val t = "${spec.tarbooshaType} ${spec.tarbooshaNote}".lowercase()
+        return when {
+            t.isBlank() || t.contains("none") || t.contains("clean") || t.contains("بدون") -> ""
+            t.contains("th sp") || t.contains("mutar") || t.contains("muthar") || t.contains("special") || t.contains("long") || t.contains("മുത്തറ") || t.contains("مطرح") -> "TH SP"
+            t.contains("th sada") || t.contains("tabooth") || t.contains("thabooth") || t.contains("sada") || t.contains("short") || t.contains("സാദ") || t.contains("താബൂത്ത") || t.contains("سادة") -> "TH SADA"
+            else -> ""
+        }
+    }
+
+    fun kotStyleCodeParts(spec: BespokeKandooraItem): List<String> {
+        val parts = mutableListOf(kotOpeningCode(spec))
+        val th = kotTarbooshaCode(spec)
+        if (th.isNotEmpty()) parts.add(th)
+        return parts
+    }
+
     fun buildKotBreadcrumb(spec: BespokeKandooraItem): String {
         val prefix = if (getStyleSkillCategory(spec.style) == "kuwaiti") "KW" else "AR"
-        val fin = spec.finishStyle.substringBefore(" ").uppercase()
-        val th = if (spec.tarbooshaModelNumber.isNotEmpty()) " · TH #${spec.tarbooshaModelNumber}" else ""
-        return "$prefix · $fin$th"
+        val codes = kotStyleCodeParts(spec).joinToString(" · ")
+        return "$prefix · $codes"
     }
 
     fun computeCutConversion(

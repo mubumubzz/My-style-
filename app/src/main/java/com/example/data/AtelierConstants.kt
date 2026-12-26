@@ -37,8 +37,10 @@ data class MeasurementFieldSpec(
 )
 
 object AtelierConstants {
-    const val DEFAULT_WEBHOOK_URL =
+    const val LEGACY_WEBHOOK_URL =
         "https://script.google.com/macros/s/AKfycbxfe08XgDmD3r7P64gvERAoVzcGoRtNCkhXtD5VeNY9WmS3zZTbwqsjzAvEAwGMJ1iR/exec"
+    const val DEFAULT_WEBHOOK_URL =
+        "https://script.google.com/macros/s/AKfycbx6gb_5i-NduKEtbpPxHZV0G3YUFKhGKe1LBmAWM4mQ81NuGHzPbXKrx3Rz0qXsaGJW/exec"
 
     fun drawableForKey(key: String): Int = when (key) {
         "emirati_white" -> R.drawable.img_kandoora_emirati_white
@@ -63,13 +65,6 @@ object AtelierConstants {
             R.drawable.img_kandoora_emirati_white
         ),
         KandooraStylePreset(
-            "Saudi", "Saudi", "سعودي",
-            "Kuwaiti Double Button", "Hidden Button (In-Button)", "Buttoned Cuff (2-Btn)",
-            "None (Clean Placket)", "SAUDI_COLLAR",
-            "Structured upright 2-button collar, crisp placket, tailored barrel or French cuff.",
-            R.drawable.img_kandoora_saudi_sand
-        ),
-        KandooraStylePreset(
             "Kuwaiti", "Kuwaiti", "كويتي",
             "Kuwaiti Single Button", "Hidden Button (In-Button)", "Buttoned Cuff (1-Btn)",
             "None (Clean Placket)", "SAUDI_COLLAR",
@@ -82,6 +77,13 @@ object AtelierConstants {
             "None (Clean Placket)", "SAUDI_COLLAR",
             "Same tailoring flow as Kuwaiti — collar, placket, pocket, pen & mobile pocket.",
             R.drawable.img_kandoora_emirati_white
+        ),
+        KandooraStylePreset(
+            "Saudi", "Saudi", "سعودي",
+            "Kuwaiti Double Button", "Hidden Button (In-Button)", "Buttoned Cuff (2-Btn)",
+            "None (Clean Placket)", "SAUDI_COLLAR",
+            "Structured upright 2-button collar, crisp placket, tailored barrel or French cuff.",
+            R.drawable.img_kandoora_saudi_sand
         ),
         KandooraStylePreset(
             "Qatari", "Qatari", "قطري",
@@ -176,6 +178,12 @@ object AtelierConstants {
             ?: CHEST_POCKET_MODELS.find { it.shape == chestPocketShapeForValue(value) }
             ?: CHEST_POCKET_MODELS.last()
 
+    fun chestPocketModelNumber(value: String): Int {
+        val shape = chestPocketShapeForValue(value)
+        val idx = CHEST_POCKET_MODELS.indexOfFirst { it.value == value || it.shape == shape }
+        return if (idx >= 0) idx + 1 else CHEST_POCKET_MODELS.size
+    }
+
     val EMIRATI_WORKS = listOf(
         EmiratiWorkOption("Tarboosha (طربوشة)", "Tarboosha", "طربوشة", "Traditional hanging tassel"),
         EmiratiWorkOption("Mutharraqoon (مطرقون)", "Mutharraq", "مطرق", "Stitched & pressed trim"),
@@ -198,6 +206,8 @@ object AtelierConstants {
     )
 
     val TARBOOSHA_TYPES = listOf(
+        "TH SP (Tarboosha Mutarak)",
+        "TH SADA (Tarboosha Sada / Tabootha)",
         "Long Hanging (Emirati)",
         "Short Side Farkha (Omani)",
         "Detachable Tassel",

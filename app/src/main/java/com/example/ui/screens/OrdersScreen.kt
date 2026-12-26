@@ -297,6 +297,19 @@ fun OrdersScreen(
                     onValueChange = { search = it },
                     placeholder = { Text("Search invoice #, barcode, name, mobile...", fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = {
+                        androidx.compose.material3.IconButton(
+                            onClick = { showScanner = true },
+                            modifier = Modifier.testTag("orders_search_scan_button")
+                        ) {
+                            Icon(
+                                Icons.Default.QrCodeScanner,
+                                contentDescription = "Scan invoice QR or barcode",
+                                tint = GoldDark,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(

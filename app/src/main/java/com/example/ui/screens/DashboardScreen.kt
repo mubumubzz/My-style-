@@ -62,6 +62,7 @@ import com.example.data.OrderStatuses
 import com.example.data.PaymentModes
 import com.example.data.displayTimestamp
 import com.example.data.todayDateStr
+import com.example.ui.components.DirhamAmountText
 import com.example.ui.components.MonoText
 import com.example.ui.components.SelectChip
 import com.example.ui.components.shareText
@@ -480,14 +481,72 @@ fun DashboardScreen(
             }
 
             activeTab.startsWith("Stock") -> {
-                items(db.products, key = { it.id }) { p ->
+                val totalPcs = db.products.sumOf { it.stock }
+                val totalCostVal = db.products.sumOf { it.costPrice * it.stock }
+                val totalSellVal = db.products.sumOf { it.price * it.stock }
+                val estProfitVal = totalSellVal - totalCostVal
+                item {
                     DashGlassCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(p.name, style = MaterialTheme.typography.titleSmall)
-                                Text("${p.sku} · ${AtelierLogic.formatMoney(p.price, db.settings.currency)}", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                        Text("Stock Valuation Summary", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text("TOTAL PCS", fontSize = 9.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                                MonoText("$totalPcs pcs", fontSize = 14)
                             }
-                            MonoText("Stock: ${p.stock}", fontSize = 13, color = if (p.stock <= 5) CrimsonError else EmeraldSuccess)
+                            Column(Modifier.weight(1f)) {
+                                Text("COST VALUE", fontSize = 9.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                                DirhamAmountText(amount = totalCostVal, currency = db.settings.currency, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NavyObsidian, fontFamily = JetBrainsMonoFamily)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("SELLING VALUE", fontSize = 9.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                                DirhamAmountText(amount = totalSellVal, currency = db.settings.currency, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = GoldDark, fontFamily = JetBrainsMonoFamily)
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Est. Stock Profit (${db.products.size} SKUs)", fontSize = 11.sp, color = MutedSlate)
+                            DirhamAmountText(amount = estProfitVal, currency = db.settings.currency, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = EmeraldSuccess, fontFamily = JetBrainsMonoFamily)
+                        }
+                    }
+                }
+                items(db.products, key = { it.id }) { p ->
+                    val costAmt = p.costPrice * p.stock
+                    val sellAmt = p.price * p.stock
+                    val profAmt = sellAmt - costAmt
+                    DashGlassCard {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(p.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                Text("${p.sku} · Code: ${p.barcode}", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                            }
+                            MonoText("${p.stock} pcs", fontSize = 13, color = if (p.stock <= 5) CrimsonError else EmeraldSuccess)
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.weight(1f)) {
+                                Text("COST / PC", fontSize = 8.5.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                                DirhamAmountText(amount = p.costPrice, currency = db.settings.currency, fontSize = 11.5.sp, color = NavyObsidian, fontFamily = JetBrainsMonoFamily)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("SELL / PC", fontSize = 8.5.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                                DirhamAmountText(amount = p.price, currency = db.settings.currency, fontSize = 11.5.sp, color = GoldDark, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMonoFamily)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("COST AMT", fontSize = 8.5.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                                DirhamAmountText(amount = costAmt, currency = db.settings.currency, fontSize = 11.5.sp, color = NavyObsidian, fontFamily = JetBrainsMonoFamily)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text("SELL AMT", fontSize = 8.5.sp, color = MutedSlate, fontWeight = FontWeight.Bold)
+                                DirhamAmountText(amount = sellAmt, currency = db.settings.currency, fontSize = 11.5.sp, color = EmeraldSuccess, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMonoFamily)
+                            }
+                        }
+                        if (profAmt > 0.0 || p.stock > 0) {
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Est. Profit:", fontSize = 10.sp, color = MutedSlate)
+                                DirhamAmountText(amount = profAmt, currency = db.settings.currency, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = if (profAmt >= 0) EmeraldSuccess else CrimsonError, fontFamily = JetBrainsMonoFamily)
+                            }
                         }
                     }
                 }
