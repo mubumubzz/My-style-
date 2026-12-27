@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -83,6 +84,7 @@ import androidx.compose.ui.platform.testTag
 import com.example.data.OrderStatuses
 import com.example.data.PaymentModes
 import com.example.data.ShopSettings
+import com.example.data.DeliveryScheduler
 import com.example.data.VisualModelOption
 import com.example.data.defaultDeliveryDateStr
 import com.example.data.nowIso
@@ -127,7 +129,17 @@ fun BespokeOrderScreen(
     var customerName by rememberSaveable { mutableStateOf("") }
     var customerPhone by rememberSaveable { mutableStateOf("") }
     var selectedStaff by rememberSaveable { mutableStateOf(activeStaffName) }
-    var deliveryDate by rememberSaveable { mutableStateOf(defaultDeliveryDateStr(5)) }
+    var autoDeliveryDate by rememberSaveable { mutableStateOf(true) }
+    var deliveryDate by rememberSaveable {
+        mutableStateOf(
+            DeliveryScheduler.computeSchedule(
+                orders = db.orders,
+                tailors = db.tailors,
+                settings = db.settings,
+                requestedQty = 1
+            ).date
+        )
+    }
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var discountType by rememberSaveable { mutableStateOf("None") }
     var discountValueStr by rememberSaveable { mutableStateOf("0") }
@@ -173,6 +185,43 @@ fun BespokeOrderScreen(
     }
 
     val totalPieces = draftPieces.sumOf { it.spec.quantity.coerceAtLeast(1) }
+    val deliverySchedule = remember(
+        db.orders,
+        db.tailors,
+        db.settings.piecesPerTailorPerDay,
+        db.settings.deliveryLeadDays,
+        db.settings.branchId,
+        totalPieces
+    ) {
+        DeliveryScheduler.computeSchedule(
+            orders = db.orders,
+            tailors = db.tailors,
+            settings = db.settings,
+            requestedQty = totalPieces
+        )
+    }
+    val selectedDateBooked = remember(db.orders, deliveryDate) {
+        DeliveryScheduler.bookedOnDate(deliveryDate, db.orders)
+    }
+    val selectedDateExceeds = (selectedDateBooked + totalPieces) > deliverySchedule.dailyCapacity
+    val selectedDateIsFull = selectedDateBooked >= deliverySchedule.dailyCapacity
+
+    LaunchedEffect(db.settings.branchId) {
+        autoDeliveryDate = true
+        deliveryDate = DeliveryScheduler.computeSchedule(
+            orders = db.orders,
+            tailors = db.tailors,
+            settings = db.settings,
+            requestedQty = totalPieces
+        ).date
+    }
+
+    LaunchedEffect(deliverySchedule.date, autoDeliveryDate) {
+        if (autoDeliveryDate) {
+            deliveryDate = deliverySchedule.date
+        }
+    }
+
     val subtotal = draftPieces.sumOf { it.spec.price * it.spec.quantity.coerceAtLeast(1) }
     val discTypeKey = when (discountType) {
         "Percent (%)" -> "percent"
@@ -195,7 +244,13 @@ fun BespokeOrderScreen(
         clientSearch = ""
         customerName = ""
         customerPhone = ""
-        deliveryDate = defaultDeliveryDateStr(5)
+        autoDeliveryDate = true
+        deliveryDate = DeliveryScheduler.computeSchedule(
+            orders = db.orders,
+            tailors = db.tailors,
+            settings = db.settings,
+            requestedQty = 1
+        ).date
         isUrgent = false
         discountType = "None"
         discountValueStr = "0"
@@ -228,7 +283,7 @@ fun BespokeOrderScreen(
             customerPhone = customerPhone.trim(),
             staffName = selectedStaff,
             createdAtIso = nowIso(),
-            deliveryDate = deliveryDate.ifBlank { defaultDeliveryDateStr(5) },
+            deliveryDate = deliveryDate.ifBlank { deliverySchedule.date },
             items = finalized,
             subtotal = subtotal,
             discountType = discTypeKey,
@@ -375,10 +430,14 @@ fun BespokeOrderScreen(
                 ) {
                     OutlinedTextField(
                         value = deliveryDate,
-                        onValueChange = { deliveryDate = it },
+                        onValueChange = {
+                            deliveryDate = it
+                            autoDeliveryDate = false
+                        },
+                        label = { Text(if (autoDeliveryDate) "Delivery Date (Auto)" else "Delivery Date (Manual)") },
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).testTag("bespoke_delivery_date_input")
                     )
                     Surface(
                         shape = RoundedCornerShape(14.dp),
@@ -387,6 +446,7 @@ fun BespokeOrderScreen(
                         modifier = Modifier
                             .height(52.dp)
                             .clickable { isUrgent = !isUrgent }
+                            .testTag("bespoke_urgent_button")
                     ) {
                         Box(modifier = Modifier.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                             Text(
@@ -394,6 +454,151 @@ fun BespokeOrderScreen(
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (isUrgent) Color.White else MaterialTheme.colorScheme.onSurface
                             )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                val capBg = when {
+                    selectedDateIsFull -> Color(0xFFFEE2E2)
+                    selectedDateExceeds -> AmberSoft
+                    else -> Color(0xFFECFDF5)
+                }
+                val capFg = when {
+                    selectedDateIsFull -> CrimsonError
+                    selectedDateExceeds -> AmberHighlight
+                    else -> EmeraldSuccess
+                }
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = capBg,
+                    border = BorderStroke(1.dp, capFg.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth().testTag("delivery_capacity_banner")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            val tailorRuleLabel = if (deliverySchedule.activeTailors > 0) {
+                                "${deliverySchedule.activeTailors} Tailors × ${deliverySchedule.piecesPerTailor} = ${deliverySchedule.dailyCapacity} pcs/day"
+                            } else {
+                                "0 active (min 1) × ${deliverySchedule.piecesPerTailor} = ${deliverySchedule.dailyCapacity} pcs/day"
+                            }
+                            Text(
+                                tailorRuleLabel,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NavyObsidian
+                            )
+                            Text(
+                                if (autoDeliveryDate) "AUTO · +${deliverySchedule.leadDays}d" else "MANUAL",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = capFg
+                            )
+                        }
+                        val statusLine = when {
+                            selectedDateIsFull ->
+                                "$deliveryDate FULL ($selectedDateBooked/${deliverySchedule.dailyCapacity} pcs) · Next free: ${deliverySchedule.date}"
+                            selectedDateExceeds ->
+                                "$deliveryDate has $selectedDateBooked/${deliverySchedule.dailyCapacity} pcs (+$totalPieces exceeds limit) · Next free: ${deliverySchedule.date}"
+                            else ->
+                                "$deliveryDate: $selectedDateBooked/${deliverySchedule.dailyCapacity} pcs booked · ${(deliverySchedule.dailyCapacity - selectedDateBooked).coerceAtLeast(0)} left"
+                        }
+                        Text(statusLine, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = capFg)
+                        if (autoDeliveryDate && deliverySchedule.skippedFullDays.isNotEmpty()) {
+                            val skippedPreview = deliverySchedule.skippedFullDays.take(2)
+                                .joinToString(", ") { "${it.shortLabel} (${it.bookedPieces}/${it.capacity})" }
+                            Text(
+                                "Auto-moved past full day(s): $skippedPreview",
+                                fontSize = 10.sp,
+                                color = MutedSlate
+                            )
+                        }
+                        if (!autoDeliveryDate || selectedDateExceeds || selectedDateIsFull) {
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = NavyObsidian,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable {
+                                        autoDeliveryDate = true
+                                        deliveryDate = deliverySchedule.date
+                                    }
+                                    .testTag("delivery_auto_pick_button")
+                            ) {
+                                Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        "Use Auto Free Date (${deliverySchedule.date})",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldLight
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    deliverySchedule.upcomingDays.forEach { slot ->
+                        val isSelected = deliveryDate == slot.date
+                        val isAutoTarget = deliverySchedule.date == slot.date
+                        val bg = when {
+                            isSelected -> NavyObsidian
+                            slot.isFull -> Color(0xFFFEE2E2)
+                            slot.bookedPieces + totalPieces > slot.capacity -> AmberSoft
+                            else -> Color.White
+                        }
+                        val borderCol = when {
+                            isSelected -> BurnishedGold
+                            slot.isFull -> CrimsonError.copy(alpha = 0.6f)
+                            slot.bookedPieces + totalPieces > slot.capacity -> AmberHighlight.copy(alpha = 0.6f)
+                            else -> Color(0xFFDDE3EC)
+                        }
+                        val qtyColor = when {
+                            isSelected -> GoldLight
+                            slot.isFull -> CrimsonError
+                            slot.bookedPieces + totalPieces > slot.capacity -> AmberHighlight
+                            else -> EmeraldSuccess
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = bg,
+                            border = BorderStroke(if (isSelected || isAutoTarget) 1.5.dp else 1.dp, borderCol),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    deliveryDate = slot.date
+                                    autoDeliveryDate = (slot.date == deliverySchedule.date)
+                                }
+                                .testTag("delivery_slot_${slot.date}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    slot.shortLabel,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isSelected) Color.White else NavyObsidian
+                                )
+                                Text(
+                                    "${slot.bookedPieces}/${slot.capacity}",
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = qtyColor
+                                )
+                            }
                         }
                     }
                 }

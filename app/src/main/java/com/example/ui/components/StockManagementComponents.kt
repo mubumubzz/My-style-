@@ -1,9 +1,12 @@
 package com.example.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +24,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.Button
@@ -46,8 +53,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.data.AtelierConstants
 import com.example.data.AtelierLogic
 import com.example.data.Category
 import com.example.data.ProductItem
@@ -67,6 +73,8 @@ import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
+import com.example.util.LogoHelper
+import com.example.util.ProductPhotoImage
 import com.example.util.RealBarcode128Image
 import com.example.util.RealQrCodeImage
 
@@ -220,8 +228,9 @@ fun StockValuationItemCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Image(
-                painter = painterResource(AtelierConstants.drawableForKey(product.imageKey)),
+            ProductPhotoImage(
+                imageBase64 = product.imageBase64,
+                imageKey = product.imageKey,
                 contentDescription = product.name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -396,6 +405,7 @@ fun StockDetailsDialog(
     onSetStock: (Int) -> Unit,
     onEdit: () -> Unit,
     onAddToCart: () -> Unit,
+    onPrintBarcodeLabel: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var manualStockStr by remember(product.id, product.stock) { mutableStateOf(product.stock.toString()) }
@@ -425,9 +435,19 @@ fun StockDetailsDialog(
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    ProductPhotoImage(
+                        imageBase64 = product.imageBase64,
+                        imageKey = product.imageKey,
+                        contentDescription = product.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, BurnishedGold.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text("STOCK DETAILS", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = GoldDark, letterSpacing = 0.6.sp)
                         Text(product.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
@@ -454,19 +474,25 @@ fun StockDetailsDialog(
                         Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             RealBarcode128Image(
                                 code = product.barcode.ifBlank { product.sku },
-                                height = 46.dp,
+                                height = 56.dp,
+                                thicknessLevel = 3,
+                                showLabel = true,
                                 modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                product.barcode.ifBlank { product.sku },
-                                fontFamily = JetBrainsMonoFamily,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = NavyObsidian
                             )
                         }
                     }
+                }
+
+                // Prominent Print Barcode Label button (bold thermal / A4)
+                Button(
+                    onClick = onPrintBarcodeLabel,
+                    colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(48.dp).testTag("stock_modal_print_barcode_button")
+                ) {
+                    Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Print Bold Barcode Label (${product.stock} pcs)", fontWeight = FontWeight.Bold)
                 }
 
                 // Valuation Numbers
@@ -608,8 +634,11 @@ fun ProductEditorDialog(
     initial: ProductItem?,
     categories: List<Category>,
     onSave: (ProductItem) -> Unit,
+    onSaveAndPrintLabel: ((ProductItem) -> Unit)? = null,
+    branchBadge: String? = null,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
     val isEdit = initial != null
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var sku by remember(initial) { mutableStateOf(initial?.sku ?: "SKU-${(100..999).random()}") }
@@ -619,6 +648,24 @@ fun ProductEditorDialog(
     var stockStr by remember(initial) { mutableStateOf(initial?.stock?.toString() ?: "0") }
     var selectedCatId by remember(initial, categories) { mutableStateOf(initial?.categoryId ?: categories.firstOrNull()?.id.orEmpty()) }
     var description by remember(initial) { mutableStateOf(initial?.description ?: "") }
+    var imageBase64 by remember(initial) { mutableStateOf(initial?.imageBase64 ?: "") }
+    var photoError by remember(initial) { mutableStateOf<String?>(null) }
+    var showBarcodeScanner by remember { mutableStateOf(false) }
+    var scannedBarcodeNote by remember(initial) { mutableStateOf<String?>(null) }
+
+    val pickPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            val encoded = LogoHelper.encodePickedProductPhotoToDataUrl(context, uri)
+            if (encoded != null) {
+                imageBase64 = encoded
+                photoError = null
+            } else {
+                photoError = "Could not load selected image. Try another photo."
+            }
+        }
+    }
 
     val selectedCatName = categories.find { it.id == selectedCatId }?.name ?: "Select category"
     val previewCost = costStr.toDoubleOrNull() ?: 0.0
@@ -648,14 +695,101 @@ fun ProductEditorDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        if (isEdit) "Edit Stock Item" else "Add New Stock Item",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = NavyObsidian
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            if (isEdit) "Edit Stock Item" else "Add New Stock Item",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = NavyObsidian
+                        )
+                        if (!branchBadge.isNullOrBlank()) {
+                            Text(
+                                "Branch: $branchBadge",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldDark
+                            )
+                        }
+                    }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "Close editor")
+                    }
+                }
+                // Product Photo Upload & Preview Row (Zero-permission Android Photo Picker)
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = Color(0xFFFAF8F3),
+                    border = BorderStroke(1.dp, Color(0xFFD9D1C0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(68.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.White)
+                                .border(1.dp, if (imageBase64.isNotBlank()) BurnishedGold else Color(0xFFCBD5E1), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    pickPhotoLauncher.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                    )
+                                }
+                                .testTag("product_editor_photo_preview")
+                        ) {
+                            ProductPhotoImage(
+                                imageBase64 = imageBase64,
+                                imageKey = initial?.imageKey ?: "accessories_bisht",
+                                contentDescription = "Product photo preview",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        }
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = if (imageBase64.isNotBlank()) "Custom Product Photo" else "Product Photo",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NavyObsidian
+                            )
+                            Text(
+                                text = photoError ?: if (imageBase64.isNotBlank()) "Ready — synced to POS & Stock" else "Upload an image for POS & Stock",
+                                fontSize = 10.5.sp,
+                                color = if (photoError != null) CrimsonError else Color(0xFF64748B),
+                                maxLines = 2
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Button(
+                                    onClick = {
+                                        pickPhotoLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = Color.White),
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.height(48.dp).testTag("product_editor_upload_photo_button")
+                                ) {
+                                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(if (imageBase64.isNotBlank()) "Change" else "Upload Photo", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                                if (imageBase64.isNotBlank()) {
+                                    OutlinedButton(
+                                        onClick = { imageBase64 = ""; photoError = null },
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.height(48.dp).testTag("product_editor_remove_photo_button")
+                                    ) {
+                                        Icon(Icons.Default.DeleteOutline, contentDescription = "Remove photo", tint = CrimsonError, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 OutlinedTextField(
@@ -671,14 +805,50 @@ fun ProductEditorDialog(
                         onValueChange = { sku = it },
                         label = { Text("SKU") },
                         singleLine = true,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(0.95f).testTag("product_editor_sku")
                     )
                     OutlinedTextField(
                         value = barcode,
-                        onValueChange = { barcode = it },
+                        onValueChange = {
+                            barcode = it
+                            scannedBarcodeNote = null
+                        },
                         label = { Text("Barcode") },
                         singleLine = true,
-                        modifier = Modifier.weight(1.2f)
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { showBarcodeScanner = true },
+                                modifier = Modifier.testTag("product_editor_scan_barcode_icon")
+                            ) {
+                                Icon(
+                                    Icons.Default.QrCodeScanner,
+                                    contentDescription = "Scan barcode or QR",
+                                    tint = GoldDark,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1.35f).testTag("product_editor_barcode")
+                    )
+                }
+                OutlinedButton(
+                    onClick = { showBarcodeScanner = true },
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, BurnishedGold),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("product_editor_scan_barcode_button")
+                ) {
+                    Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = GoldDark, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = scannedBarcodeNote ?: "Scan Product Barcode / QR",
+                        color = if (scannedBarcodeNote != null) EmeraldSuccess else NavyObsidian,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (categories.isNotEmpty()) {
@@ -770,7 +940,8 @@ fun ProductEditorDialog(
                                 costPrice = (costStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
                                 stock = (stockStr.toIntOrNull() ?: 0).coerceAtLeast(0),
                                 imageKey = initial?.imageKey ?: "accessories_bisht",
-                                description = description.trim()
+                                description = description.trim(),
+                                imageBase64 = imageBase64
                             )
                             onSave(saved)
                             onDismiss()
@@ -782,7 +953,71 @@ fun ProductEditorDialog(
                         Text(if (isEdit) "Save Changes" else "Add to Stock", fontWeight = FontWeight.Bold)
                     }
                 }
+                if (onSaveAndPrintLabel != null) {
+                    OutlinedButton(
+                        onClick = {
+                            if (name.isBlank()) return@OutlinedButton
+                            val saved = ProductItem(
+                                id = initial?.id ?: AtelierLogic.uid("pr"),
+                                sku = sku.trim().ifBlank { "SKU-${System.currentTimeMillis() % 10000}" },
+                                barcode = barcode.trim().ifBlank { sku.trim().ifBlank { "629${System.currentTimeMillis() % 1000000}" } },
+                                name = name.trim(),
+                                categoryId = selectedCatId,
+                                kind = initial?.kind ?: "retail",
+                                style = initial?.style,
+                                fabric = initial?.fabric,
+                                price = (priceStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                                costPrice = (costStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                                stock = (stockStr.toIntOrNull() ?: 0).coerceAtLeast(0),
+                                imageKey = initial?.imageKey ?: "accessories_bisht",
+                                description = description.trim(),
+                                imageBase64 = imageBase64
+                            )
+                            onSave(saved)
+                            onDismiss()
+                            onSaveAndPrintLabel(saved)
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, BurnishedGold),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("product_editor_save_print_button")
+                    ) {
+                        Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp), tint = GoldDark)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Save & Print Bold Barcode Label", fontWeight = FontWeight.Bold, color = NavyObsidian)
+                    }
+                }
             }
         }
+    }
+
+    if (showBarcodeScanner) {
+        BarcodeScannerDialog(
+            title = "Scan Product Barcode / QR",
+            hint = "Point camera at the item's barcode (EAN-13, UPC, Code 128, QR) or enter manually.",
+            onResult = { raw ->
+                showBarcodeScanner = false
+                val cleaned = raw.trim()
+                if (cleaned.isNotBlank()) {
+                    val kv = mutableMapOf<String, String>()
+                    if (cleaned.contains("|") && cleaned.contains(":")) {
+                        cleaned.split("|").forEach { seg ->
+                            val idx = seg.indexOf(':')
+                            if (idx > 0) {
+                                kv[seg.substring(0, idx).trim().uppercase()] = seg.substring(idx + 1).trim()
+                            }
+                        }
+                    }
+                    val extractedCode = kv["CODE"]?.takeIf { it.isNotBlank() }
+                        ?: kv["SKU"]?.takeIf { it.isNotBlank() }
+                        ?: cleaned
+                    barcode = extractedCode
+                    if (name.isBlank() && !kv["NAME"].isNullOrBlank()) name = kv["NAME"].orEmpty()
+                    if (costStr.isBlank() && !kv["COST"].isNullOrBlank()) costStr = kv["COST"].orEmpty()
+                    if (priceStr.isBlank() && !kv["SELL"].isNullOrBlank()) priceStr = kv["SELL"].orEmpty()
+                    scannedBarcodeNote = "Scanned: $extractedCode"
+                }
+            },
+            onDismiss = { showBarcodeScanner = false }
+        )
     }
 }

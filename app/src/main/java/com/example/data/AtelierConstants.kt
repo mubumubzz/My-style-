@@ -357,36 +357,76 @@ object AtelierConstants {
 
 var CHUNK_SIZE = 38000;
 var BACKUP_SHEET = 'StateBackup';
+var INDEX_SHEET = 'BranchesIndex';
+
+function cleanBranchId(raw) {
+  var s = String(raw || 'main').replace(/[^A-Za-z0-9_-]/g, '');
+  return s || 'main';
+}
+function backupSheetName(branchId) {
+  return branchId === 'main' ? BACKUP_SHEET : (BACKUP_SHEET + '_' + branchId);
+}
+function ordersSheetName(branchId) {
+  return branchId === 'main' ? 'Orders' : ('Orders_' + branchId);
+}
+function itemsSheetName(branchId) {
+  return branchId === 'main' ? 'Items' : ('Items_' + branchId);
+}
+function updateBranchIndex(ss, branchId, branchLabel, shopName, address, phone, updatedAt) {
+  var idx = ss.getSheetByName(INDEX_SHEET) || ss.insertSheet(INDEX_SHEET);
+  if (idx.getLastRow() === 0) {
+    idx.appendRow(['Branch ID', 'Branch Label', 'Shop Name', 'Address', 'Phone', 'Updated At']);
+    idx.getRange(1, 1, 1, 6).setFontWeight('bold');
+    idx.setFrozenRows(1);
+  }
+  var rowData = [branchId, branchLabel || branchId, shopName || '', address || '', phone || '', updatedAt || new Date().toISOString()];
+  var last = idx.getLastRow();
+  if (last >= 2) {
+    var ids = idx.getRange(2, 1, last - 1, 1).getValues();
+    for (var i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) === branchId) {
+        idx.getRange(i + 2, 1, 1, 6).setValues([rowData]);
+        return;
+      }
+    }
+  }
+  idx.appendRow(rowData);
+}
 
 function doPost(e) {
   try {
     var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : '{}';
     var data = JSON.parse(raw);
     var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var branchId = cleanBranchId(data.branchId);
+    var branchLabel = data.branchLabel || (branchId === 'main' ? 'Main Branch' : branchId);
 
     if (data.event === 'test_ping') {
-      return jsonResponse({ ok: true, message: 'Connected to ' + ss.getName() });
+      return jsonResponse({ ok: true, branchId: branchId, message: 'Connected to ' + ss.getName() });
     }
 
-    // 1) Save full JSON snapshot (orders, POS, expenses, tailors, staff, logo, settings)
+    // 1) Save full isolated JSON snapshot per branch
     if (data.dbJson) {
-      var bSheet = ss.getSheetByName(BACKUP_SHEET) || ss.insertSheet(BACKUP_SHEET);
+      var bName = backupSheetName(branchId);
+      var bSheet = ss.getSheetByName(bName) || ss.insertSheet(bName);
       bSheet.clearContents();
       var fullStr = String(data.dbJson);
       var chunks = [];
       for (var p = 0; p < fullStr.length; p += CHUNK_SIZE) {
         chunks.push([chunks.length + 1, fullStr.substring(p, p + CHUNK_SIZE)]);
       }
-      bSheet.getRange(1, 1, 1, 3).setValues([['UpdatedAt', data.sentAt || new Date().toISOString(), chunks.length]]);
+      bSheet.getRange(1, 1, 1, 4).setValues([['UpdatedAt', data.sentAt || new Date().toISOString(), chunks.length, branchId]]);
       if (chunks.length > 0) {
         bSheet.getRange(2, 1, chunks.length, 2).setValues(chunks);
       }
+      updateBranchIndex(ss, branchId, branchLabel, data.shopName || '', data.shopAddress || '', data.shopPhone || '', data.sentAt || new Date().toISOString());
     }
 
-    // 2) Update human-readable Orders sheet rows
-    var sheet = ss.getSheetByName('Orders') || ss.getActiveSheet();
+    // 2) Update human-readable Orders sheet tab per branch
+    var oName = ordersSheetName(branchId);
+    var sheet = ss.getSheetByName(oName) || ss.insertSheet(oName);
     var headers = [
-      'Sent At', 'Event', 'Invoice', 'Piece #', 'Order Date', 'Due Date',
+      'Sent At', 'Branch', 'Event', 'Invoice', 'Piece #', 'Order Date', 'Due Date',
       'Status', 'Customer Name', 'Mobile / WhatsApp', 'Style', 'Finish',
       'Size Type', 'Qty', 'Collar', 'Placket', 'Chest Pocket',
       'Fabric', 'Color', 'Assigned Tailor',
@@ -412,6 +452,7 @@ function doPost(e) {
       var r = rows[i];
       output.push([
         data.sentAt || new Date().toISOString(),
+        branchLabel,
         data.event || 'sync',
         r.invoiceNo || '',
         r.pieceIndex || 1,
@@ -455,7 +496,27 @@ function doPost(e) {
       sheet.getRange(startRow, 1, output.length, headers.length).setValues(output);
     }
 
-    return jsonResponse({ ok: true, rows: output.length, savedBackup: !!data.dbJson, updatedAt: data.sentAt || new Date().toISOString() });
+    // 3) Update human-readable Items / Stock sheet tab per branch
+    var itemRows = data.itemRows || [];
+    if (Array.isArray(data.itemRows)) {
+      var iName = itemsSheetName(branchId);
+      var iSheet = ss.getSheetByName(iName) || ss.insertSheet(iName);
+      var iHeaders = ['SKU', 'Barcode', 'Name', 'Category', 'Kind', 'Style', 'Fabric', 'Cost Price', 'Sell Price', 'Stock Qty', 'Total Cost', 'Total Sell', 'Est Profit', 'Description'];
+      iSheet.clearContents();
+      iSheet.appendRow(iHeaders);
+      iSheet.getRange(1, 1, 1, iHeaders.length).setFontWeight('bold');
+      iSheet.setFrozenRows(1);
+      var iOut = [];
+      for (var j = 0; j < itemRows.length; j++) {
+        var it = itemRows[j];
+        iOut.push([it.sku||'', it.barcode||'', it.name||'', it.category||'', it.kind||'retail', it.style||'', it.fabric||'', it.costPrice||0, it.price||0, it.stock||0, it.totalCost||0, it.totalSell||0, it.estProfit||0, it.description||'']);
+      }
+      if (iOut.length > 0) {
+        iSheet.getRange(2, 1, iOut.length, iHeaders.length).setValues(iOut);
+      }
+    }
+
+    return jsonResponse({ ok: true, branchId: branchId, rows: output.length, items: itemRows.length, savedBackup: !!data.dbJson, updatedAt: data.sentAt || new Date().toISOString() });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }
@@ -464,9 +525,22 @@ function doPost(e) {
 function doGet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var bSheet = ss.getSheetByName(BACKUP_SHEET);
+    var params = (e && e.parameter) ? e.parameter : {};
+    if (String(params.list || '') === '1') {
+      var idx = ss.getSheetByName(INDEX_SHEET);
+      var outList = [];
+      if (idx && idx.getLastRow() >= 2) {
+        var rows = idx.getRange(2, 1, idx.getLastRow() - 1, 6).getValues();
+        for (var k = 0; k < rows.length; k++) {
+          outList.push({ id: String(rows[k][0]||''), label: String(rows[k][1]||''), shopName: String(rows[k][2]||''), address: String(rows[k][3]||''), phone: String(rows[k][4]||''), updatedAt: String(rows[k][5]||'') });
+        }
+      }
+      return jsonResponse({ ok: true, branches: outList });
+    }
+    var branchId = cleanBranchId(params.branchId);
+    var bSheet = ss.getSheetByName(backupSheetName(branchId));
     if (!bSheet || bSheet.getLastRow() < 2) {
-      return jsonResponse({ ok: true, hasState: false, service: 'MY STYLE Kandoora Webhook Active' });
+      return jsonResponse({ ok: true, hasState: false, branchId: branchId, service: 'MY STYLE Multi-Branch Webhook Active' });
     }
     var meta = bSheet.getRange(1, 1, 1, 3).getValues()[0];
     var updatedAt = String(meta[1] || '');
@@ -476,7 +550,7 @@ function doGet(e) {
     for (var i = 0; i < values.length; i++) {
       assembled += String(values[i][0] || '');
     }
-    return jsonResponse({ ok: true, hasState: assembled.length > 2, updatedAt: updatedAt, dbJson: assembled });
+    return jsonResponse({ ok: true, hasState: assembled.length > 2, branchId: branchId, updatedAt: updatedAt, dbJson: assembled });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }

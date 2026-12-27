@@ -9,6 +9,9 @@ import com.example.data.AtelierRepository
 import com.example.data.AtelierRoomDatabase
 import com.example.data.AtelierWorkspace
 import com.example.data.BespokeOrder
+import com.example.data.BranchInfo
+import com.example.data.BranchStore
+import com.example.data.BranchSummary
 import com.example.data.CallLogRecord
 import com.example.data.CashSessionRecord
 import com.example.data.Category
@@ -21,6 +24,7 @@ import com.example.data.StaffMember
 import com.example.data.TailorMaster
 import com.example.data.WebhookResult
 import com.example.data.WebhookService
+import com.example.data.createEmptyBranchDatabase
 import com.example.data.createSeedDatabase
 import com.example.data.displayTimestamp
 import com.example.data.nowIso
@@ -45,13 +49,17 @@ data class AtelierUiState(
     val printSlip: PrintSlipState? = null,
     val prefillOrder: BespokeOrder? = null,
     val toastMessage: String? = null,
-    val isSyncingWebhook: Boolean = false
+    val isSyncingWebhook: Boolean = false,
+    val branches: List<BranchInfo> = emptyList(),
+    val activeBranchId: String = "main",
+    val branchSummaries: List<BranchSummary> = emptyList()
 )
 
 class AtelierViewModel(application: Application) : AndroidViewModel(application) {
     private val repository: AtelierRepository = AtelierRepository(
         AtelierRoomDatabase.getInstance(application).atelierDao()
     )
+    private val branchStore: BranchStore = BranchStore(application.applicationContext, repository)
 
     private val _uiState = MutableStateFlow(AtelierUiState())
     val uiState: StateFlow<AtelierUiState> = _uiState.asStateFlow()
@@ -67,51 +75,101 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
-            val loaded = repository.ensureSeeded()
+            val mainDb = repository.ensureSeeded()
+            val registry = branchStore.loadRegistry(mainDb)
+            val savedActive = branchStore.getActiveBranchId()
+            val resolvedId = if (registry.any { it.id == savedActive }) savedActive else registry.first().id
+            branchStore.setActiveBranchId(resolvedId)
+            val loaded = branchStore.loadBranch(resolvedId)
             val curWebhook = loaded.settings.webhookUrl.trim()
+            val brLabel = registry.find { it.id == resolvedId }?.label ?: loaded.settings.branchLabel.ifBlank { "Main Branch" }
             val seeded = if (curWebhook.isBlank() || curWebhook == com.example.data.AtelierConstants.LEGACY_WEBHOOK_URL) {
                 val patched = loaded.copy(
                     settings = loaded.settings.copy(
                         webhookUrl = com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL,
-                        autoWebhookBackup = true
+                        autoWebhookBackup = true,
+                        branchId = resolvedId,
+                        branchLabel = brLabel
                     )
                 )
-                repository.save(patched)
+                branchStore.saveBranch(resolvedId, patched)
                 patched
             } else {
-                loaded
+                loaded.copy(settings = loaded.settings.copy(branchId = resolvedId, branchLabel = brLabel))
             }
+            val summaries = branchStore.computeSummaries(registry)
             _uiState.update {
                 it.copy(
                     db = seeded,
+                    branches = registry,
+                    activeBranchId = resolvedId,
+                    branchSummaries = summaries,
                     isLoading = false,
                     isLocked = seeded.settings.pinLockEnabled
                 )
-            }
-            repository.databaseFlow.collect { latest ->
-                _uiState.update { it.copy(db = latest, isLoading = false) }
             }
         }
     }
 
     private fun updateDb(triggerSync: Boolean = true, transform: (AtelierDatabase) -> AtelierDatabase) {
-        val next = transform(_uiState.value.db)
-        _uiState.update { it.copy(db = next) }
-        viewModelScope.launch { repository.save(next) }
+        val state = _uiState.value
+        val brId = state.activeBranchId
+        val next = transform(state.db).let { updated ->
+            val brInfo = state.branches.find { it.id == brId }
+            updated.copy(
+                settings = updated.settings.copy(
+                    branchId = brId,
+                    branchLabel = updated.settings.branchLabel.ifBlank { brInfo?.label ?: "Main Branch" }
+                )
+            )
+        }
+        val updatedBranches = state.branches.map { br ->
+            if (br.id == brId) {
+                br.copy(
+                    label = next.settings.branchLabel.ifBlank { br.label },
+                    shopName = next.settings.name,
+                    address = next.settings.address,
+                    phone = next.settings.phone,
+                    trn = next.settings.trn,
+                    webhookUrl = next.settings.webhookUrl
+                )
+            } else br
+        }
+        val metaChanged = updatedBranches != state.branches
+        _uiState.update { it.copy(db = next, branches = updatedBranches) }
+        viewModelScope.launch {
+            branchStore.saveBranch(brId, next)
+            if (metaChanged) branchStore.saveRegistry(updatedBranches)
+        }
         if (triggerSync && !suppressAutoSync && next.settings.autoWebhookBackup && next.settings.webhookUrl.isNotBlank()) {
-            scheduleAutoFullSync()
+            scheduleAutoFullSync(brId)
         }
     }
 
-    private fun scheduleAutoFullSync() {
+    private fun scheduleAutoFullSync(targetBranchId: String) {
         autoSyncJob?.cancel()
         autoSyncJob = viewModelScope.launch {
             delay(2200)
-            val snapshot = _uiState.value.db
+            val state = _uiState.value
+            if (state.activeBranchId != targetBranchId) return@launch
+            val snapshot = state.db
             val url = snapshot.settings.webhookUrl.trim()
             if (!snapshot.settings.autoWebhookBackup || url.isBlank()) return@launch
             val json = repository.exportJson(snapshot)
-            val res = WebhookService.sendOrders(url, "full_sync", snapshot.orders, snapshot.settings.name, json)
+            val res = WebhookService.sendOrders(
+                webhookUrl = url,
+                event = "full_sync",
+                orders = snapshot.orders,
+                shopName = snapshot.settings.name,
+                dbJson = json,
+                branchId = targetBranchId,
+                branchLabel = snapshot.settings.branchLabel.ifBlank { targetBranchId },
+                shopAddress = snapshot.settings.address,
+                shopPhone = snapshot.settings.phone,
+                products = snapshot.products,
+                categories = snapshot.categories
+            )
+            if (_uiState.value.activeBranchId != targetBranchId) return@launch
             updateDb(triggerSync = false) { prev ->
                 prev.copy(
                     settings = prev.settings.copy(
@@ -121,6 +179,322 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 )
             }
         }
+    }
+
+    fun refreshBranchSummaries() {
+        viewModelScope.launch {
+            val state = _uiState.value
+            branchStore.saveBranch(state.activeBranchId, state.db)
+            val summaries = branchStore.computeSummaries(state.branches)
+            _uiState.update { it.copy(branchSummaries = summaries) }
+        }
+    }
+
+    fun switchBranch(branchId: String) {
+        val state = _uiState.value
+        if (branchId == state.activeBranchId) return
+        val target = state.branches.find { it.id == branchId } ?: return
+        autoSyncJob?.cancel()
+        viewModelScope.launch {
+            branchStore.saveBranch(state.activeBranchId, state.db)
+            val loaded = branchStore.loadBranch(branchId)
+            val normalized = loaded.copy(
+                settings = loaded.settings.copy(
+                    branchId = target.id,
+                    branchLabel = target.label
+                )
+            )
+            branchStore.setActiveBranchId(target.id)
+            val summaries = branchStore.computeSummaries(state.branches)
+            _uiState.update {
+                it.copy(
+                    db = normalized,
+                    activeBranchId = target.id,
+                    branchSummaries = summaries,
+                    prefillOrder = null,
+                    printSlip = null,
+                    toastMessage = "Switched to ${target.label} (${target.shopName})"
+                )
+            }
+        }
+    }
+
+    fun createBranch(
+        label: String,
+        shopName: String,
+        address: String,
+        phone: String,
+        trn: String,
+        webhookUrl: String
+    ) {
+        val cleanLabel = label.trim()
+        val cleanShop = shopName.trim().ifBlank { cleanLabel }
+        if (cleanLabel.isBlank()) {
+            showToast("Enter a branch name.")
+            return
+        }
+        autoSyncJob?.cancel()
+        val state = _uiState.value
+        val curOwner = state.db.staff.find { it.role.equals("owner", ignoreCase = true) }
+        val newId = "br_${System.currentTimeMillis().toString(36)}"
+        val resolvedUrl = webhookUrl.trim().ifBlank { com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL }
+        val newInfo = BranchInfo(
+            id = newId,
+            label = cleanLabel,
+            shopName = cleanShop,
+            address = address.trim(),
+            phone = phone.trim(),
+            trn = trn.trim(),
+            webhookUrl = resolvedUrl,
+            createdAtIso = nowIso()
+        )
+        val newDb = createEmptyBranchDatabase(
+            branchId = newId,
+            branchLabel = cleanLabel,
+            shopName = cleanShop,
+            address = address.trim(),
+            phone = phone.trim(),
+            trn = trn.trim(),
+            webhookUrl = resolvedUrl,
+            ownerName = curOwner?.name ?: "Owner",
+            ownerPin = curOwner?.pin ?: "1234"
+        )
+        val nextBranches = state.branches + newInfo
+        viewModelScope.launch {
+            branchStore.saveBranch(state.activeBranchId, state.db)
+            branchStore.saveBranch(newId, newDb)
+            branchStore.saveRegistry(nextBranches)
+            branchStore.setActiveBranchId(newId)
+            val summaries = branchStore.computeSummaries(nextBranches)
+            _uiState.update {
+                it.copy(
+                    db = newDb,
+                    branches = nextBranches,
+                    activeBranchId = newId,
+                    branchSummaries = summaries,
+                    prefillOrder = null,
+                    printSlip = null,
+                    toastMessage = "Created clean branch: $cleanLabel"
+                )
+            }
+        }
+    }
+
+    fun updateBranchMeta(
+        branchId: String,
+        label: String,
+        shopName: String,
+        address: String,
+        phone: String,
+        trn: String,
+        webhookUrl: String
+    ) {
+        val state = _uiState.value
+        val existing = state.branches.find { it.id == branchId } ?: return
+        val cleanLabel = label.trim().ifBlank { existing.label }
+        val cleanShop = shopName.trim().ifBlank { cleanLabel }
+        val cleanUrl = webhookUrl.trim().ifBlank { existing.webhookUrl }
+        val nextBranches = state.branches.map { br ->
+            if (br.id == branchId) br.copy(
+                label = cleanLabel,
+                shopName = cleanShop,
+                address = address.trim(),
+                phone = phone.trim(),
+                trn = trn.trim(),
+                webhookUrl = cleanUrl
+            ) else br
+        }
+        viewModelScope.launch {
+            branchStore.saveRegistry(nextBranches)
+            if (branchId == state.activeBranchId) {
+                val updatedDb = state.db.copy(
+                    settings = state.db.settings.copy(
+                        branchLabel = cleanLabel,
+                        name = cleanShop,
+                        address = address.trim(),
+                        phone = phone.trim(),
+                        trn = trn.trim(),
+                        webhookUrl = cleanUrl
+                    )
+                )
+                branchStore.saveBranch(branchId, updatedDb)
+                val summaries = branchStore.computeSummaries(nextBranches)
+                _uiState.update { it.copy(db = updatedDb, branches = nextBranches, branchSummaries = summaries, toastMessage = "Updated $cleanLabel") }
+            } else {
+                val otherDb = branchStore.loadBranch(branchId)
+                val updatedOther = otherDb.copy(
+                    settings = otherDb.settings.copy(
+                        branchLabel = cleanLabel,
+                        name = cleanShop,
+                        address = address.trim(),
+                        phone = phone.trim(),
+                        trn = trn.trim(),
+                        webhookUrl = cleanUrl
+                    )
+                )
+                branchStore.saveBranch(branchId, updatedOther)
+                val summaries = branchStore.computeSummaries(nextBranches)
+                _uiState.update { it.copy(branches = nextBranches, branchSummaries = summaries, toastMessage = "Updated $cleanLabel") }
+            }
+        }
+    }
+
+    fun deleteBranch(branchId: String) {
+        val state = _uiState.value
+        if (branchId == "main") {
+            showToast("Main branch cannot be deleted.")
+            return
+        }
+        if (state.branches.size <= 1) {
+            showToast("At least one branch is required.")
+            return
+        }
+        val nextBranches = state.branches.filterNot { it.id == branchId }
+        viewModelScope.launch {
+            branchStore.deleteBranchData(branchId)
+            branchStore.saveRegistry(nextBranches)
+            if (state.activeBranchId == branchId) {
+                val fallback = nextBranches.first()
+                val loaded = branchStore.loadBranch(fallback.id)
+                branchStore.setActiveBranchId(fallback.id)
+                val summaries = branchStore.computeSummaries(nextBranches)
+                _uiState.update {
+                    it.copy(
+                        db = loaded,
+                        branches = nextBranches,
+                        activeBranchId = fallback.id,
+                        branchSummaries = summaries,
+                        toastMessage = "Branch deleted. Switched to ${fallback.label}."
+                    )
+                }
+            } else {
+                val summaries = branchStore.computeSummaries(nextBranches)
+                _uiState.update { it.copy(branches = nextBranches, branchSummaries = summaries, toastMessage = "Branch deleted.") }
+            }
+        }
+    }
+
+    fun exportAllBranchesJson(onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            val state = _uiState.value
+            branchStore.saveBranch(state.activeBranchId, state.db)
+            val json = branchStore.exportAllBranchesJson(state.branches)
+            onReady(json)
+        }
+    }
+
+    fun importAllBranchesJson(json: String) {
+        autoSyncJob?.cancel()
+        viewModelScope.launch {
+            val restored = branchStore.importAllBranchesJson(json)
+            if (restored.isNullOrEmpty()) {
+                showToast("Invalid backup file. Choose a MY STYLE .json backup.")
+                return@launch
+            }
+            val nextActiveId = restored.find { it.id == _uiState.value.activeBranchId }?.id ?: restored.first().id
+            branchStore.setActiveBranchId(nextActiveId)
+            val loaded = branchStore.loadBranch(nextActiveId)
+            val summaries = branchStore.computeSummaries(restored)
+            _uiState.update {
+                it.copy(
+                    db = loaded,
+                    branches = restored,
+                    activeBranchId = nextActiveId,
+                    branchSummaries = summaries,
+                    toastMessage = "Restored ${restored.size} branch(es) permanently!"
+                )
+            }
+        }
+    }
+
+    fun loadBranchCategories(branchId: String, onReady: (List<Category>) -> Unit) {
+        val state = _uiState.value
+        if (branchId == state.activeBranchId) {
+            onReady(state.db.categories)
+            return
+        }
+        viewModelScope.launch {
+            val targetDb = branchStore.loadBranch(branchId)
+            onReady(targetDb.categories)
+        }
+    }
+
+    fun addProductToBranch(branchId: String, product: ProductItem) {
+        val state = _uiState.value
+        val targetInfo = state.branches.find { it.id == branchId }
+        val brLabel = targetInfo?.label ?: branchId
+        if (branchId == state.activeBranchId) {
+            updateDb { prev -> prev.copy(products = listOf(product) + prev.products) }
+            refreshBranchSummaries()
+            showToast("Added ${product.name} to $brLabel")
+            return
+        }
+        viewModelScope.launch {
+            val updatedOther = branchStore.addProductToBranch(branchId, product)
+            val summaries = branchStore.computeSummaries(_uiState.value.branches)
+            _uiState.update {
+                it.copy(
+                    branchSummaries = summaries,
+                    toastMessage = "Added ${product.name} to $brLabel"
+                )
+            }
+            val url = updatedOther.settings.webhookUrl.trim()
+            if (updatedOther.settings.autoWebhookBackup && url.isNotBlank()) {
+                val json = repository.exportJson(updatedOther)
+                WebhookService.sendOrders(
+                    webhookUrl = url,
+                    event = "full_sync",
+                    orders = updatedOther.orders,
+                    shopName = updatedOther.settings.name,
+                    dbJson = json,
+                    branchId = branchId,
+                    branchLabel = brLabel,
+                    shopAddress = updatedOther.settings.address,
+                    shopPhone = updatedOther.settings.phone,
+                    products = updatedOther.products,
+                    categories = updatedOther.categories
+                )
+            }
+        }
+    }
+
+    fun exportActiveStockCsv(): String {
+        val db = _uiState.value.db
+        return com.example.util.StockSheetCsvHelper.exportBranchItemsCsv(db.products, db.categories)
+    }
+
+    fun exportAllBranchesStockCsv(onReady: (String) -> Unit) {
+        viewModelScope.launch {
+            val state = _uiState.value
+            branchStore.saveBranch(state.activeBranchId, state.db)
+            val map = linkedMapOf<String, AtelierDatabase>()
+            for (br in state.branches) {
+                map[br.id] = if (br.id == state.activeBranchId) state.db else branchStore.loadBranch(br.id)
+            }
+            onReady(com.example.util.StockSheetCsvHelper.exportAllBranchesItemsCsv(state.branches, map))
+        }
+    }
+
+    fun importStockCsvIntoActiveBranch(csvText: String) {
+        val state = _uiState.value
+        val result = com.example.util.StockSheetCsvHelper.parseItemsCsv(
+            csvText = csvText,
+            existingProducts = state.db.products,
+            existingCategories = state.db.categories
+        )
+        if (result.addedCount == 0 && result.updatedCount == 0) {
+            showToast("No valid item rows found in CSV sheet.")
+            return
+        }
+        updateDb { prev ->
+            prev.copy(
+                products = result.updatedProducts,
+                categories = result.updatedCategories
+            )
+        }
+        refreshBranchSummaries()
+        val catNote = if (result.createdCategoriesCount > 0) ", ${result.createdCategoriesCount} new cat" else ""
+        showToast("Sheet imported: ${result.addedCount} added, ${result.updatedCount} updated$catNote")
     }
 
     fun navigate(workspace: AtelierWorkspace) {
@@ -222,7 +596,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         if (settings.autoWebhookBackup && settings.webhookUrl.isNotBlank()) {
-            scheduleAutoFullSync()
+            scheduleAutoFullSync(_uiState.value.activeBranchId)
         }
     }
 
@@ -616,10 +990,20 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun testWebhook(url: String) {
+        val state = _uiState.value
+        val brId = state.activeBranchId
+        val brLabel = state.db.settings.branchLabel.ifBlank { brId }
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncingWebhook = true) }
             val res: WebhookResult = WebhookService.sendOrders(
-                url, "test_ping", emptyList(), _uiState.value.db.settings.name
+                webhookUrl = url,
+                event = "test_ping",
+                orders = emptyList(),
+                shopName = state.db.settings.name,
+                branchId = brId,
+                branchLabel = brLabel,
+                shopAddress = state.db.settings.address,
+                shopPhone = state.db.settings.phone
             )
             updateDb(triggerSync = false) { prev ->
                 prev.copy(
@@ -635,11 +1019,26 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun syncAllOrdersToWebhook(url: String) {
-        val db = _uiState.value.db.copy(settings = _uiState.value.db.settings.copy(webhookUrl = url.trim()))
+        val state = _uiState.value
+        val brId = state.activeBranchId
+        val brLabel = state.db.settings.branchLabel.ifBlank { brId }
+        val db = state.db.copy(settings = state.db.settings.copy(webhookUrl = url.trim(), branchId = brId, branchLabel = brLabel))
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncingWebhook = true) }
             val fullJson = repository.exportJson(db)
-            val res = WebhookService.sendOrders(url, "full_sync", db.orders, db.settings.name, fullJson)
+            val res = WebhookService.sendOrders(
+                webhookUrl = url,
+                event = "full_sync",
+                orders = db.orders,
+                shopName = db.settings.name,
+                dbJson = fullJson,
+                branchId = brId,
+                branchLabel = brLabel,
+                shopAddress = db.settings.address,
+                shopPhone = db.settings.phone,
+                products = db.products,
+                categories = db.categories
+            )
             updateDb(triggerSync = false) { prev ->
                 prev.copy(
                     settings = prev.settings.copy(
@@ -654,9 +1053,12 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun pullFromWebhook(url: String) {
+        val state = _uiState.value
+        val brId = state.activeBranchId
+        val brLabel = state.db.settings.branchLabel.ifBlank { brId }
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncingWebhook = true) }
-            val res = WebhookService.pullFullState(url)
+            val res = WebhookService.pullFullState(url, branchId = brId)
             if (res.ok && !res.dbJson.isNullOrBlank()) {
                 val parsed = repository.importJson(res.dbJson)
                 if (parsed != null) {
@@ -664,13 +1066,15 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     val merged = parsed.copy(
                         settings = parsed.settings.copy(
                             webhookUrl = url.trim(),
+                            branchId = brId,
+                            branchLabel = brLabel,
                             lastWebhookSyncIso = nowIso(),
                             lastWebhookStatus = res.message
                         )
                     )
                     updateDb(triggerSync = false) { merged }
                     suppressAutoSync = false
-                    _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = "Synced from Google Sheet!") }
+                    _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = "Synced [$brLabel] from Google Sheet!") }
                     return@launch
                 }
             }
@@ -689,8 +1093,24 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     fun exportBackupJson(): String = repository.exportJson(_uiState.value.db)
 
     fun resetToDemoData() {
-        val seed = createSeedDatabase()
-        updateDb { seed }
-        showToast("Reset to default demo atelier data.")
+        val brId = _uiState.value.activeBranchId
+        if (brId == "main") {
+            val seed = createSeedDatabase()
+            updateDb { seed }
+            showToast("Reset Main Branch to default demo data.")
+        } else {
+            val info = _uiState.value.branches.find { it.id == brId } ?: return
+            val empty = createEmptyBranchDatabase(
+                branchId = info.id,
+                branchLabel = info.label,
+                shopName = info.shopName,
+                address = info.address,
+                phone = info.phone,
+                trn = info.trn,
+                webhookUrl = info.webhookUrl
+            )
+            updateDb { empty }
+            showToast("Cleared ${info.label} back to empty branch.")
+        }
     }
 }

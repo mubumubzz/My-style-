@@ -59,6 +59,7 @@ import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
 import com.example.data.BespokeKandooraItemWithMeasurements
 import com.example.data.BespokeOrder
+import com.example.data.DeliveryScheduler
 import com.example.data.OrderStatuses
 import com.example.ui.components.AtelierDropdown
 import com.example.ui.components.BarcodeScannerDialog
@@ -163,6 +164,91 @@ fun KotScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isTailorLocked) GoldDark else MutedSlate
                 )
+            }
+        }
+
+        if (!isTailorLocked) {
+            item {
+                val sched = remember(
+                    db.orders,
+                    db.tailors,
+                    db.settings.piecesPerTailorPerDay,
+                    db.settings.deliveryLeadDays
+                ) {
+                    DeliveryScheduler.computeSchedule(
+                        orders = db.orders,
+                        tailors = db.tailors,
+                        settings = db.settings,
+                        requestedQty = 1
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth().testTag("kot_capacity_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "Daily Capacity: ${sched.effectiveTailors} × ${sched.piecesPerTailor} = ${sched.dailyCapacity} pcs/day",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NavyObsidian
+                            )
+                            Text(
+                                "Next: ${sched.date}",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = EmeraldSuccess
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            sched.upcomingDays.forEach { slot ->
+                                val bg = when {
+                                    slot.isFull -> Color(0xFFFEE2E2)
+                                    slot.bookedPieces >= (slot.capacity * 0.7f) -> AmberSoft
+                                    else -> Color(0xFFECFDF5)
+                                }
+                                val fg = when {
+                                    slot.isFull -> CrimsonError
+                                    slot.bookedPieces >= (slot.capacity * 0.7f) -> AmberHighlight
+                                    else -> EmeraldSuccess
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = bg,
+                                    border = BorderStroke(1.dp, fg.copy(alpha = 0.4f))
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(slot.shortLabel, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                                        Text(
+                                            "${slot.bookedPieces}/${slot.capacity}",
+                                            fontFamily = JetBrainsMonoFamily,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = fg
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
 

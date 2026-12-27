@@ -33,7 +33,13 @@ object WebhookService {
         event: String,
         orders: List<BespokeOrder>,
         shopName: String,
-        dbJson: String? = null
+        dbJson: String? = null,
+        branchId: String = "main",
+        branchLabel: String = "Main Branch",
+        shopAddress: String = "",
+        shopPhone: String = "",
+        products: List<ProductItem> = emptyList(),
+        categories: List<Category> = emptyList()
     ): WebhookResult = withContext(Dispatchers.IO) {
         val url = webhookUrl.trim()
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
@@ -48,6 +54,8 @@ object WebhookService {
                     val m = item.measurements
                     rows.put(
                         JSONObject().apply {
+                            put("branchId", branchId)
+                            put("branchLabel", branchLabel)
                             put("invoiceNo", o.invoiceNo)
                             put("pieceIndex", idx + 1)
                             put("createdAt", o.createdAtIso.take(10))
@@ -91,10 +99,41 @@ object WebhookService {
             }
             val payload = JSONObject().apply {
                 put("event", event)
+                put("branchId", branchId)
+                put("branchLabel", branchLabel)
                 put("shopName", shopName)
+                put("shopAddress", shopAddress)
+                put("shopPhone", shopPhone)
                 put("sentAt", nowIso())
                 put("orderCount", orders.size)
                 put("rows", rows)
+                if (products.isNotEmpty() || event == "full_sync") {
+                    val catById = categories.associateBy { it.id }
+                    val itemRows = JSONArray()
+                    for (p in products) {
+                        val totalCost = p.costPrice * p.stock
+                        val totalSell = p.price * p.stock
+                        itemRows.put(
+                            JSONObject().apply {
+                                put("sku", p.sku)
+                                put("barcode", p.barcode)
+                                put("name", p.name)
+                                put("category", catById[p.categoryId]?.name ?: "Retail")
+                                put("kind", p.kind)
+                                put("style", p.style.orEmpty())
+                                put("fabric", p.fabric.orEmpty())
+                                put("costPrice", p.costPrice)
+                                put("price", p.price)
+                                put("stock", p.stock)
+                                put("totalCost", totalCost)
+                                put("totalSell", totalSell)
+                                put("estProfit", totalSell - totalCost)
+                                put("description", p.description)
+                            }
+                        )
+                    }
+                    put("itemRows", itemRows)
+                }
                 if (!dbJson.isNullOrBlank()) {
                     put("dbJson", dbJson)
                 }
@@ -107,8 +146,8 @@ object WebhookService {
                 if (resp.isSuccessful || resp.code in 200..399) {
                     val msg = when {
                         event == "test_ping" -> "Webhook connected! Ping accepted (${resp.code})."
-                        !dbJson.isNullOrBlank() -> "Synced full backup (${orders.size} orders + logo + settings) to Google Sheet."
-                        else -> "Sent ${rows.length()} row(s) to Google Sheets webhook."
+                        !dbJson.isNullOrBlank() -> "Synced [$branchLabel] backup (${orders.size} orders) to Google Sheet."
+                        else -> "Sent ${rows.length()} row(s) [$branchLabel] to Google Sheets webhook."
                     }
                     WebhookResult(true, msg)
                 } else {
@@ -120,13 +159,18 @@ object WebhookService {
         }
     }
 
-    suspend fun pullFullState(webhookUrl: String): PullStateResult = withContext(Dispatchers.IO) {
+    suspend fun pullFullState(
+        webhookUrl: String,
+        branchId: String = "main"
+    ): PullStateResult = withContext(Dispatchers.IO) {
         val url = webhookUrl.trim()
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             return@withContext PullStateResult(false, "Enter a valid http:// or https:// webhook URL.")
         }
         try {
-            val req = Request.Builder().url(url).get().build()
+            val safeBranch = branchId.replace(Regex("[^A-Za-z0-9_-]"), "").ifBlank { "main" }
+            val getUrl = if (url.contains("?")) "$url&branchId=$safeBranch" else "$url?branchId=$safeBranch"
+            val req = Request.Builder().url(getUrl).get().build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     return@withContext PullStateResult(false, "Pull failed: HTTP ${resp.code}.")

@@ -147,18 +147,228 @@ object PdfPrintEngine {
                 val rect = RectF(left, top, left + cellW, top + cellH)
                 c.drawRoundRect(rect, 8f, 8f, boxStroke)
 
-                c.drawText(p.name.take(24), left + 8f, top + 18f, paint(NAVY, 8.5f, bold = true))
-                c.drawText("${p.sku} · ${AtelierLogic.formatMoney(p.price, settings.currency)}", left + 8f, top + 31f, paint(GOLD_DARK, 8.5f, bold = true, mono = true))
+                c.drawText(p.name.take(24), left + 8f, top + 16f, paint(NAVY, 8.5f, bold = true))
+                c.drawText("${p.sku} · ${AtelierLogic.formatMoney(p.price, settings.currency)} · Stock: ${p.stock} pcs", left + 8f, top + 28f, paint(GOLD_DARK, 7.6f, bold = true, mono = true))
 
                 val code = p.barcode.ifBlank { p.sku }
-                val barBmp = CodeGenerators.generateBarcode128Bitmap(code, 420, 120)
-                c.drawBitmap(barBmp, null, RectF(left + 8f, top + 40f, left + cellW - 8f, top + 92f), null)
-                val codePaint = paint(NAVY, 8.5f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER }
+                val barBmp = CodeGenerators.generateBarcode128Bitmap(code, 960, 220, thicknessLevel = 3)
+                c.drawBitmap(barBmp, null, RectF(left + 6f, top + 34f, left + cellW - 6f, top + 92f), crispBarcodePaint())
+                val codePaint = paint(Color.BLACK, 9.5f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER }
                 c.drawText(code, left + cellW / 2f, top + 106f, codePaint)
             }
             doc.finishPage(page)
         }
         return doc
+    }
+
+    fun buildStockBarcodeLabelsPdf(
+        product: ProductItem,
+        settings: ShopSettings,
+        labelMode: String,
+        thicknessLevel: Int,
+        copies: Int,
+        showStockQty: Boolean,
+        showPrice: Boolean,
+        logoBitmap: Bitmap? = null
+    ): PdfDocument {
+        val doc = PdfDocument()
+        val safeCopies = copies.coerceIn(1, 200)
+        val lvl = thicknessLevel.coerceIn(1, 3)
+        val code = product.barcode.ifBlank { product.sku }.ifBlank { "629000001" }
+        val barBmp = CodeGenerators.generateBarcode128Bitmap(code, 1080, 240, thicknessLevel = lvl)
+        val barPaint = crispBarcodePaint()
+        val mode = labelMode.uppercase()
+
+        if (mode == "THERMAL_50X30" || mode == "THERMAL_58") {
+            val wPt = if (mode == "THERMAL_58") 164 else 142
+            val hPt = if (mode == "THERMAL_58") 113 else 85
+            val pad = if (mode == "THERMAL_58") 8f else 6f
+            val titleSize = if (mode == "THERMAL_58") 8.5f else 7f
+            val metaSize = if (mode == "THERMAL_58") 7.8f else 6.3f
+            val codeSize = if (mode == "THERMAL_58") 9.5f else 7.8f
+
+            repeat(safeCopies) { i ->
+                val page = doc.startPage(PdfDocument.PageInfo.Builder(wPt, hPt, i + 1).create())
+                val c = page.canvas
+                c.drawColor(Color.WHITE)
+
+                val shopTxt = settings.name.take(if (logoBitmap != null) 20 else 26)
+                val shopFont = paint(Color.BLACK, if (mode == "THERMAL_58") 6.8f else 5.4f, bold = true)
+                val hasLogo = logoBitmap != null
+                if (hasLogo) {
+                    val logoSz = if (mode == "THERMAL_58") 13f else 10f
+                    val textW = shopFont.measureText(shopTxt)
+                    val gap = 3f
+                    val startX = (wPt - (logoSz + gap + textW)) / 2f
+                    c.drawBitmap(logoBitmap!!, null, RectF(startX, pad - 1f, startX + logoSz, pad - 1f + logoSz), null)
+                    shopFont.textAlign = Paint.Align.LEFT
+                    c.drawText(shopTxt, startX + logoSz + gap, pad + (if (mode == "THERMAL_58") 8f else 6f), shopFont)
+                } else {
+                    shopFont.textAlign = Paint.Align.CENTER
+                    c.drawText(shopTxt, wPt / 2f, pad + 6f, shopFont)
+                }
+                val titleY = pad + (if (mode == "THERMAL_58") (if (hasLogo) 20f else 17f) else (if (hasLogo) 15.5f else 14f))
+                c.drawText(product.name.take(26), wPt / 2f, titleY, paint(Color.BLACK, titleSize, bold = true).apply { textAlign = Paint.Align.CENTER })
+
+                val metaParts = buildList {
+                    if (showPrice) add(AtelierLogic.formatMoney(product.price, settings.currency))
+                    if (showStockQty) add("STK: ${product.stock} PCS")
+                    if (isEmpty()) add("SKU: ${product.sku}")
+                }.joinToString("  ·  ")
+                val metaY = pad + (if (mode == "THERMAL_58") (if (hasLogo) 31f else 29f) else (if (hasLogo) 23.5f else 22.5f))
+                c.drawText(metaParts, wPt / 2f, metaY, paint(Color.BLACK, metaSize, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+
+                val barTop = pad + (if (mode == "THERMAL_58") (if (hasLogo) 36f else 34f) else (if (hasLogo) 27f else 26f))
+                val barBottom = hPt - pad - (if (mode == "THERMAL_58") 14f else 11f)
+                c.drawBitmap(barBmp, null, RectF(pad, barTop, wPt - pad, barBottom), barPaint)
+
+                c.drawText(code, wPt / 2f, hPt - pad - 2f, paint(Color.BLACK, codeSize, bold = true, mono = true).apply {
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.08f
+                })
+                doc.finishPage(page)
+            }
+        } else {
+            // A4 Sticker Grid: 3 cols x 6 rows = 18 large bold labels per page
+            val cols = 3
+            val rowsPerPage = 6
+            val perPage = cols * rowsPerPage
+            val pages = (safeCopies + perPage - 1) / perPage
+            val marginX = 24f
+            val startY = 48f
+            val gapX = 10f
+            val gapY = 10f
+            val cellW = (A4_WIDTH - marginX * 2 - gapX * (cols - 1)) / cols
+            val cellH = 122f
+            val boxStroke = strokePaint(Color.BLACK, 0.8f).apply {
+                pathEffect = DashPathEffect(floatArrayOf(4f, 3f), 0f)
+            }
+
+            for (pIdx in 0 until pages) {
+                val page = doc.startPage(PdfDocument.PageInfo.Builder(A4_WIDTH, A4_HEIGHT, pIdx + 1).create())
+                val c = page.canvas
+                c.drawColor(Color.WHITE)
+                c.drawText(
+                    "${settings.name} — Barcode Labels ($code · $safeCopies copies)",
+                    marginX,
+                    28f,
+                    paint(NAVY, 11.5f, bold = true)
+                )
+                val countOnPage = (safeCopies - pIdx * perPage).coerceAtMost(perPage)
+                for (k in 0 until countOnPage) {
+                    val col = k % cols
+                    val row = k / cols
+                    val left = marginX + col * (cellW + gapX)
+                    val top = startY + row * (cellH + gapY)
+                    c.drawRoundRect(RectF(left, top, left + cellW, top + cellH), 6f, 6f, boxStroke)
+
+                    val hasLogo = logoBitmap != null
+                    val shopPaint = paint(Color.BLACK, 7f, bold = true)
+                    val shopTxt = settings.name.take(if (hasLogo) 19 else 24)
+                    if (hasLogo) {
+                        val logoSz = 13f
+                        val textW = shopPaint.measureText(shopTxt)
+                        val startX = left + (cellW - (logoSz + 4f + textW)) / 2f
+                        c.drawBitmap(logoBitmap!!, null, RectF(startX, top + 4f, startX + logoSz, top + 4f + logoSz), null)
+                        shopPaint.textAlign = Paint.Align.LEFT
+                        c.drawText(shopTxt, startX + logoSz + 4f, top + 13.5f, shopPaint)
+                    } else {
+                        shopPaint.textAlign = Paint.Align.CENTER
+                        c.drawText(shopTxt, left + cellW / 2f, top + 13f, shopPaint)
+                    }
+                    c.drawText(product.name.take(24), left + cellW / 2f, top + (if (hasLogo) 28f else 26f), paint(Color.BLACK, 8.8f, bold = true).apply { textAlign = Paint.Align.CENTER })
+
+                    val meta = buildList {
+                        if (showPrice) add(AtelierLogic.formatMoney(product.price, settings.currency))
+                        if (showStockQty) add("STK: ${product.stock} PCS")
+                        if (isEmpty()) add(product.sku)
+                    }.joinToString("  ·  ")
+                    c.drawText(meta, left + cellW / 2f, top + (if (hasLogo) 40f else 39f), paint(Color.BLACK, 8f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+
+                    c.drawBitmap(barBmp, null, RectF(left + 6f, top + (if (hasLogo) 46f else 45f), left + cellW - 6f, top + 101f), barPaint)
+                    c.drawText(code, left + cellW / 2f, top + 114f, paint(Color.BLACK, 10f, bold = true, mono = true).apply {
+                        textAlign = Paint.Align.CENTER
+                        letterSpacing = 0.08f
+                    })
+                }
+                doc.finishPage(page)
+            }
+        }
+        return doc
+    }
+
+    fun printStockBarcodeLabels(
+        context: Context,
+        product: ProductItem,
+        settings: ShopSettings,
+        labelMode: String = "THERMAL_50X30",
+        thicknessLevel: Int = 3,
+        copies: Int = 1,
+        showStockQty: Boolean = true,
+        showPrice: Boolean = true,
+        showLogo: Boolean = true
+    ) {
+        val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+        val logoBmp = if (showLogo) LogoHelper.loadShopLogoBitmap(context, settings) else null
+        val mode = labelMode.uppercase()
+        val mediaSize = when (mode) {
+            "THERMAL_50X30" -> PrintAttributes.MediaSize("LABEL_50X30", "50x30mm Thermal", 1969, 1181)
+            "THERMAL_58" -> PrintAttributes.MediaSize("LABEL_58X40", "58x40mm Thermal", 2283, 1575)
+            else -> PrintAttributes.MediaSize.ISO_A4
+        }
+        val safeName = product.sku.ifBlank { product.name }.take(18).replace(Regex("[^A-Za-z0-9_-]"), "_")
+        val jobName = "Barcode_${safeName}_x${copies.coerceIn(1, 200)}"
+        val attrs = PrintAttributes.Builder()
+            .setMediaSize(mediaSize)
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .build()
+        val adapter = object : PrintDocumentAdapter() {
+            private var pdf: PdfDocument? = null
+            override fun onLayout(
+                oldAttributes: PrintAttributes?,
+                newAttributes: PrintAttributes?,
+                cancellationSignal: CancellationSignal?,
+                callback: LayoutResultCallback?,
+                extras: Bundle?
+            ) {
+                if (cancellationSignal?.isCanceled == true) {
+                    callback?.onLayoutCancelled()
+                    return
+                }
+                pdf?.close()
+                pdf = buildStockBarcodeLabelsPdf(product, settings, mode, thicknessLevel, copies, showStockQty, showPrice, logoBmp)
+                val info = PrintDocumentInfo.Builder("$jobName.pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                    .setPageCount(pdf?.pages?.size ?: PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
+                    .build()
+                callback?.onLayoutFinished(info, true)
+            }
+
+            override fun onWrite(
+                pages: Array<out PageRange>?,
+                destination: ParcelFileDescriptor?,
+                cancellationSignal: CancellationSignal?,
+                callback: WriteResultCallback?
+            ) {
+                try {
+                    val d = pdf ?: buildStockBarcodeLabelsPdf(product, settings, mode, thicknessLevel, copies, showStockQty, showPrice, logoBmp)
+                    FileOutputStream(destination?.fileDescriptor).use { d.writeTo(it) }
+                    callback?.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (e: Exception) {
+                    callback?.onWriteFailed(e.message)
+                } finally {
+                    pdf?.close()
+                    pdf = null
+                }
+            }
+        }
+        printManager.print(jobName, adapter, attrs)
+    }
+
+    private fun crispBarcodePaint(): Paint = Paint().apply {
+        isFilterBitmap = false
+        isAntiAlias = false
+        isDither = false
     }
 
     fun printOrder(
@@ -465,8 +675,8 @@ object PdfPrintEngine {
                 c.drawBitmap(qrBmp, null, qrRect, null)
 
                 val barCode = (client.lastOrder?.invoiceNo ?: client.phone).filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "CLIENT" }
-                val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 560, 120)
-                c.drawBitmap(barBmp, null, RectF(cx - 120f, 438f, cx + 120f, 482f), null)
+                val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 960, 220, thicknessLevel = 2)
+                c.drawBitmap(barBmp, null, RectF(cx - 125f, 434f, cx + 125f, 484f), crispBarcodePaint())
                 c.drawText(barCode, cx, 502f, paint(NAVY, 11f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
                 doc.finishPage(page)
@@ -629,11 +839,11 @@ object PdfPrintEngine {
         c.drawText("Scan QR for Order Details", m, footY + 106f, paint(MUTED, 8f))
 
         val barCode = order.invoiceNo.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "K-1001" }
-        val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 620, 150)
+        val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 960, 220, thicknessLevel = 2)
         val barFrame = RectF(A4_WIDTH - m - 238f, footY + 8f, A4_WIDTH - m, footY + 78f)
         c.drawRect(barFrame, fillPaint(Color.WHITE))
         c.drawRect(barFrame, strokePaint(BORDER, 0.8f))
-        c.drawBitmap(barBmp, null, RectF(barFrame.left + 8f, barFrame.top + 6f, barFrame.right - 8f, barFrame.bottom - 6f), null)
+        c.drawBitmap(barBmp, null, RectF(barFrame.left + 8f, barFrame.top + 6f, barFrame.right - 8f, barFrame.bottom - 6f), crispBarcodePaint())
         c.drawText(order.invoiceNo, barFrame.centerX(), footY + 92f, paint(NAVY, 11f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
         c.drawText("Thank you for choosing ${settings.name}", A4_WIDTH / 2f, A4_HEIGHT - 18f, paint(MUTED, 8.5f).apply { textAlign = Paint.Align.CENTER })
     }
@@ -938,9 +1148,9 @@ object PdfPrintEngine {
 
         val barCode = order.items.firstOrNull()?.spec?.barcode?.ifBlank { order.invoiceNo } ?: order.invoiceNo
         val cleanBarCode = barCode.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "K-1001" }
-        val barBmp = CodeGenerators.generateBarcode128Bitmap(cleanBarCode, 720, 180)
+        val barBmp = CodeGenerators.generateBarcode128Bitmap(cleanBarCode, 960, 220, thicknessLevel = 2)
         val barRect = RectF(m + 44f, y, A4_WIDTH - m - 44f, y + 68f)
-        c.drawBitmap(barBmp, null, barRect, null)
+        c.drawBitmap(barBmp, null, barRect, crispBarcodePaint())
         c.drawText(cleanBarCode, A4_WIDTH / 2f, barRect.bottom + 18f, paint(NAVY, 14f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
         // Footer
@@ -1230,8 +1440,8 @@ object PdfPrintEngine {
         c.drawText("Order QR", margin + 48f, footY + 112f, paint(MUTED, 10f).apply { textAlign = Paint.Align.CENTER })
 
         val codeStr = s.barcode.ifBlank { "${order.invoiceNo}-P$pieceIndex" }.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "K-1001" }
-        val barBmp = CodeGenerators.generateBarcode128Bitmap(codeStr, 620, 150)
-        c.drawBitmap(barBmp, null, RectF(A3_WIDTH - margin - 280f, footY + 10f, A3_WIDTH - margin, footY + 80f), null)
+        val barBmp = CodeGenerators.generateBarcode128Bitmap(codeStr, 960, 220, thicknessLevel = 2)
+        c.drawBitmap(barBmp, null, RectF(A3_WIDTH - margin - 290f, footY + 8f, A3_WIDTH - margin, footY + 82f), crispBarcodePaint())
         c.drawText(codeStr, A3_WIDTH - margin - 140f, footY + 100f, paint(NAVY, 13f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
         c.drawText("A3 Master Cutting & Stitching Sheet · ${settings.name}", A3_WIDTH / 2f, footY + 60f, paint(MUTED, 11f).apply { textAlign = Paint.Align.CENTER })
     }

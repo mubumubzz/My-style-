@@ -318,11 +318,24 @@
   .pos-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
   @media(min-width:620px){.pos-grid{grid-template-columns:repeat(3,1fr)}}
   .pos-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:var(--shadow)}
-  .pos-art{height:76px;padding:9px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-size:10px;font-weight:700}
-  .pos-art .cat{align-self:flex-start;background:rgba(255,255,255,.18);padding:2px 8px;border-radius:999px;font-size:9.5px}
+  .pos-art{position:relative;overflow:hidden;cursor:pointer;height:96px;padding:9px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-size:10px;font-weight:700}
+  .pos-art-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+  .pos-art-scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(15,23,42,.36),rgba(15,23,42,.66));z-index:1}
+  .pos-art > span{position:relative;z-index:2;text-shadow:0 1px 3px rgba(0,0,0,.45)}
+  .pos-art .cat{align-self:flex-start;background:rgba(15,23,42,.48);border:1px solid rgba(255,255,255,.28);padding:2px 8px;border-radius:999px;font-size:9.5px}
+  .prod-thumb{width:52px;height:52px;border-radius:12px;object-fit:cover;border:1px solid var(--border);flex-shrink:0;background:var(--surface-soft);display:block}
+  .prod-thumb-ph{width:52px;height:52px;border-radius:12px;border:1px solid rgba(255,255,255,.18);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10.5px;font-weight:800;color:#fff;text-align:center;padding:3px}
+  .pe-photo-box{display:flex;align-items:center;gap:12px;padding:10px;border-radius:14px;border:1px solid #D9D1C0;background:#FAF8F3}
+  .pe-photo-prev{width:68px;height:68px;border-radius:12px;overflow:hidden;border:1.5px solid #CBD5E1;background:#fff;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#64748B;font-size:10px;font-weight:700;text-align:center;padding:4px}
+  .pe-photo-prev.has-img{border-color:var(--gold);padding:0}
+  .pe-photo-prev img{width:100%;height:100%;object-fit:cover;display:block}
   .pos-body{padding:9px;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
   .pos-name{font-weight:700;font-size:12.5px}
   .pos-price{font-family:var(--mono);font-weight:700;font-size:13px}
+  .br-pill{display:inline-flex;align-items:center;gap:3px;background:var(--navy);color:#E7CFA0;border:1px solid var(--gold);border-radius:999px;padding:1px 8px;font-size:9.5px;font-weight:800;cursor:pointer;vertical-align:middle;margin-left:5px;white-space:nowrap}
+  .br-card{padding:12px;border-radius:14px;border:1px solid var(--border);background:var(--surface-soft);margin-top:8px}
+  .br-card.active{border:1.5px solid var(--gold);background:#FAF6EC;color:#0F172A}
+  .br-sum-dark{background:linear-gradient(135deg,#0F172A,#1E293B);color:#fff;border:1px solid var(--gold);border-radius:16px;padding:14px}
   .pos-cart-bar{
     position:fixed;bottom:80px;left:50%;transform:translateX(-50%);width:min(calc(100% - 20px),740px);
     background:var(--navy);color:#fff;border-radius:18px;padding:10px 12px 10px 14px;
@@ -440,8 +453,12 @@
   .kot-extra{font-size:10px;color:#64748B;margin-top:4px;font-family:var(--mono)}
   .slip-sign-line{border-top:1px solid #64748B;padding-top:5px;margin-top:26px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
   .codes-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding-top:12px;border-top:1.2px dashed #CBD5E1;flex-wrap:wrap}
-  .barcode-wrap{flex:1;min-width:190px;max-width:300px;background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center}
-  .barcode-wrap svg{display:block;width:100%;height:auto}
+  .barcode-wrap{flex:1;min-width:210px;max-width:360px;background:#fff;border:1px solid #000000;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .barcode-wrap svg{display:block;width:100%;height:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .lbl-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px}
+  .lbl-card{background:#fff!important;color:#000!important;border:1px dashed #000;border-radius:6px;padding:6px 6px 5px;text-align:center;page-break-inside:avoid;break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .lbl-thermal{background:#fff!important;color:#000!important;padding:4px 5px;text-align:center;page-break-after:always;break-after:page;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .lbl-thermal:last-child{page-break-after:auto;break-after:auto}
   .qr-wrap{background:#fff;border:1px solid #CBD5E1;border-radius:8px;padding:6px;display:inline-flex;flex-direction:column;align-items:center;flex-shrink:0}
   .scan-row{display:flex;align-items:center;gap:7px}
   .scan-row .field{flex:1;min-width:0}
@@ -467,16 +484,19 @@
   .user-chip{padding:7px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#E2E8F0;font-size:11px;font-weight:600;cursor:pointer}
   .user-chip.active{border-color:var(--gold);background:rgba(197,160,89,.22);color:#fff}
 
+  #printStage{display:none}
   @page{size:A4 portrait;margin:10mm}
   @media print{
+    :root,html,body,body.dark{--bg:#fff!important;--surface:#fff!important;--surface-soft:#F8FAFC!important;--text:#0F172A!important;--muted:#475569!important;--border:#CBD5E1!important;background:#fff!important;color:#0F172A!important;padding:0!important;margin:0!important;height:auto!important;min-height:0!important;overflow:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
     .topbar,.dock,.pos-cart-bar,.toast,.no-print,.lock-bg,#posCartFloat{display:none!important}
-    html,body{background:#fff!important;color:#0F172A!important;padding:0!important;margin:0!important;height:auto!important;overflow:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    body.printing-stage #appMain,body.printing-stage .modal-bg{display:none!important}
+    body.printing-stage #printStage{display:block!important;position:static!important;width:100%!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important;color:#0F172A!important}
     .modal-bg{position:static!important;inset:auto!important;background:none!important;backdrop-filter:none!important;display:block!important;padding:0!important;height:auto!important;overflow:visible!important}
-    .modal{max-height:none!important;height:auto!important;overflow:visible!important;border:none!important;box-shadow:none!important;padding:0!important;margin:0!important;max-width:100%!important;background:#fff!important;color:#0F172A!important;border-radius:0!important}
+    .modal{max-height:none!important;height:auto!important;overflow:visible!important;border:none!important;box-shadow:none!important;padding:0!important;margin:0!important;max-width:100%!important;width:100%!important;background:#fff!important;color:#0F172A!important;border-radius:0!important}
     body.printing-modal #appMain{display:none!important}
-    .slip{break-inside:avoid;page-break-inside:avoid;page-break-after:always;margin:0 0 12px 0!important;border:1.5px solid #0F172A!important;box-shadow:none!important;max-width:100%!important}
+    .slip{break-inside:avoid;page-break-inside:avoid;page-break-after:always;margin:0 0 12px 0!important;border:1.5px solid #0F172A!important;box-shadow:none!important;max-width:100%!important;width:100%!important;background:#fff!important;color:#0F172A!important}
     .slip:last-child{page-break-after:auto;margin-bottom:0!important}
-    .slip svg,.kw-spec-mini,.inv-tbl thead th,.slip-topbar,.inv-sum-row.total{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .slip svg,.kw-spec-mini,.inv-tbl thead th,.slip-topbar,.inv-sum-row.total,.kot-code-chip,.kot-cell.conv,.inv-pocket-thumb,.pocket-badge{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   }
 </style>
 </head>
@@ -501,6 +521,7 @@
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
   <div class="modal" id="modalContent"></div>
 </div>
+<div id="printStage" aria-hidden="true"></div>
 
 <div class="lock-bg" id="lockBg">
   <div class="lock-card">
@@ -518,6 +539,8 @@
   var EMBEDDED_SEED = /*__SEED_DATA__*/null;
   var DEFAULT_LOGO_DATA_URL = /*__DEFAULT_LOGO__*/null;
   var STORAGE_KEY = 'mystyle_atelier_luxury_v3';
+  var BRANCHES_KEY = 'mystyle_branches_registry_v1';
+  var ACTIVE_BRANCH_KEY = 'mystyle_active_branch_id_v1';
   var LEGACY_WEBHOOK = 'https://script.google.com/macros/s/AKfycbxfe08XgDmD3r7P64gvERAoVzcGoRtNCkhXtD5VeNY9WmS3zZTbwqsjzAvEAwGMJ1iR/exec';
   var DEFAULT_WEBHOOK = 'https://script.google.com/macros/s/AKfycbx6gb_5i-NduKEtbpPxHZV0G3YUFKhGKe1LBmAWM4mQ81NuGHzPbXKrx3Rz0qXsaGJW/exec';
 
@@ -629,42 +652,70 @@
     '// Existing URL: Deploy -> Manage deployments -> Edit -> New version -> Deploy',
     'var CHUNK_SIZE = 38000;',
     'var BACKUP_SHEET = "StateBackup";',
+    'var INDEX_SHEET = "BranchesIndex";',
+    'function cleanBranchId(raw){ var s = String(raw || "main").replace(/[^A-Za-z0-9_-]/g, ""); return s || "main"; }',
+    'function backupSheetName(id){ return id === "main" ? BACKUP_SHEET : (BACKUP_SHEET + "_" + id); }',
+    'function ordersSheetName(id){ return id === "main" ? "Orders" : ("Orders_" + id); }',
+    'function itemsSheetName(id){ return id === "main" ? "Items" : ("Items_" + id); }',
+    'function updateBranchIndex(ss, id, lbl, shop, addr, phone, ts){',
+    '  var idx = ss.getSheetByName(INDEX_SHEET) || ss.insertSheet(INDEX_SHEET);',
+    '  if (idx.getLastRow() === 0) { idx.appendRow(["Branch ID","Branch Label","Shop Name","Address","Phone","Updated At"]); idx.getRange(1,1,1,6).setFontWeight("bold"); idx.setFrozenRows(1); }',
+    '  var row = [id, lbl || id, shop || "", addr || "", phone || "", ts || new Date().toISOString()];',
+    '  if (idx.getLastRow() >= 2) { var ids = idx.getRange(2,1,idx.getLastRow()-1,1).getValues(); for (var i=0;i<ids.length;i++){ if (String(ids[i][0])===id){ idx.getRange(i+2,1,1,6).setValues([row]); return; } } }',
+    '  idx.appendRow(row);',
+    '}',
     'function doPost(e) {',
     '  try {',
     '    var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";',
     '    var data = JSON.parse(raw);',
     '    var ss = SpreadsheetApp.getActiveSpreadsheet();',
-    '    if (data.event === "test_ping") {',
-    '      return jsonResponse({ ok: true, message: "Connected to " + ss.getName() });',
-    '    }',
+    '    var branchId = cleanBranchId(data.branchId);',
+    '    var branchLabel = data.branchLabel || (branchId === "main" ? "Main Branch" : branchId);',
+    '    if (data.event === "test_ping") return jsonResponse({ ok: true, branchId: branchId, message: "Connected to " + ss.getName() });',
     '    if (data.dbJson) {',
-    '      var bSheet = ss.getSheetByName(BACKUP_SHEET) || ss.insertSheet(BACKUP_SHEET);',
+    '      var bSheet = ss.getSheetByName(backupSheetName(branchId)) || ss.insertSheet(backupSheetName(branchId));',
     '      bSheet.clearContents();',
     '      var fullStr = String(data.dbJson), chunks = [];',
     '      for (var p = 0; p < fullStr.length; p += CHUNK_SIZE) chunks.push([chunks.length + 1, fullStr.substring(p, p + CHUNK_SIZE)]);',
-    '      bSheet.getRange(1, 1, 1, 3).setValues([["UpdatedAt", data.sentAt || new Date().toISOString(), chunks.length]]);',
+    '      bSheet.getRange(1, 1, 1, 4).setValues([["UpdatedAt", data.sentAt || new Date().toISOString(), chunks.length, branchId]]);',
     '      if (chunks.length > 0) bSheet.getRange(2, 1, chunks.length, 2).setValues(chunks);',
+    '      updateBranchIndex(ss, branchId, branchLabel, data.shopName||"", data.shopAddress||"", data.shopPhone||"", data.sentAt||new Date().toISOString());',
     '    }',
-    '    var sheet = ss.getSheetByName("Orders") || ss.getActiveSheet();',
-    '    var headers = ["Sent At","Event","Invoice","Piece #","Order Date","Due Date","Status","Customer Name","Mobile / WhatsApp","Style","Finish","Size Type","Qty","Collar","Placket","Chest Pocket","Fabric","Color","Assigned Tailor","Line Total","Order Total","Advance Paid","Balance Due","Length","Shoulder","Body","Hip","Bottom","Hand Len","Righal","Hand Open","Neck","Neck Total","Seat","Body Full","Notes"];',
+    '    var sheet = ss.getSheetByName(ordersSheetName(branchId)) || ss.insertSheet(ordersSheetName(branchId));',
+    '    var headers = ["Sent At","Branch","Event","Invoice","Piece #","Order Date","Due Date","Status","Customer Name","Mobile / WhatsApp","Style","Finish","Size Type","Qty","Collar","Placket","Chest Pocket","Fabric","Color","Assigned Tailor","Line Total","Order Total","Advance Paid","Balance Due","Length","Shoulder","Body","Hip","Bottom","Hand Len","Righal","Hand Open","Neck","Neck Total","Seat","Body Full","Notes"];',
     '    var rows = data.rows || [];',
     '    if (data.event === "full_sync") { sheet.clearContents(); sheet.appendRow(headers); sheet.getRange(1,1,1,headers.length).setFontWeight("bold"); sheet.setFrozenRows(1); }',
     '    else if (sheet.getLastRow() === 0) { sheet.appendRow(headers); sheet.getRange(1,1,1,headers.length).setFontWeight("bold"); sheet.setFrozenRows(1); }',
-    '    var output = rows.map(function(r){ return [data.sentAt||new Date().toISOString(), data.event||"sync", r.invoiceNo||"", r.pieceIndex||1, r.createdAt||"", r.deliveryDate||"", r.status||"", r.customerName||"", r.customerPhone||"", r.style||"", r.finish||"", r.measurementSystem||"", r.quantity||1, r.collarType||"", r.placketType||"", r.chestPocket||"", r.fabric||"", r.colorName||"", r.assignedTailor||"", r.lineTotal||0, r.orderTotal||0, r.advancePaid||0, r.balanceDue||0, r.length||"", r.shoulder||"", r.chest||"", r.hip||"", r.bottom||"", r.sleeve||"", r.armhole||"", r.cuff||"", r.neck||"", r.neckTotal||"", r.seat||"", r.bodyFull||"", r.notes||""]; });',
+    '    var output = rows.map(function(r){ return [data.sentAt||new Date().toISOString(), branchLabel, data.event||"sync", r.invoiceNo||"", r.pieceIndex||1, r.createdAt||"", r.deliveryDate||"", r.status||"", r.customerName||"", r.customerPhone||"", r.style||"", r.finish||"", r.measurementSystem||"", r.quantity||1, r.collarType||"", r.placketType||"", r.chestPocket||"", r.fabric||"", r.colorName||"", r.assignedTailor||"", r.lineTotal||0, r.orderTotal||0, r.advancePaid||0, r.balanceDue||0, r.length||"", r.shoulder||"", r.chest||"", r.hip||"", r.bottom||"", r.sleeve||"", r.armhole||"", r.cuff||"", r.neck||"", r.neckTotal||"", r.seat||"", r.bodyFull||"", r.notes||""]; });',
     '    if (output.length > 0) sheet.getRange(sheet.getLastRow()+1, 1, output.length, headers.length).setValues(output);',
-    '    return jsonResponse({ ok: true, rows: output.length, savedBackup: !!data.dbJson, updatedAt: data.sentAt || new Date().toISOString() });',
+    '    var itemRows = data.itemRows || [];',
+    '    if (Array.isArray(data.itemRows)) {',
+    '      var iSheet = ss.getSheetByName(itemsSheetName(branchId)) || ss.insertSheet(itemsSheetName(branchId));',
+    '      var iHeaders = ["SKU","Barcode","Name","Category","Kind","Style","Fabric","Cost Price","Sell Price","Stock Qty","Total Cost","Total Sell","Est Profit","Description"];',
+    '      iSheet.clearContents(); iSheet.appendRow(iHeaders); iSheet.getRange(1,1,1,iHeaders.length).setFontWeight("bold"); iSheet.setFrozenRows(1);',
+    '      var iOut = itemRows.map(function(it){ return [it.sku||"",it.barcode||"",it.name||"",it.category||"",it.kind||"retail",it.style||"",it.fabric||"",it.costPrice||0,it.price||0,it.stock||0,it.totalCost||0,it.totalSell||0,it.estProfit||0,it.description||""]; });',
+    '      if (iOut.length > 0) iSheet.getRange(2, 1, iOut.length, iHeaders.length).setValues(iOut);',
+    '    }',
+    '    return jsonResponse({ ok: true, branchId: branchId, rows: output.length, items: itemRows.length, savedBackup: !!data.dbJson, updatedAt: data.sentAt || new Date().toISOString() });',
     '  } catch (err) { return jsonResponse({ ok: false, error: String(err) }); }',
     '}',
-    'function doGet() {',
+    'function doGet(e) {',
     '  try {',
     '    var ss = SpreadsheetApp.getActiveSpreadsheet();',
-    '    var bSheet = ss.getSheetByName(BACKUP_SHEET);',
-    '    if (!bSheet || bSheet.getLastRow() < 2) return jsonResponse({ ok: true, hasState: false, service: "MY STYLE Webhook Active" });',
+    '    var params = (e && e.parameter) ? e.parameter : {};',
+    '    if (String(params.list || "") === "1") {',
+    '      var idx = ss.getSheetByName(INDEX_SHEET), outList = [];',
+    '      if (idx && idx.getLastRow() >= 2) { var rows = idx.getRange(2,1,idx.getLastRow()-1,6).getValues(); for (var k=0;k<rows.length;k++) outList.push({id:String(rows[k][0]||""),label:String(rows[k][1]||""),shopName:String(rows[k][2]||""),address:String(rows[k][3]||""),phone:String(rows[k][4]||""),updatedAt:String(rows[k][5]||"")}); }',
+    '      return jsonResponse({ ok: true, branches: outList });',
+    '    }',
+    '    var branchId = cleanBranchId(params.branchId);',
+    '    var bSheet = ss.getSheetByName(backupSheetName(branchId));',
+    '    if (!bSheet || bSheet.getLastRow() < 2) return jsonResponse({ ok: true, hasState: false, branchId: branchId, service: "MY STYLE Multi-Branch Webhook Active" });',
     '    var meta = bSheet.getRange(1, 1, 1, 3).getValues()[0];',
     '    var count = Number(meta[2] || (bSheet.getLastRow() - 1));',
     '    var vals = bSheet.getRange(2, 2, Math.max(0, count), 1).getValues();',
     '    var out = ""; for (var i = 0; i < vals.length; i++) out += String(vals[i][0] || "");',
-    '    return jsonResponse({ ok: true, hasState: out.length > 2, updatedAt: String(meta[1] || ""), dbJson: out });',
+    '    return jsonResponse({ ok: true, hasState: out.length > 2, branchId: branchId, updatedAt: String(meta[1] || ""), dbJson: out });',
     '  } catch (err) { return jsonResponse({ ok: false, error: String(err) }); }',
     '}',
     'function jsonResponse(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }'
@@ -683,7 +734,8 @@
         hiddenCollarModels:[], customCollarModels:[], renamedCollarLabels:{},
         hiddenPlacketModels:[], customPlacketModels:[], renamedPlacketLabels:{},
         tailorPricing:{ arabicOver48:22, arabicUnder48:16, kuwaitiOver48:18, kuwaitiUnder48:14, bathExtra:4, outStitchExtra:3, handCuffExtra:4 },
-        webhookUrl:DEFAULT_WEBHOOK, autoWebhookBackup:true, lastWebhookSyncIso:'', lastWebhookStatus:''
+        webhookUrl:DEFAULT_WEBHOOK, autoWebhookBackup:true, lastWebhookSyncIso:'', lastWebhookStatus:'',
+        piecesPerTailorPerDay:5, deliveryLeadDays:7
       },
       activeStaffId:'st1',
       staff:[
@@ -744,36 +796,307 @@
     };
   }
 
+  function cleanBranchId(id){ return String(id || 'main').replace(/[^A-Za-z0-9_-]/g, '') || 'main'; }
+  function branchStorageKey(id){ var cid = cleanBranchId(id); return cid === 'main' ? STORAGE_KEY : (STORAGE_KEY + '__br__' + cid); }
+
+  function makeEmptyBranchSeed(brId, brLabel, shopName, address, phone, trn, webhookUrl, ownerName, ownerPin) {
+    var safeLbl = String(brLabel || 'Branch').trim() || 'Branch';
+    var safeShop = String(shopName || safeLbl).trim() || safeLbl;
+    var ini = safeShop.split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join('') || 'OW';
+    return {
+      settings: {
+        name: safeShop, nameAr:'', trn: String(trn||'').trim(), phone: String(phone||'').trim(),
+        address: String(address||'').trim(),
+        nextOrderNumber:1001, nextRetailBillNumber:1, vatRate:0.05, currency:'AED',
+        darkMode:false, pinLockEnabled:false, reminderIntervalDays:7, logoBase64:'',
+        hiddenCollarModels:[], customCollarModels:[], renamedCollarLabels:{},
+        hiddenPlacketModels:[], customPlacketModels:[], renamedPlacketLabels:{},
+        tailorPricing:{ arabicOver48:22, arabicUnder48:16, kuwaitiOver48:18, kuwaitiUnder48:14, bathExtra:4, outStitchExtra:3, handCuffExtra:4 },
+        webhookUrl: String(webhookUrl||'').trim() || DEFAULT_WEBHOOK,
+        autoWebhookBackup:true, lastWebhookSyncIso:'', lastWebhookStatus:'',
+        branchId: cleanBranchId(brId), branchLabel: safeLbl,
+        piecesPerTailorPerDay:5, deliveryLeadDays:7
+      },
+      activeStaffId:'st1',
+      staff:[
+        { id:'st1', name: ownerName||'Owner', role:'owner', roleLabel:'Owner / Master', pin: ownerPin||'1234', avatar:ini, linkedTailorName:'' }
+      ],
+      tailors:[],
+      categories:[
+        { id:'cat1', name:'Fabrics', colorHex:'#0F172A' },
+        { id:'cat2', name:'Ghutra & Shemagh', colorHex:'#9A742E' },
+        { id:'cat3', name:'Oud & Accessories', colorHex:'#1E3A5F' }
+      ],
+      products:[],
+      orders:[],
+      retailSales:[],
+      expenses:[],
+      callLogs:[],
+      cashSessions:[]
+    };
+  }
+
+  function normalizeLoadedDb(rawObj, fallbackFactory, brId, brLabel){
+    var base = fallbackFactory();
+    var m = Object.assign(base, rawObj || {});
+    m.settings = Object.assign(base.settings, (rawObj && rawObj.settings) || {});
+    m.settings.branchId = cleanBranchId(brId || m.settings.branchId || 'main');
+    if (brLabel) m.settings.branchLabel = brLabel;
+    else if (!m.settings.branchLabel) m.settings.branchLabel = m.settings.branchId === 'main' ? 'Main Branch' : m.settings.branchId;
+    if (!m.settings.webhookUrl || m.settings.webhookUrl === LEGACY_WEBHOOK) { m.settings.webhookUrl = DEFAULT_WEBHOOK; m.settings.autoWebhookBackup = true; }
+    if (!Number.isFinite(Number(m.settings.piecesPerTailorPerDay)) || Number(m.settings.piecesPerTailorPerDay) < 1) m.settings.piecesPerTailorPerDay = 5;
+    if (!Number.isFinite(Number(m.settings.deliveryLeadDays)) || Number(m.settings.deliveryLeadDays) < 0) m.settings.deliveryLeadDays = 7;
+    if (Array.isArray(m.products)) {
+      m.products.forEach(function(p){
+        if (p && (p.costPrice === undefined || p.costPrice === null || isNaN(Number(p.costPrice)))) p.costPrice = Math.round((Number(p.price)||0) * 0.45);
+        if (p && !p.barcode) p.barcode = p.sku || ('629' + String(p.id||'').replace(/\D/g,'').slice(-6).padStart(6,'0'));
+        if (p && typeof p.imageBase64 !== 'string') p.imageBase64 = '';
+      });
+    }
+    return m;
+  }
+
   function loadInitialDb() {
     if (EMBEDDED_SEED && typeof EMBEDDED_SEED === 'object' && EMBEDDED_SEED.settings) {
-      var merged = Object.assign(makeDemoSeed(), EMBEDDED_SEED);
-      merged.settings = Object.assign(makeDemoSeed().settings, EMBEDDED_SEED.settings || {});
-      return merged;
+      return normalizeLoadedDb(EMBEDDED_SEED, makeDemoSeed, 'main', (EMBEDDED_SEED.settings.branchLabel || 'Main Branch'));
     }
     try {
       var raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('mystyle_atelier_luxury_v2');
       if (raw) {
         var p = JSON.parse(raw);
+        if (p && p.settings) return normalizeLoadedDb(p, makeDemoSeed, 'main', p.settings.branchLabel || 'Main Branch');
+      }
+    } catch (e) {}
+    return normalizeLoadedDb(null, makeDemoSeed, 'main', 'Main Branch');
+  }
+
+  function loadBranchesRegistry(mainDb){
+    var list = [];
+    try {
+      var raw = localStorage.getItem(BRANCHES_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed.filter(function(b){ return b && b.id; });
+      }
+    } catch (e) {}
+    if (!list.length || !list.some(function(b){ return b.id === 'main'; })) {
+      var mainEntry = {
+        id:'main', label:(mainDb.settings.branchLabel || 'Main Branch'),
+        shopName: mainDb.settings.name || 'MY STYLE Gents Garments',
+        address: mainDb.settings.address || '', phone: mainDb.settings.phone || '',
+        trn: mainDb.settings.trn || '', webhookUrl: mainDb.settings.webhookUrl || DEFAULT_WEBHOOK,
+        createdAtIso: new Date().toISOString()
+      };
+      list = [mainEntry].concat(list.filter(function(b){ return b.id !== 'main'; }));
+      try { localStorage.setItem(BRANCHES_KEY, JSON.stringify(list)); } catch (e) {}
+    }
+    return list;
+  }
+
+  var IDB_NAME = 'mystyle_atelier_idb_v1';
+  var IDB_STORE = 'kv';
+  var idbPromise = null;
+  var quotaWarned = false;
+  var branchDbCache = {};
+
+  function openIdb(){
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise(function(resolve){
+      try {
+        var req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = function(e){
+          var database = e.target.result;
+          if (!database.objectStoreNames.contains(IDB_STORE)) database.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = function(){ resolve(req.result); };
+        req.onerror = function(){ resolve(null); };
+      } catch (e) { resolve(null); }
+    });
+    return idbPromise;
+  }
+  function idbSet(key, val){
+    openIdb().then(function(database){
+      if (!database) return;
+      try {
+        var tx = database.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(val, key);
+      } catch (e) {}
+    });
+  }
+  function idbDel(key){
+    openIdb().then(function(database){
+      if (!database) return;
+      try {
+        var tx = database.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(key);
+      } catch (e) {}
+    });
+  }
+  function idbGetAll(){
+    return openIdb().then(function(database){
+      if (!database) return {};
+      return new Promise(function(resolve){
+        try {
+          var out = {};
+          var tx = database.transaction(IDB_STORE, 'readonly');
+          var req = tx.objectStore(IDB_STORE).openCursor();
+          req.onsuccess = function(e){
+            var cursor = e.target.result;
+            if (cursor) { out[cursor.key] = cursor.value; cursor.continue(); }
+            else resolve(out);
+          };
+          req.onerror = function(){ resolve(out); };
+        } catch (e) { resolve({}); }
+      });
+    });
+  }
+  function safeLsSet(key, strVal){
+    try {
+      localStorage.setItem(key, strVal);
+      return true;
+    } catch (e) {
+      if (!quotaWarned) {
+        quotaWarned = true;
+        setTimeout(function(){
+          if (typeof toast === 'function') toast('Saved permanently to large browser storage (IndexedDB).');
+        }, 400);
+      }
+      return false;
+    }
+  }
+  function setActiveBranchKey(id){
+    var cid = cleanBranchId(id);
+    safeLsSet(ACTIVE_BRANCH_KEY, cid);
+    idbSet(ACTIVE_BRANCH_KEY, cid);
+  }
+
+  function saveBranchesRegistry(){
+    var raw = JSON.stringify(branches);
+    safeLsSet(BRANCHES_KEY, raw);
+    idbSet(BRANCHES_KEY, raw);
+  }
+
+  function loadBranchDb(brId){
+    var cid = cleanBranchId(brId);
+    if (branchDbCache[cid] && branchDbCache[cid].settings) return branchDbCache[cid];
+    if (cid === 'main') {
+      var mDb = loadInitialDb();
+      branchDbCache[cid] = mDb;
+      return mDb;
+    }
+    var info = branches.find(function(b){ return b.id === cid; });
+    try {
+      var raw = localStorage.getItem(branchStorageKey(cid));
+      if (raw) {
+        var p = JSON.parse(raw);
         if (p && p.settings) {
-          var m = Object.assign(makeDemoSeed(), p);
-          m.settings = Object.assign(makeDemoSeed().settings, p.settings || {});
-          return m;
+          var norm = normalizeLoadedDb(p, function(){ return makeEmptyBranchSeed(cid, (info&&info.label)||cid, (info&&info.shopName)||'Branch', (info&&info.address)||'', (info&&info.phone)||'', (info&&info.trn)||'', (info&&info.webhookUrl)||DEFAULT_WEBHOOK); }, cid, (info&&info.label)||cid);
+          branchDbCache[cid] = norm;
+          return norm;
         }
       }
     } catch (e) {}
-    return makeDemoSeed();
+    var empty = makeEmptyBranchSeed(cid, (info&&info.label)||cid, (info&&info.shopName)||'Branch', (info&&info.address)||'', (info&&info.phone)||'', (info&&info.trn)||'', (info&&info.webhookUrl)||DEFAULT_WEBHOOK);
+    branchDbCache[cid] = empty;
+    return empty;
   }
 
-  var db = loadInitialDb();
-  if (Array.isArray(db.products)) {
-    db.products.forEach(function(p){
-      if (p && (p.costPrice === undefined || p.costPrice === null || isNaN(Number(p.costPrice)))) {
-        p.costPrice = Math.round((Number(p.price)||0) * 0.45);
+  function saveBranchDb(brId, data){
+    var cid = cleanBranchId(brId);
+    if (data && data.settings) {
+      data.settings.branchId = cid;
+      data.settings._savedAtMs = Date.now();
+    }
+    branchDbCache[cid] = data;
+    var raw = JSON.stringify(data);
+    safeLsSet(branchStorageKey(cid), raw);
+    idbSet(branchStorageKey(cid), raw);
+  }
+
+  function hydrateFromIdbOnBoot(){
+    if (navigator.storage && navigator.storage.persist) {
+      try { navigator.storage.persist(); } catch (e) {}
+    }
+    idbGetAll().then(function(map){
+      if (!map || !Object.keys(map).length) {
+        // Seed IndexedDB mirror from current localStorage immediately
+        idbSet(BRANCHES_KEY, JSON.stringify(branches));
+        idbSet(ACTIVE_BRANCH_KEY, activeBranchId);
+        branches.forEach(function(b){
+          var d = (b.id === activeBranchId) ? db : loadBranchDb(b.id);
+          idbSet(branchStorageKey(b.id), JSON.stringify(d));
+        });
+        return;
       }
-      if (p && !p.barcode) p.barcode = p.sku || ('629' + String(p.id||'').replace(/\D/g,'').slice(-6).padStart(6,'0'));
+      var changed = false;
+      if (map[BRANCHES_KEY]) {
+        try {
+          var idbBranches = JSON.parse(map[BRANCHES_KEY]);
+          if (Array.isArray(idbBranches) && idbBranches.length > 0) {
+            if (idbBranches.length > branches.length) {
+              branches = idbBranches;
+              safeLsSet(BRANCHES_KEY, JSON.stringify(branches));
+              changed = true;
+            } else {
+              // Merge any branch ID missing from localStorage
+              var localIds = {};
+              branches.forEach(function(b){ localIds[b.id] = true; });
+              idbBranches.forEach(function(b){
+                if (b && b.id && !localIds[b.id]) {
+                  branches.push(b);
+                  changed = true;
+                }
+              });
+              if (changed) safeLsSet(BRANCHES_KEY, JSON.stringify(branches));
+            }
+          }
+        } catch (e) {}
+      }
+      branches.forEach(function(b){
+        var key = branchStorageKey(b.id);
+        if (!map[key]) return;
+        try {
+          var idbParsed = JSON.parse(map[key]);
+          if (!idbParsed || !idbParsed.settings) return;
+          var cur = (b.id === activeBranchId) ? db : (branchDbCache[b.id] || loadBranchDb(b.id));
+          var idbTs = Number((idbParsed.settings && idbParsed.settings._savedAtMs) || 0);
+          var curTs = Number((cur && cur.settings && cur.settings._savedAtMs) || 0);
+          var idbCount = (idbParsed.orders||[]).length + (idbParsed.products||[]).length;
+          var curCount = ((cur&&cur.orders)||[]).length + ((cur&&cur.products)||[]).length;
+          if (idbTs > curTs || (idbTs === curTs && idbCount > curCount)) {
+            var factory = b.id === 'main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(b.id, b.label, b.shopName, b.address, b.phone, b.trn, b.webhookUrl||DEFAULT_WEBHOOK); };
+            var norm = normalizeLoadedDb(idbParsed, factory, b.id, b.label);
+            branchDbCache[b.id] = norm;
+            safeLsSet(key, JSON.stringify(norm));
+            if (b.id === activeBranchId) { db = norm; }
+            changed = true;
+          }
+        } catch (e) {}
+      });
+      var idbActive = map[ACTIVE_BRANCH_KEY];
+      if (idbActive && idbActive !== activeBranchId && branches.some(function(b){ return b.id === idbActive; })) {
+        activeBranchId = idbActive;
+        safeLsSet(ACTIVE_BRANCH_KEY, activeBranchId);
+        db = loadBranchDb(activeBranchId);
+        changed = true;
+      }
+      if (changed && typeof render === 'function') {
+        render();
+      }
     });
   }
-  if (!db.settings.webhookUrl || db.settings.webhookUrl === LEGACY_WEBHOOK) { db.settings.webhookUrl = DEFAULT_WEBHOOK; db.settings.autoWebhookBackup = true; }
+
+  var _mainInit = loadInitialDb();
+  branchDbCache['main'] = _mainInit;
+  var branches = loadBranchesRegistry(_mainInit);
+  var activeBranchId = 'main';
+  try {
+    var savedBr = localStorage.getItem(ACTIVE_BRANCH_KEY);
+    if (savedBr && branches.some(function(b){ return b.id === savedBr; })) activeBranchId = savedBr;
+  } catch (e) {}
+  var db = activeBranchId === 'main' ? _mainInit : loadBranchDb(activeBranchId);
+  branchDbCache[activeBranchId] = db;
   var activeTab = 'bespoke';
   var clientFilter = 'ALL', clientSearch = '';
   var posCat = 'ALL', posSearch = '', posSub = 'catalog', stockSearch = '', cart = [], posDiscountType = 'FIXED', posDiscountValue = 0;
@@ -782,6 +1105,106 @@
   var dashMonth = 'ALL', dashSub = 'overview';
   var lockTargetId = db.activeStaffId, lockPin = '';
   var autoSyncTimer = null, syncState = 'idle', suppressAutoSync = false;
+  var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function formatIsoDate(dt){
+    var y = dt.getFullYear();
+    var mo = String(dt.getMonth()+1).padStart(2,'0');
+    var da = String(dt.getDate()).padStart(2,'0');
+    return y+'-'+mo+'-'+da;
+  }
+  function shortDateLabel(dt){
+    return String(dt.getDate()).padStart(2,'0')+' '+MONTHS_SHORT[dt.getMonth()];
+  }
+  function bookedPiecesByDate(orders, excludeOrderId){
+    var map = {};
+    (orders||[]).forEach(function(o){
+      if (!o || (excludeOrderId && o.id===excludeOrderId)) return;
+      if (o.status==='Cancelled' || o.status==='Refunded') return;
+      var k = String(o.deliveryDate||'').trim();
+      if (!k) return;
+      var qty = 0;
+      (o.items||[]).forEach(function(it){ qty += Math.max(1, Number((it&&it.spec&&it.spec.quantity)||1)); });
+      map[k] = (map[k]||0) + qty;
+    });
+    return map;
+  }
+  function bookedOnDate(dateStr, orders, excludeOrderId){
+    var k = String(dateStr||'').trim();
+    if (!k) return 0;
+    return bookedPiecesByDate(orders, excludeOrderId)[k] || 0;
+  }
+  function computeDeliverySchedule(requestedQty, ordersOpt, tailorsOpt, settingsOpt, previewDays){
+    var orders = ordersOpt || (db && db.orders) || [];
+    var tailors = tailorsOpt || (db && db.tailors) || [];
+    var settings = settingsOpt || (db && db.settings) || {};
+    var activeCount = tailors.filter(function(t){ return t && t.active; }).length;
+    var effTailors = Math.max(1, activeCount);
+    var perTailor = Math.min(50, Math.max(1, parseInt(settings.piecesPerTailorPerDay,10) || 5));
+    var cap = effTailors * perTailor;
+    var leadRaw = parseInt(settings.deliveryLeadDays, 10);
+    var lead = Number.isFinite(leadRaw) ? Math.min(60, Math.max(0, leadRaw)) : 7;
+    var qty = Math.max(1, parseInt(requestedQty,10) || 1);
+    var pDays = previewDays || 10;
+    var map = bookedPiecesByDate(orders, null);
+
+    var cur = new Date();
+    cur.setHours(0,0,0,0);
+    cur.setDate(cur.getDate() + lead);
+
+    var skipped = [], upcoming = [], chosenDate = null, chosenBooked = 0;
+    for (var i=0; i<365; i++) {
+      var dStr = formatIsoDate(cur);
+      var booked = map[dStr] || 0;
+      var slot = { date:dStr, shortLabel:shortDateLabel(cur), bookedPieces:booked, capacity:cap, isFull:booked>=cap };
+      if (i < pDays) upcoming.push(slot);
+      if (chosenDate === null) {
+        var fits = (qty > cap) ? (booked === 0) : (booked + qty <= cap);
+        if (fits) { chosenDate = dStr; chosenBooked = booked; }
+        else skipped.push(slot);
+      }
+      if (chosenDate !== null && i >= pDays - 1) break;
+      cur.setDate(cur.getDate() + 1);
+    }
+    var finalDate = chosenDate || (upcoming[0] && upcoming[0].date) || formatIsoDate(new Date(Date.now() + lead*86400000));
+    return {
+      date: finalDate, activeTailors: activeCount, effectiveTailors: effTailors,
+      piecesPerTailor: perTailor, dailyCapacity: cap, leadDays: lead,
+      bookedOnDate: chosenBooked, remainingOnDate: Math.max(0, cap - chosenBooked),
+      skippedFullDays: skipped, upcomingDays: upcoming
+    };
+  }
+  window.setDraftQty = function(q){
+    draft.quantity = Math.max(1, parseInt(q,10) || 1);
+    if (draft.autoDeliveryDate !== false) {
+      draft.deliveryDate = computeDeliverySchedule(draft.quantity).date;
+    }
+    render();
+  };
+  window.pickDeliveryDate = function(dStr){
+    draft.deliveryDate = dStr;
+    var autoD = computeDeliverySchedule(draft.quantity).date;
+    draft.autoDeliveryDate = (dStr === autoD);
+    render();
+  };
+  window.useAutoDeliveryDate = function(){
+    draft.autoDeliveryDate = true;
+    draft.deliveryDate = computeDeliverySchedule(draft.quantity).date;
+    render();
+  };
+  window.stepPiecesPerTailor = function(delta){
+    var cur = parseInt(db.settings.piecesPerTailorPerDay,10) || 5;
+    db.settings.piecesPerTailorPerDay = Math.min(50, Math.max(1, cur + delta));
+    if (draft && draft.autoDeliveryDate !== false) draft.deliveryDate = computeDeliverySchedule(draft.quantity).date;
+    save(); render();
+  };
+  window.stepLeadDays = function(delta){
+    var curRaw = parseInt(db.settings.deliveryLeadDays,10);
+    var cur = Number.isFinite(curRaw) ? curRaw : 7;
+    db.settings.deliveryLeadDays = Math.min(60, Math.max(0, cur + delta));
+    if (draft && draft.autoDeliveryDate !== false) draft.deliveryDate = computeDeliverySchedule(draft.quantity).date;
+    save(); render();
+  };
+
   var draft = newDraft();
 
   function newDraft(prefill){
@@ -791,7 +1214,8 @@
     return {
       customerName: (prefill && prefill.customerName) || '',
       customerPhone: (prefill && prefill.customerPhone) || '',
-      deliveryDate: new Date(Date.now() + 4*86400000).toISOString().slice(0,10),
+      autoDeliveryDate: true,
+      deliveryDate: computeDeliverySchedule(1).date,
       isUrgent: false,
       style: st,
       measurementSystem: sp.measurementSystem || 'Arabic (عربي)',
@@ -965,12 +1389,25 @@
     return '<svg width="'+Math.round(sizePx*0.9)+'" height="'+Math.round(sizePx*0.9)+'" viewBox="0 0 36 36" fill="none"><path d="M18 3L31 10.5V25.5L18 33L5 25.5V10.5L18 3Z" stroke="#0F172A" stroke-width="2.2" fill="#FBF6EA"/><path d="M18 7.5L27 12.7V23.3L18 28.5L9 23.3V12.7L18 7.5Z" stroke="#C5A059" stroke-width="1.4" fill="none"/><text x="18" y="21.5" text-anchor="middle" font-family="Georgia,serif" font-weight="800" font-size="11.5" fill="#0F172A">MS</text></svg>';
   }
 
-  // ============== SAVE + AUTO TWO-WAY SYNC ==============
+  // ============== SAVE + AUTO TWO-WAY SYNC (BRANCH ISOLATED) ==============
   function save(skipSync){
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+    db.settings.branchId = activeBranchId;
+    var curBr = branches.find(function(b){ return b.id === activeBranchId; });
+    if (curBr) {
+      if (!db.settings.branchLabel) db.settings.branchLabel = curBr.label;
+      curBr.label = db.settings.branchLabel || curBr.label;
+      curBr.shopName = db.settings.name || curBr.shopName;
+      curBr.address = db.settings.address || '';
+      curBr.phone = db.settings.phone || '';
+      curBr.trn = db.settings.trn || '';
+      curBr.webhookUrl = db.settings.webhookUrl || DEFAULT_WEBHOOK;
+      saveBranchesRegistry();
+    }
+    saveBranchDb(activeBranchId, db);
     if (!skipSync && !suppressAutoSync && db.settings.autoWebhookBackup && (db.settings.webhookUrl||'').trim()) {
       clearTimeout(autoSyncTimer);
-      autoSyncTimer = setTimeout(function(){ pushWebhook('full_sync', db.orders, true); }, 2000);
+      var targetBr = activeBranchId;
+      autoSyncTimer = setTimeout(function(){ if (activeBranchId === targetBr) pushWebhook('full_sync', db.orders, true); }, 2000);
     }
   }
 
@@ -981,6 +1418,7 @@
       (o.items||[]).forEach(function(it, idx){
         var s = it.spec||{}, m = it.measurements||{};
         rows.push({
+          branchId: activeBranchId, branchLabel: db.settings.branchLabel || activeBranchId,
           invoiceNo:o.invoiceNo, pieceIndex:idx+1, createdAt:(o.createdAtIso||'').slice(0,10),
           deliveryDate:o.deliveryDate||'', status:o.status||'', customerName:o.customerName||'',
           customerPhone:o.customerPhone||'', style:s.style||'', finish:s.finishStyle||'',
@@ -1002,10 +1440,27 @@
   function pushWebhook(event, orders, silent){
     var url = (db.settings.webhookUrl||'').trim();
     if (!url) { if(!silent) toast('Enter Google Apps Script URL first'); return; }
+    var brId = activeBranchId;
+    var brLbl = db.settings.branchLabel || brId;
     syncState = 'busy'; renderHeader();
+    var itemRows = (db.products||[]).map(function(p){
+      var cat = (db.categories||[]).find(function(c){ return c.id===p.categoryId; });
+      var cCost = (Number(p.costPrice)||0)*(Number(p.stock)||0);
+      var cSell = (Number(p.price)||0)*(Number(p.stock)||0);
+      return {
+        sku:p.sku||'', barcode:p.barcode||p.sku||'', name:p.name||'',
+        category:(cat&&cat.name)||'Retail', kind:p.kind||'retail',
+        style:p.style||'', fabric:p.fabric||'',
+        costPrice:Number(p.costPrice)||0, price:Number(p.price)||0, stock:Number(p.stock)||0,
+        totalCost:cCost, totalSell:cSell, estProfit:cSell-cCost, description:p.description||''
+      };
+    });
     var payload = {
-      event: event, shopName: db.settings.name, sentAt: new Date().toISOString(),
-      orderCount: (orders||[]).length, rows: buildWebhookRows(orders)
+      event: event, branchId: brId, branchLabel: brLbl,
+      shopName: db.settings.name, shopAddress: db.settings.address||'', shopPhone: db.settings.phone||'',
+      sentAt: new Date().toISOString(),
+      orderCount: (orders||[]).length, rows: buildWebhookRows(orders),
+      itemRows: itemRows
     };
     if (event === 'full_sync') payload.dbJson = JSON.stringify(db);
     fetch(url, {
@@ -1013,12 +1468,14 @@
       headers:{'Content-Type':'text/plain;charset=utf-8'},
       body: JSON.stringify(payload)
     }).then(function(){
+      if (activeBranchId !== brId) return;
       syncState = 'ok';
       db.settings.lastWebhookSyncIso = new Date().toISOString();
-      db.settings.lastWebhookStatus = (event==='full_sync'?'Auto-synced ':'Sent '+event+' ') + new Date().toLocaleTimeString();
+      db.settings.lastWebhookStatus = (event==='full_sync'?'Auto-synced ['+brLbl+'] ':'Sent '+event+' ') + new Date().toLocaleTimeString();
       save(true); renderHeader();
-      if (!silent) { toast(event==='full_sync'?'Full backup synced to Google Sheet!':'Ping sent to Google Sheet!'); if(activeTab==='sheets') render(); }
+      if (!silent) { toast(event==='full_sync'?'['+brLbl+'] backup synced to Google Sheet!':'Ping sent to Google Sheet!'); if(activeTab==='sheets') render(); }
     }).catch(function(e){
+      if (activeBranchId !== brId) return;
       syncState = 'err';
       db.settings.lastWebhookStatus = 'Error: '+e.message;
       save(true); renderHeader();
@@ -1031,24 +1488,27 @@
     if (el) db.settings.webhookUrl = el.value.trim();
     var url = (db.settings.webhookUrl||'').trim();
     if (!url) { toast('Enter Google Apps Script URL first'); return; }
+    var brId = activeBranchId;
+    var brLbl = db.settings.branchLabel || brId;
+    var getUrl = url + (url.indexOf('?')===-1?'?':'&') + 'branchId=' + encodeURIComponent(brId);
     syncState = 'busy'; renderHeader();
-    toast('Pulling latest data from Google Sheet...');
-    fetch(url, { method:'GET' }).then(function(r){ return r.json(); }).then(function(res){
+    toast('Pulling ['+brLbl+'] data from Google Sheet...');
+    fetch(getUrl, { method:'GET' }).then(function(r){ return r.json(); }).then(function(res){
       if (!res || !res.ok || !res.hasState || !res.dbJson) {
         syncState = 'err';
-        db.settings.lastWebhookStatus = 'No backup found yet. Push Full Sync first & redeploy Apps Script.';
+        db.settings.lastWebhookStatus = 'No backup found yet for ['+brLbl+']. Push Full Sync first & redeploy Apps Script.';
         save(true); render(); toast(db.settings.lastWebhookStatus); return;
       }
       var parsed = JSON.parse(res.dbJson);
       suppressAutoSync = true;
-      var next = Object.assign(makeDemoSeed(), parsed);
-      next.settings = Object.assign(makeDemoSeed().settings, parsed.settings||{}, {
-        webhookUrl: url, lastWebhookSyncIso: new Date().toISOString(),
-        lastWebhookStatus: 'Pulled from Sheet at ' + new Date().toLocaleTimeString()
-      });
+      var factory = brId === 'main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(brId, brLbl, db.settings.name, db.settings.address, db.settings.phone, db.settings.trn, url); };
+      var next = normalizeLoadedDb(parsed, factory, brId, brLbl);
+      next.settings.webhookUrl = url;
+      next.settings.lastWebhookSyncIso = new Date().toISOString();
+      next.settings.lastWebhookStatus = 'Pulled ['+brLbl+'] from Sheet at ' + new Date().toLocaleTimeString();
       db = next; save(true);
       suppressAutoSync = false; syncState = 'ok';
-      toast('Synced everything from Google Sheet!'); render();
+      toast('Synced ['+brLbl+'] from Google Sheet!'); render();
     }).catch(function(e){
       syncState = 'err';
       db.settings.lastWebhookStatus = 'Pull failed (check CORS / redeploy Apps Script as Anyone): '+e.message;
@@ -1304,7 +1764,8 @@
     '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
     '114131','311141','411131','211412','211214','211232','2331112'
   ];
-  function barcodeSvg(code){
+  function barcodeSvg(code, opts){
+    var o = opts || {};
     var str = String(code||'K-1001').replace(/[^\x20-\x7E]/g,'').trim() || 'K-1001';
     var vals = [104], sum = 104;
     for (var i=0;i<str.length;i++){
@@ -1313,21 +1774,27 @@
       vals.push(v); sum += v * (i+1);
     }
     vals.push(sum % 103); vals.push(106);
-    var qz = 14, x = qz, bars = [];
+    var thick = o.thickness || 'bold';
+    var qz = (thick==='extra') ? 16 : ((thick==='bold') ? 14 : 12);
+    var barH = o.barHeight || ((thick==='extra') ? 82 : ((thick==='bold') ? 68 : 56));
+    var scale = (thick==='extra') ? 3.4 : ((thick==='bold') ? 2.7 : 2.1);
+    var viewH = barH + 26;
+    var x = qz, bars = [];
     for (var k=0;k<vals.length;k++){
       var pat = C128[vals[k]];
       for (var j=0;j<pat.length;j++){
         var w = parseInt(pat[j],10);
-        if (j % 2 === 0) bars.push('<rect x="'+x+'" y="6" width="'+w+'" height="52" fill="#000000"/>');
+        if (j % 2 === 0) bars.push('<rect x="'+x+'" y="5" width="'+w+'" height="'+barH+'" fill="#000000"/>');
         x += w;
       }
     }
     var tw = x + qz;
-    var dispW = Math.max(210, Math.min(310, Math.round(tw * 1.9)));
-    return '<div class="barcode-wrap"><svg width="'+dispW+'" height="76" viewBox="0 0 '+tw+' 76" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Barcode '+esc(str)+'" xmlns="http://www.w3.org/2000/svg">'+
-      '<rect x="0" y="0" width="'+tw+'" height="76" fill="#FFFFFF"/>'+
+    var dispW = o.widthPx || Math.max(240, Math.min(420, Math.round(tw * scale)));
+    var dispH = Math.round(dispW * (viewH / tw));
+    return '<div class="barcode-wrap"'+(o.flat?' style="border:none;padding:2px 0;max-width:100%;min-width:0;width:100%"':'')+'><svg width="'+dispW+'" height="'+dispH+'" viewBox="0 0 '+tw+' '+viewH+'" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Barcode '+esc(str)+'" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+
+      '<rect x="0" y="0" width="'+tw+'" height="'+viewH+'" fill="#FFFFFF"/>'+
       bars.join('')+
-      '<text x="'+(tw/2)+'" y="71" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11" font-weight="700" letter-spacing="1.2" fill="#000000" shape-rendering="auto">'+esc(str)+'</text></svg></div>';
+      '<text x="'+(tw/2)+'" y="'+(barH+21)+'" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="13" font-weight="800" letter-spacing="1.4" fill="#000000" shape-rendering="auto">'+esc(str)+'</text></svg></div>';
   }
 
   // ============== REAL SCANNABLE QR CODE (ISO/IEC 18004 Byte Mode, ECC L, V1-V6) ==============
@@ -1492,12 +1959,16 @@
     { id:'pos', label:'POS' }, { id:'orders', label:'Orders' }, { id:'kot', label:'KOT' }
   ];
 
+  function isOwnerUser(){ var u = activeUser(); return u && String(u.role||'').toLowerCase() === 'owner'; }
+
   function renderHeader(){
     var u = activeUser();
     document.getElementById('hdrLogoBox').innerHTML = logoMarkup(30);
     document.getElementById('hdrShop').textContent = db.settings.name || 'MY STYLE Gents Garments';
     var dot = syncState==='busy'?'<span class="sync-dot sync-busy"></span>':(syncState==='err'?'<span class="sync-dot sync-err"></span>':(syncState==='ok'?'<span class="sync-dot sync-ok"></span>':''));
-    document.getElementById('hdrRole').innerHTML = dot + esc(isTailorUser() ? ('Tailor: '+shortTailor(u.name)+' · Assigned Only') : (roleBadgeLabel(u.role)+' · '+u.name));
+    var brLbl = db.settings.branchLabel || 'Main Branch';
+    var brBtn = isOwnerUser() ? '<button type="button" class="br-pill" onclick="event.stopPropagation();openBranchManagerModal(\'list\')" title="Switch or manage branches">'+branches.length+' Br ▾</button>' : '';
+    document.getElementById('hdrRole').innerHTML = dot + esc(isTailorUser() ? ('Tailor: '+shortTailor(u.name)+' · '+brLbl) : (roleBadgeLabel(u.role)+' · '+brLbl)) + brBtn;
     var acts = '<button class="icon-btn scan-btn" title="Scan QR Code / Barcode" aria-label="Scan QR Code" onclick="openBarcodeScanner(\'auto\')">'+ICONS.scan+'</button>';
     if (isOwnerOrManager()) {
       acts += '<button class="icon-btn '+(activeTab==='sheets'?'active':'')+'" title="Sheets & Sync" onclick="goTab(\'sheets\')">'+ICONS.sheets+'</button>';
@@ -1521,6 +1992,7 @@
   };
   window.closeModal = function(){
     if (typeof stopBarcodeScanner === 'function') stopBarcodeScanner();
+    if (typeof cleanupPrintStage === 'function') cleanupPrintStage();
     document.getElementById('modalBg').style.display='none';
     document.body.classList.remove('printing-modal');
   };
@@ -1566,12 +2038,14 @@
     scannerTarget = target || 'auto';
     scanLocked = false;
     var title = scannerTarget === 'auto' ? (isTailorUser() ? 'Scan Tailor KOT QR' : 'Scan QR Code / Barcode')
+              : (scannerTarget === 'product_barcode' ? 'Scan Item Barcode / QR'
               : (scannerTarget === 'clients' ? 'Scan Client QR / Barcode'
-              : (scannerTarget === 'orders' ? 'Scan Order QR / Barcode' : 'Scan Product Barcode / QR'));
+              : (scannerTarget === 'orders' ? 'Scan Order QR / Barcode' : 'Scan Product Barcode / QR')));
     var hint = scannerTarget === 'auto' ? (isTailorUser() ? 'Scan your Tailor KOT slip QR or invoice barcode to open the job sheet.' : 'Scan any Customer QR Pass, Order Invoice QR/Barcode, or POS Product Barcode.')
+             : (scannerTarget === 'product_barcode' ? 'Point at the product barcode (EAN-13, UPC, Code 128, QR) to fill the Barcode field.'
              : (scannerTarget === 'clients' ? 'Point at customer receipt QR, invoice barcode (#K-1001), or phone.'
              : (scannerTarget === 'orders' ? 'Point at invoice or delivery slip QR / Code 128B barcode.'
-             : 'Point at product barcode (EAN-13, Code 128, UPC, QR) to add to cart.'));
+             : 'Point at product barcode (EAN-13, Code 128, UPC, QR) to add to cart.')));
     openModal(
       '<div class="between" style="margin-bottom:8px"><div class="card-title">'+esc(title)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
       '<div class="scanner-box"><div id="qrReaderBox"></div><video id="nativeScanVideo" playsinline autoplay muted style="display:none;width:100%;max-height:280px;object-fit:cover"></video></div>'+
@@ -1717,6 +2191,20 @@
     var parsedPhone = kv.TEL || (parts.length >= 4 && parts[3].indexOf(':') === -1 ? parts[3].trim() : '');
     var parsedClientKey = kv.CLIENT || '';
     var digitsOnly = (parsedPhone || code).replace(/\D/g, '');
+
+    if (target === 'product_barcode') {
+      var extracted = (kv.CODE || kv.SKU || code).trim();
+      var dr = pendingProductEditorDraft || { pid:'', brId:activeBranchId, reopenBr:false, name:'', sku:'', barcode:'', catId:'', cost:'', price:'', stock:0, photo:'' };
+      dr.barcode = extracted;
+      if (!dr.name && kv.NAME) dr.name = kv.NAME;
+      if (!dr.cost && kv.COST) dr.cost = kv.COST;
+      if (!dr.price && kv.SELL) dr.price = kv.SELL;
+      pendingProductEditorDraft = dr;
+      pendingProductEditorScanNote = 'Scanned: ' + extracted;
+      openProductEditorModal(dr.pid || '', dr.brId || activeBranchId, !!dr.reopenBr, true);
+      toast('Barcode scanned: ' + extracted);
+      return;
+    }
 
     if (target === 'auto') {
       var oKeyNeedle = (parsedInv || normInv).toUpperCase().replace(/^#/, '');
@@ -1987,7 +2475,7 @@
       return '<button type="button" class="swatch-btn '+(draft.fabricColorName===sw.name?'active':'')+'" onclick="pickSwatchIdx('+i+')"><span class="swatch-dot" style="background:'+esc(sw.hex)+'"></span>'+esc(sw.name)+'</button>';
     }).join('');
     var qtyChips = [1,2,3,4,5,6,8,10].map(function(q){
-      return '<button type="button" class="qty-chip '+(draft.quantity===q?'active':'')+'" onclick="draft.quantity='+q+';render()">'+q+'</button>';
+      return '<button type="button" class="qty-chip '+(draft.quantity===q?'active':'')+'" onclick="setDraftQty('+q+')">'+q+'</button>';
     }).join('');
 
     var t = draftTotals();
@@ -2055,7 +2543,42 @@
           '<div><div class="lbl">Customer Name *</div><input class="field" placeholder="Full Name" value="'+esc(draft.customerName)+'" oninput="draft.customerName=this.value"></div>'+
           '<div><div class="lbl">Mobile / WhatsApp *</div><input class="field" type="tel" placeholder="050 123 4567" value="'+esc(draft.customerPhone)+'" oninput="draft.customerPhone=this.value"></div>'+
         '</div>'+
-        '<div><div class="lbl">Delivery Date</div><input class="field" type="date" value="'+esc(draft.deliveryDate)+'" oninput="draft.deliveryDate=this.value"></div>'+
+        (function(){
+          var sched = computeDeliverySchedule(t.qty);
+          if (draft.autoDeliveryDate !== false) draft.deliveryDate = sched.date;
+          var selBooked = bookedOnDate(draft.deliveryDate, db.orders);
+          var isFull = selBooked >= sched.dailyCapacity;
+          var exceeds = (selBooked + t.qty) > sched.dailyCapacity;
+          var capBg = isFull ? '#FEE2E2' : (exceeds ? '#FEF3C7' : '#ECFDF5');
+          var capFg = isFull ? '#B91C1C' : (exceeds ? '#B45309' : '#047857');
+          var ruleTxt = (sched.activeTailors>0 ? sched.activeTailors+' Tailors' : '0 active (min 1)')+' × '+sched.piecesPerTailor+' = '+sched.dailyCapacity+' pcs/day';
+          var statusTxt = isFull
+            ? (esc(draft.deliveryDate)+' FULL ('+selBooked+'/'+sched.dailyCapacity+' pcs) · Next free: '+sched.date)
+            : exceeds
+              ? (esc(draft.deliveryDate)+' has '+selBooked+'/'+sched.dailyCapacity+' (+'+t.qty+' exceeds limit) · Next free: '+sched.date)
+              : (esc(draft.deliveryDate)+': '+selBooked+'/'+sched.dailyCapacity+' pcs booked · '+Math.max(0,sched.dailyCapacity-selBooked)+' left');
+          var skipTxt = (draft.autoDeliveryDate!==false && sched.skippedFullDays.length)
+            ? '<div style="font-size:10px;color:#64748B;margin-top:2px">Auto-moved past full day(s): '+sched.skippedFullDays.slice(0,2).map(function(x){ return esc(x.shortLabel)+' ('+x.bookedPieces+'/'+x.capacity+')'; }).join(', ')+'</div>'
+            : '';
+          var autoBtn = (draft.autoDeliveryDate===false || exceeds || isFull)
+            ? '<button type="button" class="btn btn-sm btn-navy" style="margin-top:6px" onclick="useAutoDeliveryDate()">Use Auto Free Date ('+sched.date+')</button>'
+            : '';
+          var stripHtml = '<div class="pill-scroll" style="margin-top:6px">'+sched.upcomingDays.map(function(sl){
+            var sel = draft.deliveryDate === sl.date;
+            var bg = sel ? '#0F172A' : (sl.isFull ? '#FEE2E2' : ((sl.bookedPieces+t.qty)>sl.capacity ? '#FEF3C7' : '#FFFFFF'));
+            var fg = sel ? '#E7CFA0' : (sl.isFull ? '#B91C1C' : ((sl.bookedPieces+t.qty)>sl.capacity ? '#B45309' : '#047857'));
+            var brd = sel ? '#C6A15B' : (sl.isFull ? '#FCA5A5' : ((sl.bookedPieces+t.qty)>sl.capacity ? '#FCD34D' : '#DDE3EC'));
+            return '<button type="button" onclick="pickDeliveryDate(\''+sl.date+'\')" style="flex-shrink:0;padding:6px 10px;border-radius:10px;border:1.5px solid '+brd+';background:'+bg+';cursor:pointer;text-align:center">'+
+              '<div style="font-size:10px;font-weight:700;color:'+(sel?'#FFFFFF':'#0F172A')+'">'+esc(sl.shortLabel)+'</div>'+
+              '<div class="mono" style="font-size:10px;font-weight:800;color:'+fg+'">'+sl.bookedPieces+'/'+sl.capacity+'</div></button>';
+          }).join('')+'</div>';
+          return '<div><div class="lbl">Delivery Date '+(draft.autoDeliveryDate!==false?'(Auto · +'+sched.leadDays+'d)':'(Manual)')+'</div>'+
+            '<input class="field" type="date" value="'+esc(draft.deliveryDate)+'" oninput="draft.deliveryDate=this.value;draft.autoDeliveryDate=false;render()">'+
+            '<div style="margin-top:6px;padding:8px 10px;border-radius:10px;background:'+capBg+';border:1px solid '+capFg+'55">'+
+              '<div class="between" style="font-size:11px"><strong style="color:#0F172A">'+ruleTxt+'</strong><strong style="font-size:10px;color:'+capFg+'">'+(draft.autoDeliveryDate!==false?'AUTO':'MANUAL')+'</strong></div>'+
+              '<div style="font-size:11px;font-weight:700;color:'+capFg+';margin-top:2px">'+statusTxt+'</div>'+skipTxt+autoBtn+
+            '</div>'+stripHtml+'</div>';
+        })()+
       '</div>'+
 
       '<div class="card piece-card">'+
@@ -2297,7 +2820,7 @@
     var ord = {
       id:'ord-'+Date.now(), invoiceNo:invNo,
       customerName:draft.customerName.trim(), customerPhone:draft.customerPhone.trim(),
-      staffName:activeUser().name, createdAtIso:new Date().toISOString(), deliveryDate:draft.deliveryDate,
+      staffName:activeUser().name, createdAtIso:new Date().toISOString(), deliveryDate:(draft.deliveryDate || computeDeliverySchedule(t.qty).date),
       subtotal:t.sub, discountType:t.disc>0?draft.discountType:'', discountValue:t.disc>0?draft.discountValue:0, discountAmount:t.disc,
       totalAmount:t.total, vatAmount:t.vat, advancePaid:Math.max(0,Number(draft.advancePaid)||0), balancePaid:0,
       status:'In Cutting', isUrgent:!!draft.isUrgent, notes:draft.notes.trim(),
@@ -2466,8 +2989,9 @@
       '<div style="display:inline-block;padding:10px;background:#fff;border:1.5px solid #C5A059;border-radius:14px">'+qrSvg(qrPayload,176)+'</div>'+
       '<div style="margin-top:10px">'+barcodeSvg(barText)+'</div>'+
       '<div style="font-size:10px;color:#64748B;margin-top:6px">Scan in Clients, POS, or Orders to open profile immediately</div></div>';
-    openModal('<div class="no-print"><div class="between"><div class="card-title">Customer QR · '+esc(c.name)+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
-      '<div class="grid2" style="margin-top:8px"><button type="button" class="btn btn-gold" onclick="printSlipNow(\'QR_'+esc(c.name)+'\')">Print / Save PDF</button><button type="button" class="btn" onclick="downloadSlipHtml(\'QR_'+esc(c.name)+'\')">Download QR</button></div></div>'+
+    var qrSafeTitle = 'QR_' + String(c.name||'Client').replace(/['"\\]/g,'');
+    openModal('<div class="no-print"><div class="between"><div class="card-title">Customer QR · '+esc(c.name)+'</div><button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1.2" onclick="printSlipNow(\''+esc(qrSafeTitle)+'\',\'A4\')">Print / PDF</button><button type="button" class="btn" style="flex:1" onclick="openPrintableWindow(\''+esc(qrSafeTitle)+'\',\'A4\')">Open Tab</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(qrSafeTitle)+'\',\'A4\')">Download</button></div></div>'+
       '<div id="printableSlipArea">'+cardHtml+'</div>', true);
   };
   window.openClientHistory = function(key){
@@ -2509,9 +3033,13 @@
         var cost = Number(p.costPrice)||0, price = Number(p.price)||0, qty = Number(p.stock)||0;
         var unitProf = price - cost, costAmt = cost * qty, sellAmt = price * qty, profAmt = sellAmt - costAmt;
         return '<div class="card" style="padding:12px">'+
-          '<div class="between" style="align-items:flex-start"><div><strong style="font-size:14px">'+esc(p.name)+'</strong>'+
-            '<div class="muted mono" style="font-size:10.5px">'+esc((cat&&cat.name)||'Retail')+' · '+esc(p.sku)+' · Code: '+esc(p.barcode||p.sku)+'</div></div>'+
-            '<span class="badge '+(qty<=5?'b-red':'b-green')+' mono">'+qty+' pcs</span></div>'+
+          '<div class="between" style="align-items:flex-start;gap:10px">'+
+            '<div class="row-nowrap" style="gap:10px;align-items:center;min-width:0;flex:1">'+
+              productThumbHtml(p, cat, 52)+
+              '<div style="min-width:0"><strong style="font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.name)+'</strong>'+
+              '<div class="muted mono" style="font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((cat&&cat.name)||'Retail')+' · '+esc(p.sku)+' · Code: '+esc(p.barcode||p.sku)+'</div></div>'+
+            '</div>'+
+            '<span class="badge '+(qty<=5?'b-red':'b-green')+' mono" style="flex-shrink:0">'+qty+' pcs</span></div>'+
           '<div class="stk-metrics">'+
             '<div><div class="sl">Cost / Pc</div><div class="sv">'+fmtHtml(cost)+'</div></div>'+
             '<div><div class="sl">Sell / Pc</div><div class="sv" style="color:var(--gold-dark)">'+fmtHtml(price)+'</div></div>'+
@@ -2542,6 +3070,11 @@
         '<div class="card stack">'+
           '<div class="scan-row"><input class="field" placeholder="Search stock or scan barcode for full details..." value="'+esc(stockSearch)+'" oninput="stockSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'stock\')">'+
           '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'stock\')" title="Scan Stock Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div>'+
+          '<div class="row" style="gap:6px;flex-wrap:wrap">'+
+            '<button type="button" class="btn btn-sm" onclick="exportStockCsv()">Export Sheet (.csv)</button>'+
+            '<label class="btn btn-sm" style="cursor:pointer">Import Sheet (.csv)<input type="file" accept=".csv,text/csv,text/plain" style="display:none" onchange="importStockCsvFile(event)"></label>'+
+            '<button type="button" class="btn btn-sm" onclick="downloadStockCsvTemplate()">Template</button>'+
+          '</div>'+
           '<div class="between" style="gap:6px"><div class="pill-scroll" style="flex:1">'+catPills+'</div><button class="btn btn-sm btn-navy" onclick="openProductEditorModal(\'\')">+ Add Item</button></div>'+
         '</div>'+
         '<div style="padding-bottom:24px">'+sCards+'</div>';
@@ -2554,7 +3087,12 @@
     });
     var cards = list.map(function(p){
       var cat = db.categories.find(function(c){ return c.id===p.categoryId; });
+      var imgUrl = safeImgSrc(p.imageBase64);
+      var artInner = imgUrl
+        ? '<img class="pos-art-img" src="'+esc(imgUrl)+'" alt="'+esc(p.name)+'"><div class="pos-art-scrim"></div>'
+        : '';
       return '<div class="pos-card"><div class="pos-art" style="background:linear-gradient(135deg,'+esc((cat&&cat.colorHex)||'#0F172A')+',#1E293B)" onclick="openStockDetailsModal(\''+esc(p.id)+'\')">'+
+        artInner+
         '<span class="cat">'+esc((cat&&cat.name)||'Retail')+'</span><span>'+esc(p.sku)+' · '+esc(p.stock)+' left</span></div>'+
         '<div class="pos-body"><div class="pos-name">'+esc(p.name)+'</div><div class="between"><span class="pos-price">'+fmt0Html(p.price)+'</span>'+
         '<button class="btn btn-navy btn-sm" onclick="addCart(\''+esc(p.id)+'\')">+ Add</button></div></div></div>';
@@ -2562,7 +3100,7 @@
 
     return '<div class="page-head"><div><h1 class="page-title">POS Register</h1><div class="page-sub">Discounts ('+curHtml()+'/%), stock valuation, Cancel &amp; Refund</div></div>'+headBtns+'</div>'+
       '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search product, SKU, or scan barcode..." value="'+esc(posSearch)+'" oninput="posSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'pos\')">'+
-      '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'pos\')" title="Scan Product Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div><div class="pill-scroll">'+catPills+'</div></div>'+
+      '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'pos\')" title="Scan Product Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div><div class="between" style="gap:6px"><div class="pill-scroll" style="flex:1">'+catPills+'</div><button class="btn btn-sm btn-navy" onclick="openProductEditorModal(\'\')">+ Add Item</button></div></div>'+
       '<div class="pos-grid" style="padding-bottom:76px">'+cards+'</div>';
   }
   window.adjustStockQty = function(pid, delta){
@@ -2578,6 +3116,70 @@
     p.stock = v; save(); render(); window.openStockDetailsModal(pid);
     toast(p.name+' stock set to '+v+' pcs');
   };
+  var pendingProductPhoto = '';
+  function safeImgSrc(u){
+    var s = String(u || '').trim();
+    if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(s)) return s;
+    if (/^https?:\/\//i.test(s)) return s;
+    return '';
+  }
+  function productThumbHtml(p, cat, sz){
+    var size = sz || 52;
+    var url = safeImgSrc(p && p.imageBase64);
+    if (url) return '<img class="prod-thumb" style="width:'+size+'px;height:'+size+'px" src="'+esc(url)+'" alt="'+esc((p&&p.name)||'Item')+'">';
+    var bg = (cat && cat.colorHex) || '#0F172A';
+    var initials = String((p && p.sku) || (p && p.name) || 'IT').replace(/[^A-Za-z0-9]/g,'').slice(0,4).toUpperCase() || 'ITEM';
+    return '<div class="prod-thumb-ph" style="width:'+size+'px;height:'+size+'px;background:linear-gradient(135deg,'+esc(bg)+',#1E293B)">'+esc(initials)+'</div>';
+  }
+  function updateProductPhotoPreview(){
+    var prev = document.getElementById('pePhotoPreview');
+    var stat = document.getElementById('pePhotoStatus');
+    var lbl = document.getElementById('pePhotoUploadLabel');
+    var clr = document.getElementById('pePhotoClearBtn');
+    var safe = safeImgSrc(pendingProductPhoto);
+    if (prev) {
+      if (safe) {
+        prev.className = 'pe-photo-prev has-img';
+        prev.innerHTML = '<img src="'+esc(safe)+'" alt="Preview">';
+      } else {
+        prev.className = 'pe-photo-prev';
+        prev.innerHTML = 'No Photo';
+      }
+    }
+    if (stat) stat.textContent = safe ? 'Photo ready — saved with item' : 'Upload image from camera or gallery';
+    if (lbl) lbl.textContent = safe ? 'Change Photo' : 'Upload Photo';
+    if (clr) clr.style.display = safe ? 'inline-flex' : 'none';
+  }
+  window.uploadProductPhoto = function(ev){
+    var input = ev && ev.target;
+    var f = input && input.files && input.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        var maxD = 360, w = img.width || 1, h = img.height || 1;
+        var ratio = Math.min(1, maxD / Math.max(w, h));
+        var cw = Math.max(1, Math.round(w * ratio)), ch = Math.max(1, Math.round(h * ratio));
+        var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+        cv.getContext('2d').drawImage(img, 0, 0, cw, ch);
+        var url = cv.toDataURL('image/jpeg', 0.78);
+        if (url.length > 64000) url = cv.toDataURL('image/jpeg', 0.60);
+        pendingProductPhoto = url;
+        updateProductPhotoPreview();
+        toast('Product photo attached');
+      };
+      img.onerror = function(){ toast('Could not read selected image'); };
+      img.src = String(rd.result || '');
+    };
+    rd.onerror = function(){ toast('Could not read selected file'); };
+    rd.readAsDataURL(f);
+    try { input.value = ''; } catch (e) {}
+  };
+  window.clearProductPhoto = function(){
+    pendingProductPhoto = '';
+    updateProductPhotoPreview();
+  };
   window.openStockDetailsModal = function(pid){
     var p = db.products.find(function(x){ return x.id===pid; }); if(!p) return;
     var cat = db.categories.find(function(c){ return c.id===p.categoryId; });
@@ -2586,14 +3188,19 @@
     var codeStr = String(p.barcode || p.sku || p.id);
     var qrPayload = 'SKU:'+p.sku+'|CODE:'+codeStr+'|NAME:'+p.name+'|COST:'+cost+'|SELL:'+price+'|QTY:'+qty;
     openModal('<input type="hidden" id="stockModalTag" value="'+esc(p.id)+'">'+
-      '<div class="between" style="align-items:flex-start"><div><div style="font-size:10px;font-weight:800;color:var(--gold-dark);letter-spacing:.6px">STOCK DETAILS</div>'+
-      '<div class="card-title" style="margin-top:2px">'+esc(p.name)+'</div>'+
-      '<div class="muted mono" style="font-size:11px">'+esc((cat&&cat.name)||'Retail')+' · SKU: '+esc(p.sku)+'</div></div>'+
+      '<div class="between" style="align-items:flex-start;gap:10px">'+
+      '<div class="row-nowrap" style="gap:10px;align-items:center;min-width:0;flex:1">'+
+        productThumbHtml(p, cat, 56)+
+        '<div style="min-width:0"><div style="font-size:10px;font-weight:800;color:var(--gold-dark);letter-spacing:.6px">STOCK DETAILS</div>'+
+        '<div class="card-title" style="margin-top:2px">'+esc(p.name)+'</div>'+
+        '<div class="muted mono" style="font-size:11px">'+esc((cat&&cat.name)||'Retail')+' · SKU: '+esc(p.sku)+'</div></div>'+
+      '</div>'+
       '<button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
       '<div class="codes-row" style="margin-top:10px;padding:10px;border:1px solid var(--gold);border-radius:12px;background:#FAF8F3">'+
         '<div class="qr-wrap">'+qrSvg(qrPayload,82)+'<div style="font-size:8px;color:#64748B;font-weight:700;margin-top:2px">STOCK QR</div></div>'+
-        barcodeSvg(codeStr)+
+        barcodeSvg(codeStr, { thickness:'extra' })+
       '</div>'+
+      '<button type="button" class="btn btn-navy btn-full" style="margin-top:8px" onclick="openStockBarcodeLabelModal(\''+esc(p.id)+'\')">Print Bold Barcode Label ('+qty+' pcs)</button>'+
       '<div class="card-flat stack" style="margin-top:10px;gap:6px">'+
         '<div class="between"><span>Cost Price (per pc)</span><strong class="mono">'+fmtHtml(cost)+'</strong></div>'+
         '<div class="between"><span>Selling Price (per pc)</span><strong class="mono" style="color:var(--gold-dark)">'+fmtHtml(price)+'</strong></div>'+
@@ -2615,42 +3222,207 @@
         '<button class="btn btn-gold" style="flex:1" onclick="addCart(\''+esc(p.id)+'\');closeModal()">Add to Cart</button>'+
       '</div>', false);
   };
-  window.openProductEditorModal = function(pid){
-    var p = pid ? db.products.find(function(x){ return x.id===pid; }) : null;
-    var catOpts = db.categories.map(function(c){
-      return '<option value="'+esc(c.id)+'" '+(p&&p.categoryId===c.id?'selected':'')+'>'+esc(c.name)+'</option>';
+  var _lblState = { pid:'', mode:'50X30', thickness:'extra', copies:1, showStock:true, showPrice:true, showLogo:true };
+  function buildStockLabelsHtml(p, st){
+    var codeStr = String(p.barcode || p.sku || p.id);
+    var priceTxt = fmtHtml(Number(p.price)||0);
+    var metaParts = [];
+    if (st.showPrice) metaParts.push(priceTxt);
+    if (st.showStock) metaParts.push('STK: '+(Number(p.stock)||0)+' PCS');
+    if (!metaParts.length) metaParts.push('SKU: '+esc(p.sku||''));
+    var metaLine = metaParts.join(' · ');
+    var barOpts = { thickness: st.thickness, flat:true, barHeight: (st.thickness==='extra'?84:(st.thickness==='bold'?70:56)) };
+    var logoSz = (st.mode==='50X30') ? 14 : ((st.mode==='58MM') ? 18 : 20);
+    var hdrHtml = st.showLogo
+      ? '<div style="display:flex;align-items:center;justify-content:center;gap:4px">'+logoMarkup(logoSz)+'<span style="font-size:8px;font-weight:800;color:#000;letter-spacing:.3px">'+esc((db.settings.name||'MY STYLE').slice(0,22))+'</span></div>'
+      : '<div style="font-size:8px;font-weight:800;color:#000;letter-spacing:.3px">'+esc((db.settings.name||'MY STYLE').slice(0,26))+'</div>';
+    var oneInner =
+      hdrHtml+
+      '<div style="font-size:10.5px;font-weight:800;color:#000;margin-top:1px">'+esc(String(p.name||'').slice(0,26))+'</div>'+
+      '<div class="mono" style="font-size:9px;font-weight:800;color:#000;margin:2px 0">'+metaLine+'</div>'+
+      barcodeSvg(codeStr, barOpts);
+    var n = Math.min(200, Math.max(1, parseInt(st.copies,10)||1));
+    if (st.mode === 'A4') {
+      var cards = [];
+      for (var i=0;i<n;i++) cards.push('<div class="lbl-card">'+oneInner+'</div>');
+      return '<div class="lbl-sheet">'+cards.join('')+'</div>';
+    }
+    var pages = [];
+    for (var j=0;j<n;j++) pages.push('<div class="lbl-thermal">'+oneInner+'</div>');
+    return pages.join('');
+  }
+  window.openStockBarcodeLabelModal = function(pid, keepState){
+    var p = db.products.find(function(x){ return x.id===pid; }); if(!p) return;
+    if (!keepState || _lblState.pid !== pid) {
+      var q = Math.max(1, Math.min(50, Number(p.stock)||1));
+      _lblState = { pid:pid, mode:'50X30', thickness:'extra', copies:q, showStock:true, showPrice:true, showLogo:true };
+    }
+    var st = _lblState;
+    var codeStr = String(p.barcode || p.sku || p.id);
+    var metaPrev = [];
+    if (st.showPrice) metaPrev.push(fmtHtml(Number(p.price)||0));
+    if (st.showStock) metaPrev.push('STK: '+(Number(p.stock)||0)+' PCS');
+    if (!metaPrev.length) metaPrev.push('SKU: '+esc(p.sku||''));
+    var prevHdr = st.showLogo
+      ? '<div style="display:flex;align-items:center;justify-content:center;gap:6px">'+logoMarkup(22)+'<span style="font-size:9.5px;font-weight:800;color:#000">'+esc((db.settings.name||'MY STYLE').slice(0,26))+'</span></div>'
+      : '<div style="font-size:9px;font-weight:800;color:#000">'+esc((db.settings.name||'MY STYLE').slice(0,28))+'</div>';
+    var previewCard = '<div style="background:#fff;border:1.5px solid #000;border-radius:10px;padding:10px;text-align:center">'+
+      prevHdr+
+      '<div style="font-size:12px;font-weight:800;color:#000;margin-top:2px">'+esc(String(p.name||'').slice(0,28))+'</div>'+
+      '<div class="mono" style="font-size:10px;font-weight:800;color:#000;margin:3px 0">'+metaPrev.join(' · ')+'</div>'+
+      barcodeSvg(codeStr, { thickness:st.thickness, flat:true })+
+    '</div>';
+    var qBtns = [1,5,10].concat((Number(p.stock)||0)>0 ? [Math.min(200,Number(p.stock))] : []).map(function(v,idx){
+      var lbl = idx===3 ? ('All ('+p.stock+')') : (v+' pc'+(v>1?'s':''));
+      return '<button type="button" class="pill '+(st.copies===v?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.copies='+v+';openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">'+lbl+'</button>';
     }).join('');
-    openModal('<div class="between"><div class="card-title">'+(p?'Edit Stock Item':'Add New Stock Item')+'</div><button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+    var labelsHtml = buildStockLabelsHtml(p, st);
+    var safeTitle = 'Barcode_'+String(p.sku||p.name||'Item').replace(/[^A-Za-z0-9_-]/g,'_')+'_x'+st.copies;
+    openModal('<div class="between"><div class="card-title">Print Bold Barcode Label</div><button type="button" class="btn btn-sm" onclick="openStockDetailsModal(\''+esc(p.id)+'\')">Back</button></div>'+
       '<div class="stack" style="margin-top:10px">'+
-        '<div><div class="lbl">Product Name *</div><input class="field" id="peName" value="'+esc(p?p.name:'')+'" placeholder="e.g., Toyobo Royal White"></div>'+
-        '<div class="grid2"><div><div class="lbl">SKU</div><input class="field mono" id="peSku" value="'+esc(p?p.sku:('SKU-'+Math.floor(100+Math.random()*899)))+'"></div>'+
-        '<div><div class="lbl">Barcode</div><input class="field mono" id="peBarcode" value="'+esc(p?(p.barcode||p.sku):('629'+Math.floor(100000+Math.random()*899999)))+'"></div></div>'+
-        '<div><div class="lbl">Category</div><select class="field" id="peCat">'+catOpts+'</select></div>'+
-        '<div class="grid3"><div><div class="lbl">Cost Price</div><input class="field mono" id="peCost" type="number" step="0.01" min="0" value="'+esc(p?(p.costPrice||0):'')+'"></div>'+
-        '<div><div class="lbl">Sell Price *</div><input class="field mono" id="pePrice" type="number" step="0.01" min="0" value="'+esc(p?(p.price||0):'')+'"></div>'+
-        '<div><div class="lbl">Qty (pcs)</div><input class="field mono" id="peStock" type="number" min="0" value="'+esc(p?(p.stock||0):0)+'"></div></div>'+
-        '<button class="btn btn-navy btn-full" onclick="saveProductFromModal(\''+esc(p?p.id:'')+'\')">'+(p?'Save Changes':'Add to Stock')+'</button>'+
+        previewCard+
+        '<div id="printableSlipArea" style="display:none">'+labelsHtml+'</div>'+
+        '<div><div class="lbl">Shop Logo on Barcode Label</div><div class="row" style="gap:6px">'+
+          '<button type="button" class="pill '+(st.showLogo?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.showLogo=true;openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">With Logo</button>'+
+          '<button type="button" class="pill '+(!st.showLogo?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.showLogo=false;openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">Without Logo</button>'+
+        '</div></div>'+
+        '<div><div class="lbl">Label Paper Size</div><div class="row" style="gap:6px">'+
+          '<button type="button" class="pill '+(st.mode==='50X30'?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.mode=\'50X30\';openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">50×30mm</button>'+
+          '<button type="button" class="pill '+(st.mode==='58MM'?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.mode=\'58MM\';openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">58mm Roll</button>'+
+          '<button type="button" class="pill '+(st.mode==='A4'?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.mode=\'A4\';openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">A4 (3×6)</button>'+
+        '</div></div>'+
+        '<div><div class="lbl">Barcode Thickness (Thermal Darkness)</div><div class="row" style="gap:6px">'+
+          '<button type="button" class="pill '+(st.thickness==='standard'?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.thickness=\'standard\';openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">Standard</button>'+
+          '<button type="button" class="pill '+(st.thickness==='bold'?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.thickness=\'bold\';openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">Bold</button>'+
+          '<button type="button" class="pill '+(st.thickness==='extra'?'active':'')+'" style="flex:1;justify-content:center" onclick="_lblState.thickness=\'extra\';openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">Extra Bold</button>'+
+        '</div></div>'+
+        '<div class="between"><div><strong>Copies</strong><div class="muted">Stock available: '+(Number(p.stock)||0)+' pcs</div></div>'+
+          '<div class="row" style="gap:6px"><button type="button" class="btn btn-sm" onclick="_lblState.copies=Math.max(1,_lblState.copies-1);openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">−</button>'+
+          '<strong class="mono" style="min-width:24px;text-align:center">'+st.copies+'</strong>'+
+          '<button type="button" class="btn btn-sm" onclick="_lblState.copies=Math.min(200,_lblState.copies+1);openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">+</button></div></div>'+
+        '<div class="row" style="gap:6px">'+qBtns+'</div>'+
+        '<div class="between"><label class="check-pill" style="flex:1;justify-content:center"><input type="checkbox" '+(st.showStock?'checked':'')+' onchange="_lblState.showStock=this.checked;openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">Show Stock Qty ('+(Number(p.stock)||0)+' pcs)</label>'+
+          '<label class="check-pill" style="flex:1;justify-content:center"><input type="checkbox" '+(st.showPrice?'checked':'')+' onchange="_lblState.showPrice=this.checked;openStockBarcodeLabelModal(\''+esc(p.id)+'\',true)">Show Price</label></div>'+
+        '<div class="row" style="gap:6px">'+
+          '<button type="button" class="btn btn-navy" style="flex:1.4" onclick="printSlipNow(\''+esc(safeTitle)+'\',\''+st.mode+'\')">Print '+st.copies+' Label'+(st.copies>1?'s':'')+'</button>'+
+          '<button type="button" class="btn" style="flex:1" onclick="openPrintableWindow(\''+esc(safeTitle)+'\',\''+st.mode+'\')">Open Tab</button>'+
+          '<button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(safeTitle)+'\',\''+st.mode+'\')">Download</button>'+
+        '</div>'+
       '</div>', false);
   };
-  window.saveProductFromModal = function(pid){
+  var pendingProductEditorDraft = null;
+  var pendingProductEditorScanNote = '';
+  window.scanIntoProductBarcode = function(pid, brId, reopenBr){
+    var g = function(id){ var el = document.getElementById(id); return el ? el.value : ''; };
+    pendingProductEditorDraft = {
+      pid: pid || '',
+      brId: brId || activeBranchId,
+      reopenBr: !!reopenBr,
+      name: g('peName'),
+      sku: g('peSku'),
+      barcode: g('peBarcode'),
+      catId: g('peCat'),
+      cost: g('peCost'),
+      price: g('pePrice'),
+      stock: g('peStock'),
+      photo: pendingProductPhoto || ''
+    };
+    openBarcodeScanner('product_barcode');
+  };
+  window.openProductEditorModal = function(pid, targetBranchId, reopenBranchMgrAfter, restoreDraft){
+    var brId = targetBranchId ? cleanBranchId(targetBranchId) : activeBranchId;
+    var isOtherBranch = brId !== activeBranchId;
+    var targetDb = isOtherBranch ? loadBranchDb(brId) : db;
+    var targetBrInfo = branches.find(function(b){ return b.id === brId; });
+    var targetBrLabel = (targetBrInfo && targetBrInfo.label) || brId;
+    var p = pid ? (targetDb.products||[]).find(function(x){ return x.id===pid; }) : null;
+    var dr = (restoreDraft && pendingProductEditorDraft) ? pendingProductEditorDraft : null;
+    if (!restoreDraft) { pendingProductEditorDraft = null; pendingProductEditorScanNote = ''; }
+    pendingProductPhoto = dr ? safeImgSrc(dr.photo) : safeImgSrc(p && p.imageBase64);
+    var cats = (targetDb.categories && targetDb.categories.length) ? targetDb.categories : db.categories;
+    var selCatId = dr ? dr.catId : (p ? p.categoryId : '');
+    var catOpts = cats.map(function(c){
+      return '<option value="'+esc(c.id)+'" '+(selCatId===c.id?'selected':'')+'>'+esc(c.name)+'</option>';
+    }).join('');
+    var valName = dr ? dr.name : (p ? p.name : '');
+    var valSku = dr ? dr.sku : (p ? p.sku : ('SKU-'+Math.floor(100+Math.random()*899)));
+    var valBarcode = dr ? dr.barcode : (p ? (p.barcode||p.sku) : ('629'+Math.floor(100000+Math.random()*899999)));
+    var valCost = dr ? dr.cost : (p ? (p.costPrice||0) : '');
+    var valPrice = dr ? dr.price : (p ? (p.price||0) : '');
+    var valStock = dr ? dr.stock : (p ? (p.stock||0) : 0);
+    var prevInner = pendingProductPhoto ? '<img src="'+esc(pendingProductPhoto)+'" alt="Preview">' : 'No Photo';
+    var badgeLine = (isOtherBranch || reopenBranchMgrAfter) ? '<div style="font-size:11px;font-weight:700;color:var(--gold-dark);margin-top:2px">Branch: '+esc(targetBrLabel)+((targetBrInfo&&targetBrInfo.shopName)?' ('+esc(targetBrInfo.shopName)+')':'')+'</div>' : '';
+    var scanBtnText = pendingProductEditorScanNote ? esc(pendingProductEditorScanNote) : 'Scan Product Barcode / QR';
+    var scanBtnColor = pendingProductEditorScanNote ? 'color:var(--green)' : 'color:var(--navy)';
+    openModal('<div class="between"><div><div class="card-title">'+(p?'Edit Stock Item':'Add New Stock Item')+'</div>'+badgeLine+'</div><button class="btn btn-sm" onclick="pendingProductEditorDraft=null;pendingProductEditorScanNote=\'\';'+(reopenBranchMgrAfter?'openBranchManagerModal(\'list\')':'closeModal()')+'">Close</button></div>'+
+      '<div class="stack" style="margin-top:10px">'+
+        '<div class="pe-photo-box">'+
+          '<div class="pe-photo-prev '+(pendingProductPhoto?'has-img':'')+'" id="pePhotoPreview" onclick="var el=document.getElementById(\'pePhotoInput\');if(el)el.click()">'+prevInner+'</div>'+
+          '<div style="flex:1;min-width:0">'+
+            '<div style="font-size:12px;font-weight:700;color:var(--navy)">Product Photo</div>'+
+            '<div class="muted" id="pePhotoStatus" style="font-size:10.5px;margin:2px 0 6px">'+(pendingProductPhoto?'Photo ready — saved with item':'Upload image from camera or gallery')+'</div>'+
+            '<div class="row" style="gap:6px">'+
+              '<label class="btn btn-gold btn-sm" style="cursor:pointer"><span id="pePhotoUploadLabel">'+(pendingProductPhoto?'Change Photo':'Upload Photo')+'</span>'+
+                '<input id="pePhotoInput" type="file" accept="image/*" style="display:none" onchange="uploadProductPhoto(event)">'+
+              '</label>'+
+              '<button type="button" class="btn btn-sm btn-red" id="pePhotoClearBtn" style="display:'+(pendingProductPhoto?'inline-flex':'none')+'" onclick="clearProductPhoto()">Remove</button>'+
+            '</div>'+
+          '</div>'+
+        '</div>'+
+        '<div><div class="lbl">Product Name *</div><input class="field" id="peName" value="'+esc(valName)+'" placeholder="e.g., Toyobo Royal White"></div>'+
+        '<div class="grid2"><div><div class="lbl">SKU</div><input class="field mono" id="peSku" value="'+esc(valSku)+'"></div>'+
+        '<div><div class="lbl">Barcode</div><div class="scan-row" style="gap:4px"><input class="field mono" id="peBarcode" value="'+esc(valBarcode)+'" style="min-width:0;flex:1"><button type="button" class="btn btn-gold btn-sm" style="min-width:48px;min-height:48px;padding:0 10px" onclick="scanIntoProductBarcode(\''+esc(p?p.id:'')+'\',\''+esc(brId)+'\','+(reopenBranchMgrAfter?'true':'false')+')" title="Scan Barcode">'+ICONS.scan+'</button></div></div></div>'+
+        '<button type="button" class="btn btn-full" style="border:1.5px solid var(--gold);'+scanBtnColor+';font-weight:700" onclick="scanIntoProductBarcode(\''+esc(p?p.id:'')+'\',\''+esc(brId)+'\','+(reopenBranchMgrAfter?'true':'false')+')">'+ICONS.scan+' <span>'+scanBtnText+'</span></button>'+
+        '<div><div class="lbl">Category</div><select class="field" id="peCat">'+catOpts+'</select></div>'+
+        '<div class="grid3"><div><div class="lbl">Cost Price</div><input class="field mono" id="peCost" type="number" step="0.01" min="0" value="'+esc(valCost)+'"></div>'+
+        '<div><div class="lbl">Sell Price *</div><input class="field mono" id="pePrice" type="number" step="0.01" min="0" value="'+esc(valPrice)+'"></div>'+
+        '<div><div class="lbl">Qty (pcs)</div><input class="field mono" id="peStock" type="number" min="0" value="'+esc(valStock)+'"></div></div>'+
+        '<button class="btn btn-navy btn-full" onclick="saveProductFromModal(\''+esc(p?p.id:'')+'\',false,\''+esc(brId)+'\','+(reopenBranchMgrAfter?'true':'false')+')">'+(p?'Save Changes':(isOtherBranch?('Add Item to '+esc(targetBrLabel)):'Add to Stock'))+'</button>'+
+        (!isOtherBranch ? '<button class="btn btn-gold btn-full" onclick="saveProductFromModal(\''+esc(p?p.id:'')+'\',true,\''+esc(brId)+'\',false)">Save &amp; Print Bold Barcode Label</button>' : '')+
+      '</div>', false);
+  };
+  window.saveProductFromModal = function(pid, openLabelAfter, targetBranchId, reopenBranchMgrAfter){
     var name = (document.getElementById('peName').value||'').trim();
     if (!name) { toast('Enter product name'); return; }
+    var brId = targetBranchId ? cleanBranchId(targetBranchId) : activeBranchId;
+    var isOtherBranch = brId !== activeBranchId;
+    var targetDb = isOtherBranch ? loadBranchDb(brId) : db;
+    var targetBrInfo = branches.find(function(b){ return b.id === brId; });
+    var targetBrLabel = (targetBrInfo && targetBrInfo.label) || brId;
     var sku = (document.getElementById('peSku').value||'').trim() || ('SKU-'+Date.now().toString().slice(-4));
     var barcode = (document.getElementById('peBarcode').value||'').trim() || sku;
     var categoryId = (document.getElementById('peCat').value||'');
     var costPrice = Math.max(0, Number(document.getElementById('peCost').value)||0);
     var price = Math.max(0, Number(document.getElementById('pePrice').value)||0);
     var stock = Math.max(0, Math.floor(Number(document.getElementById('peStock').value)||0));
+    var imgData = safeImgSrc(pendingProductPhoto);
+    var savedId = pid;
+    if (!Array.isArray(targetDb.products)) targetDb.products = [];
     if (pid) {
-      var ex = db.products.find(function(x){ return x.id===pid; });
-      if (ex) { ex.name=name; ex.sku=sku; ex.barcode=barcode; ex.categoryId=categoryId; ex.costPrice=costPrice; ex.price=price; ex.stock=stock; }
-      toast('Updated '+name);
+      var ex = targetDb.products.find(function(x){ return x.id===pid; });
+      if (ex) { ex.name=name; ex.sku=sku; ex.barcode=barcode; ex.categoryId=categoryId; ex.costPrice=costPrice; ex.price=price; ex.stock=stock; ex.imageBase64=imgData; }
+      toast('Updated '+name+(isOtherBranch?' in '+targetBrLabel:''));
     } else {
-      var newId = 'pr-' + Date.now().toString(36) + '-' + Math.floor(Math.random()*999);
-      db.products.unshift({ id:newId, name:name, sku:sku, barcode:barcode, categoryId:categoryId, costPrice:costPrice, price:price, stock:stock });
-      toast('Added '+name+' to stock');
+      savedId = 'pr-' + Date.now().toString(36) + '-' + Math.floor(Math.random()*999);
+      targetDb.products.unshift({ id:savedId, name:name, sku:sku, barcode:barcode, categoryId:categoryId, kind:'retail', style:'', fabric:'', description:'', costPrice:costPrice, price:price, stock:stock, imageBase64:imgData });
+      toast('Added '+name+' to '+targetBrLabel);
     }
-    save(); closeModal(); render();
+    pendingProductPhoto = '';
+    pendingProductEditorDraft = null;
+    pendingProductEditorScanNote = '';
+    if (isOtherBranch) {
+      saveBranchDb(brId, targetDb);
+    } else {
+      save();
+    }
+    render();
+    if (openLabelAfter && savedId && !isOtherBranch) {
+      openStockBarcodeLabelModal(savedId, false);
+    } else if (reopenBranchMgrAfter) {
+      openBranchManagerModal('list');
+    } else {
+      closeModal();
+    }
   };
   function posCartTotals(){
     var sub = cart.reduce(function(s,c){ return s+c.price*c.qty; },0);
@@ -2748,9 +3520,10 @@
       '<div class="codes-row"><div class="qr-wrap">'+qrSvg(qrText,90)+'<div style="font-size:8.5px;color:#64748B;font-weight:700;margin-top:3px">SCAN QR</div></div>'+barcodeSvg(barText)+'</div>'+
       '<div class="slip-sign-row"><div class="slip-sign-line">Customer Signature</div><div class="slip-sign-line">Authorized Signatory</div></div>'+
       '<div style="text-align:center;font-size:10px;color:#64748B;margin-top:10px">Thank you for shopping with <strong>'+esc(db.settings.name)+'</strong></div></div>';
-    var saveBtn = s.customerPhone ? '<button type="button" class="btn btn-navy" onclick="saveCustomerContactByArgs(\''+esc(s.customerName)+'\',\''+esc(s.customerPhone)+'\',\''+esc(s.billNo)+'\')">Save Contact</button>' : '';
+    var saveBtn = s.customerPhone ? '<button type="button" class="btn btn-navy" onclick="saveCustomerContactByArgs(\''+esc(String(s.customerName||'').replace(/['"\\]/g,''))+'\',\''+esc(String(s.customerPhone||'').replace(/['"\\]/g,''))+'\',\''+esc(String(s.billNo||'').replace(/['"\\]/g,''))+'\')">Save Contact</button>' : '';
+    var posSafeTitle = String(s.billNo||'POS_Bill').replace(/['"\\]/g,'');
     openModal('<div class="no-print"><div class="between"><div class="card-title">POS Tax Invoice · '+esc(s.billNo)+'</div><button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
-      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1" onclick="printSlipNow(\''+esc(s.billNo)+'\',\'A4\')">Print / Save PDF (A4)</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(s.billNo)+'\',\'A4\')">Download Bill</button>'+saveBtn+'</div></div>'+
+      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1.2" onclick="printSlipNow(\''+esc(posSafeTitle)+'\',\'A4\')">Print / PDF (A4)</button><button type="button" class="btn" style="flex:1" onclick="openPrintableWindow(\''+esc(posSafeTitle)+'\',\'A4\')">Open Tab</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(posSafeTitle)+'\',\'A4\')">Download</button>'+saveBtn+'</div></div>'+
       '<div id="printableSlipArea">'+slipHtml+'</div>', true);
   };
   window.saveCustomerContactByArgs = function(name, phone, billNo){
@@ -2999,7 +3772,22 @@
           '</div></div>');
       });
     });
+    var capCard = '';
+    if (!lockName) {
+      var kSched = computeDeliverySchedule(1);
+      capCard = '<div class="card" style="padding:10px 12px;border:1px solid rgba(198,161,91,.5)">'+
+        '<div class="between" style="margin-bottom:6px"><strong style="font-size:12px">Daily Capacity: '+kSched.effectiveTailors+' × '+kSched.piecesPerTailor+' = '+kSched.dailyCapacity+' pcs/day</strong>'+
+        '<strong class="mono" style="font-size:11px;color:var(--green)">Next: '+kSched.date+'</strong></div>'+
+        '<div class="pill-scroll">'+kSched.upcomingDays.map(function(sl){
+          var bg = sl.isFull ? '#FEE2E2' : (sl.bookedPieces >= sl.capacity*0.7 ? '#FEF3C7' : '#ECFDF5');
+          var fg = sl.isFull ? '#B91C1C' : (sl.bookedPieces >= sl.capacity*0.7 ? '#B45309' : '#047857');
+          return '<div style="flex-shrink:0;padding:4px 8px;border-radius:8px;background:'+bg+';border:1px solid '+fg+'55;text-align:center">'+
+            '<div style="font-size:9px;font-weight:700;color:#0F172A">'+esc(sl.shortLabel)+'</div>'+
+            '<div class="mono" style="font-size:10px;font-weight:800;color:'+fg+'">'+sl.bookedPieces+'/'+sl.capacity+'</div></div>';
+        }).join('')+'</div></div>';
+    }
     return '<div class="page-head"><div><h1 class="page-title">Workshop KOT</h1><div class="page-sub">'+(lockName?'Assigned jobs only · '+esc(shortTailor(lockName)):'Live cutting specs, 16 pocket drawings &amp; piece progress')+'</div></div></div>'+
+      capCard+
       statsHtml+
       '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search ticket #, client, tailor, or scan barcode..." value="'+esc(kotSearch)+'" oninput="kotSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'kot\')">'+
       '<button type="button" class="btn btn-navy" onclick="openBarcodeScanner(\'kot\')" title="Scan KOT QR / Barcode">'+ICONS.scan+'<span>Scan</span></button></div>'+
@@ -3115,7 +3903,13 @@
         '<button class="btn btn-sm '+(t.active?'btn-green':'btn-red')+'" onclick="toggleTailor(\''+esc(t.id)+'\')">'+(t.active?'Active':'Off')+'</button></div>';
     }).join('');
 
+    var brCard = isOwnerUser()
+      ? '<div class="card stack"><div class="between"><div class="card-title">Branches &amp; Multi-Shop (Owner)</div><span class="badge b-navy">'+branches.length+' Branch'+(branches.length>1?'es':'')+'</span></div>'+
+          '<div class="muted">Active: <strong>'+esc(db.settings.branchLabel||'Main Branch')+'</strong> · '+esc(db.settings.name)+'<br>Every branch has separate orders, customers, stock, shop address &amp; backup.</div>'+
+          '<div class="grid2"><button type="button" class="btn btn-gold" onclick="openBranchManagerModal(\'list\')">Manage / Switch</button><button type="button" class="btn" onclick="exportAllBranchesJson()">Backup All Branches</button></div></div>'
+      : '';
     return '<div class="page-head"><div><h1 class="page-title">Settings</h1><div class="page-sub">Shop logo, users, permissions &amp; cloud backup</div></div></div>'+
+      brCard+
       '<div class="card stack">'+
         '<div class="card-title">Shop Logo (Android, PDF &amp; HTML Sync)</div>'+
         '<div class="row-nowrap" style="gap:12px">'+
@@ -3132,13 +3926,30 @@
         '<button class="btn btn-navy" onclick="lockScreen()">Lock Screen / Switch User</button></div>'+
       '<div class="card"><div class="between"><div class="card-title">Users &amp; Roles</div><button class="btn btn-sm btn-gold" onclick="addStaffPrompt()">+ User</button></div>'+
         '<div class="muted" style="margin-top:4px">Owner/Manager: Full + Financials &amp; Tailor Wages · Shop Staff: Entry only · Tailor: Assigned KOT only</div>'+staffRows+'</div>'+
+      (function(){
+        var cp = computeDeliverySchedule(1);
+        var actLbl = cp.activeTailors>0 ? cp.activeTailors+' active' : '0 active (min 1 slot)';
+        return '<div class="card stack"><div class="card-title">Auto Delivery &amp; Tailor Capacity</div>'+
+          '<div class="muted">Orders start '+cp.leadDays+' day(s) ahead and automatically move to the next date once daily capacity is full.</div>'+
+          '<div class="between"><div><strong>Pieces per Tailor / Day</strong><div class="muted">Default: 5 pcs per active tailor</div></div>'+
+            '<div class="row" style="gap:6px"><button type="button" class="btn btn-sm" onclick="stepPiecesPerTailor(-1)">−</button><strong class="mono">'+cp.piecesPerTailor+'</strong><button type="button" class="btn btn-sm" onclick="stepPiecesPerTailor(1)">+</button></div></div>'+
+          '<div class="between"><div><strong>Starting Lead Days</strong><div class="muted">Default: 7 days (1 week from order date)</div></div>'+
+            '<div class="row" style="gap:6px"><button type="button" class="btn btn-sm" onclick="stepLeadDays(-1)">−</button><strong class="mono">'+cp.leadDays+'d</strong><button type="button" class="btn btn-sm" onclick="stepLeadDays(1)">+</button></div></div>'+
+          '<div style="padding:8px 10px;border-radius:10px;background:#ECFDF5;border:1px solid #6EE7B7;color:#047857;font-size:11.5px;font-weight:700">'+actLbl+' × '+cp.piecesPerTailor+' pcs = '+cp.dailyCapacity+' pcs/day max · Next free: '+cp.date+' ('+cp.bookedOnDate+'/'+cp.dailyCapacity+')</div></div>';
+      })()+
       '<div class="card"><div class="between"><div class="card-title">Master Tailors</div><button class="btn btn-sm" onclick="addTailorPrompt()">+ Add</button></div>'+tailorRows+'</div>'+
       '<div class="card stack"><div class="card-title">Shop Profile</div>'+
         '<input class="field" id="sName" value="'+esc(db.settings.name)+'" placeholder="Shop Name">'+
         '<div class="grid2"><input class="field" id="sTrn" value="'+esc(db.settings.trn)+'" placeholder="UAE TRN"><input class="field" id="sPhone" value="'+esc(db.settings.phone)+'" placeholder="Phone"></div>'+
         '<textarea class="field" id="sAddr" rows="2">'+esc(db.settings.address)+'</textarea>'+
         '<button class="btn btn-gold" onclick="saveProfile()">Save Shop Profile</button></div>'+
-      '<div class="card stack"><div class="card-title">Backup</div><div class="grid2"><button class="btn" onclick="downloadJsonBackup()">Export JSON</button><button class="btn btn-red" onclick="resetDemo()">Reset Demo</button></div></div>';
+      '<div class="card stack"><div class="card-title">Backup</div><div class="grid2"><button class="btn" onclick="downloadJsonBackup()">Export JSON</button><button class="btn btn-red" onclick="resetDemo()">Reset Demo</button></div></div>'+
+      '<div class="card stack" style="background:#0F172A;border:1.2px solid #C5A059;color:#FFFFFF">'+
+        '<div class="between"><span style="font-size:10px;font-weight:800;color:#E7CFA0;letter-spacing:.8px">APP INFO</span><span class="badge b-gold mono">v1.0</span></div>'+
+        '<div style="font-size:16px;font-weight:800;color:#FFFFFF">MY STYLE Gents Garments</div>'+
+        '<div style="font-size:11.5px;color:#CBD5E1">Bespoke Tailoring, POS, Multi-Branch &amp; Cloud Sync Suite</div>'+
+        '<div style="margin-top:4px;padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(197,160,89,.45);font-size:13px;font-weight:800;color:#E7CFA0">App Developed by Mubarak</div>'+
+      '</div>';
   }
   window.uploadLogoFile = function(ev){
     var f = ev.target.files && ev.target.files[0]; if(!f) return;
@@ -3177,7 +3988,408 @@
     save(); toast('User created'); render();
   };
   window.delStaff = function(id){ db.staff=db.staff.filter(function(s){ return s.id!==id; }); save(); render(); };
-  window.resetDemo = function(){ if(!confirm('Reset all local data to demo?')) return; db=makeDemoSeed(); save(); render(); toast('Reset complete'); };
+  window.resetDemo = function(){
+    if (!confirm(activeBranchId==='main' ? 'Reset Main Branch to demo data?' : 'Clear all orders, stock & expenses in this branch?')) return;
+    if (activeBranchId === 'main') { db = makeDemoSeed(); }
+    else {
+      var br = branches.find(function(b){ return b.id===activeBranchId; });
+      db = makeEmptyBranchSeed(activeBranchId, (br&&br.label)||activeBranchId, (br&&br.shopName)||'Branch', (br&&br.address)||'', (br&&br.phone)||'', (br&&br.trn)||'', (br&&br.webhookUrl)||DEFAULT_WEBHOOK);
+    }
+    save(); render(); toast('Reset complete');
+  };
+
+  // ============== MULTI-BRANCH MANAGER (OWNER SINGLE-APP ACCESS, ZERO DATA MIXING) ==============
+  function computeBranchSummaries(){
+    saveBranchDb(activeBranchId, db);
+    return branches.map(function(br){
+      var d = (br.id === activeBranchId) ? db : loadBranchDb(br.id);
+      var activeOrds = (d.orders||[]).filter(function(o){ return String(o.status||'').toLowerCase() !== 'cancelled'; });
+      var validSales = (d.retailSales||[]).filter(function(s){ var st = String(s.status||'').toLowerCase(); return st !== 'cancelled' && st !== 'refunded'; });
+      var bespokeRev = activeOrds.reduce(function(s,o){ return s + (Number(o.totalAmount)||0); }, 0);
+      var retailRev = validSales.reduce(function(s,r){ return s + (Number(r.totalAmount)||0); }, 0);
+      var collected = activeOrds.reduce(function(s,o){ return s + (Number(o.advancePaid)||0) + (Number(o.balancePaid)||0); }, 0) + retailRev;
+      var due = activeOrds.reduce(function(s,o){ return s + Math.max(0, (Number(o.totalAmount)||0) - (Number(o.advancePaid)||0) - (Number(o.balancePaid)||0)); }, 0);
+      var stockPcs = (d.products||[]).reduce(function(s,p){ return s + (Number(p.stock)||0); }, 0);
+      var stockCost = (d.products||[]).reduce(function(s,p){ return s + (Number(p.costPrice)||0)*(Number(p.stock)||0); }, 0);
+      var stockSell = (d.products||[]).reduce(function(s,p){ return s + (Number(p.price)||0)*(Number(p.stock)||0); }, 0);
+      var expTot = (d.expenses||[]).reduce(function(s,e){ return s + (Number(e.amount)||0); }, 0);
+      return {
+        branch: br, orderCount: (d.orders||[]).length, productCount: (d.products||[]).length,
+        stockPcs: stockPcs, stockCost: stockCost, stockSell: stockSell,
+        totalRev: bespokeRev + retailRev, collected: collected, due: due, expenses: expTot
+      };
+    });
+  }
+
+  window.switchBranch = function(brId){
+    var target = branches.find(function(b){ return b.id === brId; });
+    if (!target || brId === activeBranchId) { closeModal(); return; }
+    clearTimeout(autoSyncTimer);
+    save(true);
+    activeBranchId = target.id;
+    setActiveBranchKey(activeBranchId);
+    db = loadBranchDb(activeBranchId);
+    cart = []; posDiscountValue = 0; posSearch = ''; stockSearch = ''; orderSearch = ''; clientSearch = ''; kotSearch = '';
+    draft = newDraft();
+    applyTheme();
+    closeModal();
+    render();
+    toast('Switched to ' + target.label + ' (' + target.shopName + ')');
+  };
+
+  window.openBranchManagerModal = function(mode, editId){
+    if (!isOwnerUser()) { toast('Owner access required to switch branches.'); return; }
+    var m = mode || 'list';
+    var sums = computeBranchSummaries();
+
+    if (m === 'create' || m === 'edit') {
+      var ed = (m === 'edit' && editId) ? branches.find(function(b){ return b.id === editId; }) : null;
+      openModal('<div class="between"><div class="card-title">'+(ed?'Edit Branch':'Add New Branch')+'</div><button type="button" class="btn btn-sm" onclick="openBranchManagerModal(\'list\')">Back</button></div>'+
+        (!ed ? '<div style="margin-top:8px;padding:9px 11px;border-radius:10px;background:var(--green-soft);color:var(--green);font-size:11.5px;font-weight:600">Fresh Empty Branch: Starts with 0 orders, 0 customers, and 0 stock. Nothing mixes from other branches.</div>' : '')+
+        '<div class="stack" style="margin-top:10px">'+
+          '<div><div class="lbl">Branch Label * (e.g., Dubai Branch)</div><input class="field" id="brLabel" value="'+esc(ed?ed.label:'')+'" placeholder="Dubai Branch"></div>'+
+          '<div><div class="lbl">Shop Name on Bills *</div><input class="field" id="brShopName" value="'+esc(ed?ed.shopName:'')+'" placeholder="MY STYLE Gents Garments - Dubai"></div>'+
+          '<div><div class="lbl">Branch Address</div><textarea class="field" id="brAddress" rows="2" placeholder="Shop No, Street, City, UAE">'+esc(ed?ed.address:'')+'</textarea></div>'+
+          '<div class="grid2"><div><div class="lbl">Phone</div><input class="field" id="brPhone" value="'+esc(ed?ed.phone:'')+'" placeholder="050 xxx xxxx"></div>'+
+          '<div><div class="lbl">TRN (Optional)</div><input class="field" id="brTrn" value="'+esc(ed?ed.trn:'')+'" placeholder="TRN"></div></div>'+
+          '<div><div class="lbl">Google Sheet URL (leave blank to share main sheet safely per branch tab)</div><input class="field mono" id="brWebhook" value="'+esc(ed?(ed.webhookUrl||''):'')+'" placeholder="https://script.google.com/macros/s/.../exec"></div>'+
+          '<button type="button" class="btn btn-navy btn-full" onclick="saveBranchForm(\''+esc(ed?ed.id:'')+'\')">'+(ed?'Save Branch':'Create Empty Branch')+'</button>'+
+        '</div>', false);
+      return;
+    }
+
+    var tabBtns = '<div class="row" style="margin-top:8px;gap:6px">'+
+      '<button type="button" class="pill '+(m==='list'?'active':'')+'" style="flex:1" onclick="openBranchManagerModal(\'list\')">Branches ('+branches.length+')</button>'+
+      '<button type="button" class="pill '+(m==='totals'?'active':'')+'" style="flex:1" onclick="openBranchManagerModal(\'totals\')">All Branches Totals</button>'+
+    '</div>';
+
+    if (m === 'totals') {
+      var gRev=0, gCol=0, gDue=0, gExp=0, gSCost=0, gSSell=0, gOrds=0, gPcs=0;
+      sums.forEach(function(x){ gRev+=x.totalRev; gCol+=x.collected; gDue+=x.due; gExp+=x.expenses; gSCost+=x.stockCost; gSSell+=x.stockSell; gOrds+=x.orderCount; gPcs+=x.stockPcs; });
+      var rowsHtml = sums.map(function(x){
+        return '<div class="br-card">'+
+          '<div class="between"><strong>'+esc(x.branch.label)+' · '+esc(x.branch.shopName)+'</strong><span class="badge b-navy mono">'+x.orderCount+' orders</span></div>'+
+          '<div class="stack" style="margin-top:6px;gap:4px;font-size:12px">'+
+            '<div class="between"><span>Revenue</span><strong class="mono">'+fmtHtml(x.totalRev)+'</strong></div>'+
+            '<div class="between"><span>Collected / Due</span><span class="mono"><strong style="color:var(--green)">'+fmtHtml(x.collected)+'</strong> / <strong style="color:var(--red)">'+fmtHtml(x.due)+'</strong></span></div>'+
+            '<div class="between"><span>Stock ('+x.stockPcs+' pcs)</span><strong class="mono" style="color:var(--gold-dark)">'+fmtHtml(x.stockSell)+'</strong></div>'+
+          '</div></div>';
+      }).join('');
+      openModal('<div class="between"><div class="card-title">All Branches Overview</div><button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+tabBtns+
+        '<div class="br-sum-dark" style="margin-top:10px">'+
+          '<div style="font-size:10px;font-weight:800;color:#E7CFA0;letter-spacing:.6px">GRAND TOTAL · ALL '+branches.length+' BRANCHES</div>'+
+          '<div class="grid2" style="margin-top:8px"><div><div style="font-size:9px;color:#94A3B8;font-weight:700">TOTAL REVENUE</div><div class="mono" style="font-size:15px;font-weight:800">'+fmtHtml(gRev)+'</div></div>'+
+          '<div><div style="font-size:9px;color:#94A3B8;font-weight:700">COLLECTED</div><div class="mono" style="font-size:15px;font-weight:800;color:#6EE7B7">'+fmtHtml(gCol)+'</div></div></div>'+
+          '<div class="grid2" style="margin-top:6px"><div><div style="font-size:9px;color:#94A3B8;font-weight:700">PENDING DUE</div><div class="mono" style="font-size:13.5px;font-weight:700;color:#FCA5A5">'+fmtHtml(gDue)+'</div></div>'+
+          '<div><div style="font-size:9px;color:#94A3B8;font-weight:700">EXPENSES</div><div class="mono" style="font-size:13.5px;font-weight:700;color:#E7CFA0">'+fmtHtml(gExp)+'</div></div></div>'+
+          '<div class="grid2" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.14)"><div><div style="font-size:9px;color:#94A3B8;font-weight:700">STOCK COST ('+gPcs+' pcs)</div><div class="mono" style="font-size:12.5px;font-weight:700">'+fmtHtml(gSCost)+'</div></div>'+
+          '<div><div style="font-size:9px;color:#94A3B8;font-weight:700">STOCK SELL VALUE</div><div class="mono" style="font-size:12.5px;font-weight:700;color:#E7CFA0">'+fmtHtml(gSSell)+'</div></div></div>'+
+          '<div style="font-size:10.5px;color:#CBD5E1;margin-top:6px">'+gOrds+' total order(s) across all branches</div>'+
+        '</div>'+rowsHtml+
+        '<button type="button" class="btn btn-full" style="margin-top:10px" onclick="exportAllBranchesJson()">Export All Branches Backup (.json)</button>', false);
+      return;
+    }
+
+    var cardsHtml = sums.map(function(x){
+      var br = x.branch;
+      var isAct = br.id === activeBranchId;
+      return '<div class="br-card '+(isAct?'active':'')+'">'+
+        '<div class="between" style="align-items:flex-start">'+
+          '<div style="flex:1;min-width:0"><div class="row" style="gap:6px"><strong style="font-size:14.5px">'+esc(br.label)+'</strong>'+(isAct?'<span class="badge b-green">ACTIVE</span>':'')+'</div>'+
+          '<div style="font-size:12px;font-weight:700;color:var(--gold-dark)">'+esc(br.shopName)+'</div>'+
+          (br.address?'<div class="muted" style="font-size:10.5px">'+esc(br.address)+'</div>':'')+
+          (br.phone?'<div class="muted mono" style="font-size:10.5px">'+esc(br.phone)+'</div>':'')+
+        '</div></div>'+
+        '<div class="grid3" style="margin-top:8px;font-size:11px">'+
+          '<div><span class="muted" style="font-size:9px;display:block">ORDERS</span><strong class="mono">'+x.orderCount+'</strong></div>'+
+          '<div><span class="muted" style="font-size:9px;display:block">STOCK</span><strong class="mono">'+x.productCount+' ('+x.stockPcs+')</strong></div>'+
+          '<div><span class="muted" style="font-size:9px;display:block">SALES</span><strong class="mono">'+fmt0Html(x.totalRev)+'</strong></div>'+
+        '</div>'+
+        '<div class="row" style="margin-top:8px;gap:6px">'+
+          (isAct ? '<span class="btn btn-sm btn-green" style="flex:1;cursor:default">Currently Open</span>' : '<button type="button" class="btn btn-sm btn-navy" style="flex:1" onclick="switchBranch(\''+esc(br.id)+'\')">Open Branch</button>')+
+          '<button type="button" class="btn btn-sm" onclick="openBranchManagerModal(\'edit\',\''+esc(br.id)+'\')">Edit</button>'+
+          (br.id!=='main'&&branches.length>1 ? '<button type="button" class="btn btn-sm btn-red" onclick="deleteBranch(\''+esc(br.id)+'\')">Delete</button>' : '')+
+        '</div>'+
+        '<button type="button" class="btn btn-sm btn-gold btn-full" style="margin-top:6px" onclick="openProductEditorModal(\'\',\''+esc(br.id)+'\',true)">+ Add Item to '+esc(br.label)+'</button>'+
+        '</div>';
+    }).join('');
+
+    openModal('<div class="between"><div class="card-title">Branches &amp; Multi-Shop</div><button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+tabBtns+
+      '<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FAF8F3;border:1px solid #D9D1C0;color:#475569;font-size:11px">Each branch keeps completely separate orders, customers, stock, shop name, address, logo &amp; Google Sheet backup. Saved permanently in browser storage + IndexedDB.</div>'+
+      cardsHtml+
+      '<div class="grid2" style="margin-top:10px">'+
+        '<button type="button" class="btn btn-navy" onclick="openBranchManagerModal(\'create\')">+ Add New Branch</button>'+
+        '<button type="button" class="btn" onclick="exportAllBranchesStockCsv()">Items Sheet (.csv)</button>'+
+      '</div>'+
+      '<div class="grid2" style="margin-top:6px">'+
+        '<button type="button" class="btn" onclick="exportAllBranchesJson()">Backup All (.json)</button>'+
+        '<label class="btn" style="cursor:pointer">Restore All (.json)<input type="file" accept=".json,application/json,text/plain" style="display:none" onchange="importAllBranchesJsonFile(event)"></label>'+
+      '</div>', false);
+  };
+
+  window.saveBranchForm = function(editId){
+    var label = (document.getElementById('brLabel').value||'').trim();
+    if (!label) { toast('Enter branch label'); return; }
+    var shopName = (document.getElementById('brShopName').value||'').trim() || label;
+    var address = (document.getElementById('brAddress').value||'').trim();
+    var phone = (document.getElementById('brPhone').value||'').trim();
+    var trn = (document.getElementById('brTrn').value||'').trim();
+    var webhookUrl = (document.getElementById('brWebhook').value||'').trim() || DEFAULT_WEBHOOK;
+    if (editId) {
+      var ex = branches.find(function(b){ return b.id === editId; });
+      if (ex) { ex.label=label; ex.shopName=shopName; ex.address=address; ex.phone=phone; ex.trn=trn; ex.webhookUrl=webhookUrl; }
+      saveBranchesRegistry();
+      if (editId === activeBranchId) {
+        db.settings.branchLabel=label; db.settings.name=shopName; db.settings.address=address; db.settings.phone=phone; db.settings.trn=trn; db.settings.webhookUrl=webhookUrl;
+        save(true);
+      } else {
+        var other = loadBranchDb(editId);
+        other.settings.branchLabel=label; other.settings.name=shopName; other.settings.address=address; other.settings.phone=phone; other.settings.trn=trn; other.settings.webhookUrl=webhookUrl;
+        saveBranchDb(editId, other);
+      }
+      render(); toast('Updated ' + label); openBranchManagerModal('list');
+    } else {
+      clearTimeout(autoSyncTimer);
+      save(true);
+      var curOwner = (db.staff||[]).find(function(s){ return String(s.role||'').toLowerCase()==='owner'; });
+      var newId = 'br_' + Date.now().toString(36) + Math.floor(Math.random()*99);
+      var newInfo = { id:newId, label:label, shopName:shopName, address:address, phone:phone, trn:trn, webhookUrl:webhookUrl, createdAtIso:new Date().toISOString() };
+      var newDb = makeEmptyBranchSeed(newId, label, shopName, address, phone, trn, webhookUrl, curOwner?curOwner.name:'Owner', curOwner?curOwner.pin:'1234');
+      branches.push(newInfo);
+      saveBranchesRegistry();
+      saveBranchDb(newId, newDb);
+      activeBranchId = newId;
+      setActiveBranchKey(activeBranchId);
+      db = newDb;
+      cart = []; posDiscountValue = 0; draft = newDraft();
+      applyTheme(); closeModal(); render();
+      toast('Created clean empty branch: ' + label);
+    }
+  };
+
+  window.deleteBranch = function(brId){
+    if (brId === 'main') { toast('Main branch cannot be deleted'); return; }
+    if (branches.length <= 1) { toast('At least one branch required'); return; }
+    if (!confirm('Delete this branch and its local data?')) return;
+    branches = branches.filter(function(b){ return b.id !== brId; });
+    saveBranchesRegistry();
+    delete branchDbCache[cleanBranchId(brId)];
+    try { localStorage.removeItem(branchStorageKey(brId)); } catch (e) {}
+    idbDel(branchStorageKey(brId));
+    if (activeBranchId === brId) {
+      activeBranchId = branches[0].id;
+      setActiveBranchKey(activeBranchId);
+      db = loadBranchDb(activeBranchId);
+    }
+    render(); toast('Branch deleted'); openBranchManagerModal('list');
+  };
+
+  window.exportAllBranchesJson = function(){
+    saveBranchDb(activeBranchId, db);
+    var dataByBranch = {};
+    branches.forEach(function(b){ dataByBranch[b.id] = (b.id===activeBranchId) ? db : loadBranchDb(b.id); });
+    var bundle = { format:'mystyle_multi_branch_v1', exportedAt:new Date().toISOString(), branches:branches, dataByBranch:dataByBranch };
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2)], { type:'application/json' }));
+    a.download = 'MY_STYLE_All_Branches_Backup_' + today() + '.json';
+    a.click();
+    toast('All branches backup downloaded!');
+  };
+
+  window.importAllBranchesJsonText = function(rawText){
+    try {
+      var parsed = JSON.parse(rawText);
+      if (parsed && parsed.format === 'mystyle_multi_branch_v1' && Array.isArray(parsed.branches) && parsed.branches.length && parsed.dataByBranch) {
+        clearTimeout(autoSyncTimer);
+        branches = parsed.branches.filter(function(b){ return b && b.id; });
+        if (!branches.length) return { ok:false, msg:'No branches in backup file' };
+        branches.forEach(function(b){
+          var rawD = parsed.dataByBranch[b.id];
+          if (!rawD) return;
+          var factory = b.id==='main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(b.id, b.label, b.shopName, b.address, b.phone, b.trn, b.webhookUrl||DEFAULT_WEBHOOK); };
+          var norm = normalizeLoadedDb(rawD, factory, b.id, b.label);
+          saveBranchDb(b.id, norm);
+        });
+        saveBranchesRegistry();
+        if (!branches.some(function(b){ return b.id === activeBranchId; })) activeBranchId = branches[0].id;
+        setActiveBranchKey(activeBranchId);
+        db = loadBranchDb(activeBranchId);
+        render();
+        return { ok:true, count:branches.length };
+      } else if (parsed && parsed.settings) {
+        var normMain = normalizeLoadedDb(parsed, makeDemoSeed, 'main', parsed.settings.branchLabel || 'Main Branch');
+        saveBranchDb('main', normMain);
+        if (activeBranchId === 'main') db = normMain;
+        render();
+        return { ok:true, count:1 };
+      }
+      return { ok:false, msg:'Unrecognized backup format' };
+    } catch (e) {
+      return { ok:false, msg:'Invalid JSON backup file' };
+    }
+  };
+  window.importAllBranchesJsonFile = function(ev){
+    var f = ev && ev.target && ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var res = window.importAllBranchesJsonText(String(rd.result||''));
+      if (res.ok) { toast('Restored '+res.count+' branch(es) permanently!'); openBranchManagerModal('list'); }
+      else toast(res.msg || 'Restore failed');
+    };
+    rd.readAsText(f);
+    ev.target.value = '';
+  };
+
+  function csvEscape(v){
+    var s = String(v===undefined||v===null?'':v).replace(/\r|\n/g,' ');
+    return (s.indexOf(',')>=0 || s.indexOf('"')>=0 || s.indexOf('\t')>=0) ? ('"'+s.replace(/"/g,'""')+'"') : s;
+  }
+  function csvNum(v){
+    var n = Number(v)||0;
+    return Math.abs(n % 1) < 1e-9 ? String(Math.round(n)) : n.toFixed(2);
+  }
+  function productToCsvRow(p, catName){
+    var cost = Number(p.costPrice)||0, price = Number(p.price)||0, stock = Math.max(0, Math.floor(Number(p.stock)||0));
+    var tCost = cost * stock, tSell = price * stock;
+    return [p.sku||'', p.barcode||p.sku||'', p.name||'', catName||'Retail', p.kind||'retail', p.style||'', p.fabric||'', csvNum(cost), csvNum(price), String(stock), csvNum(tCost), csvNum(tSell), csvNum(tSell-tCost), p.description||''];
+  }
+  function downloadCsvFile(filename, csvText){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csvText], { type:'text/csv;charset=utf-8' }));
+    a.download = filename;
+    a.click();
+  }
+  window.buildStockCsvString = function(targetDb){
+    var d = targetDb || db;
+    var headers = ['SKU','Barcode','Name','Category','Kind','Style','Fabric','Cost Price','Sell Price','Stock Qty','Total Cost','Total Sell','Est Profit','Description'];
+    var lines = ['\uFEFF' + headers.map(csvEscape).join(',')];
+    (d.products||[]).forEach(function(p){
+      var cat = (d.categories||[]).find(function(c){ return c.id===p.categoryId; });
+      lines.push(productToCsvRow(p, cat&&cat.name).map(csvEscape).join(','));
+    });
+    return lines.join('\r\n') + '\r\n';
+  };
+  window.exportStockCsv = function(){
+    var safeBr = String(db.settings.branchLabel||'branch').replace(/[^A-Za-z0-9_-]/g,'_');
+    downloadCsvFile('MY_STYLE_Stock_'+safeBr+'_'+today()+'.csv', window.buildStockCsvString(db));
+    toast('Stock sheet (.csv) exported!');
+  };
+  window.buildAllBranchesStockCsvString = function(){
+    var headers = ['Branch ID','Branch Name','SKU','Barcode','Name','Category','Kind','Style','Fabric','Cost Price','Sell Price','Stock Qty','Total Cost','Total Sell','Est Profit','Description'];
+    var lines = ['\uFEFF' + headers.map(csvEscape).join(',')];
+    branches.forEach(function(br){
+      var d = br.id===activeBranchId ? db : loadBranchDb(br.id);
+      (d.products||[]).forEach(function(p){
+        var cat = (d.categories||[]).find(function(c){ return c.id===p.categoryId; });
+        lines.push([br.id, br.label].concat(productToCsvRow(p, cat&&cat.name)).map(csvEscape).join(','));
+      });
+    });
+    return lines.join('\r\n') + '\r\n';
+  };
+  window.exportAllBranchesStockCsv = function(){
+    downloadCsvFile('MY_STYLE_All_Branches_Items_'+today()+'.csv', window.buildAllBranchesStockCsvString());
+    toast('All branches items sheet (.csv) exported!');
+  };
+  window.downloadStockCsvTemplate = function(){
+    var headers = ['SKU','Barcode','Name','Category','Kind','Style','Fabric','Cost Price','Sell Price','Stock Qty','Total Cost','Total Sell','Est Profit','Description'];
+    var rows = [
+      headers,
+      ['FAB-001','629100001001','Toyobo Royal White (3.5m)','Fabrics','fabric','Arabic','Japanese Toyobo','95','185','12','1140','2220','1080','Premium white cotton-touch fabric'],
+      ['ACC-002','629100002002','Emirati Tarboosh Set','Accessories','retail','','','18','45','20','360','900','540','Handcrafted tassel set']
+    ];
+    downloadCsvFile('MY_STYLE_Stock_Template.csv', '\uFEFF' + rows.map(function(r){ return r.map(csvEscape).join(','); }).join('\r\n') + '\r\n');
+    toast('Stock CSV template downloaded!');
+  };
+  function parseCsvMatrix(text){
+    var clean = String(text||'').replace(/^\uFEFF/,'');
+    var rows = [], row = [], field = '', inQ = false;
+    for (var i=0;i<clean.length;i++){
+      var ch = clean[i];
+      if (inQ){
+        if (ch==='"'){
+          if (clean[i+1]==='"'){ field+='"'; i++; }
+          else inQ = false;
+        } else field += ch;
+      } else {
+        if (ch==='"') inQ = true;
+        else if (ch===','){ row.push(field); field=''; }
+        else if (ch==='\r'){ if(clean[i+1]==='\n') i++; row.push(field); field=''; rows.push(row); row=[]; }
+        else if (ch==='\n'){ row.push(field); field=''; rows.push(row); row=[]; }
+        else field += ch;
+      }
+    }
+    if (field.length || row.length){ row.push(field); rows.push(row); }
+    return rows;
+  }
+  window.importStockCsvText = function(csvText){
+    var rows = parseCsvMatrix(csvText);
+    if (rows.length < 2) return { added:0, updated:0, createdCats:0 };
+    var idx = {};
+    rows[0].forEach(function(h,i){
+      var k = String(h||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'');
+      if (k && idx[k]===undefined) idx[k]=i;
+    });
+    var getCol = function(r, aliases){
+      for (var a=0;a<aliases.length;a++){
+        var ci = idx[aliases[a]];
+        if (ci!==undefined && ci<r.length) return String(r[ci]||'').trim();
+      }
+      return '';
+    };
+    var palette = ['#0F172A','#C5A059','#1E3A5F','#15803D','#7C2D12','#475569'];
+    if (!Array.isArray(db.categories)) db.categories = [];
+    if (!Array.isArray(db.products)) db.products = [];
+    var added = 0, updated = 0, createdCats = 0;
+    for (var i=1;i<rows.length;i++){
+      var r = rows[i];
+      if (!r || !r.some(function(c){ return String(c||'').trim().length>0; })) continue;
+      var name = getCol(r,['name','itemname','productname','item','product']);
+      if (!name) continue;
+      var sku = getCol(r,['sku','itemcode','code']);
+      var barcode = getCol(r,['barcode','ean','upc']);
+      var catName = getCol(r,['category','cat','group']) || 'Retail';
+      var kind = (getCol(r,['kind','type']) || 'retail').toLowerCase();
+      var style = getCol(r,['style']);
+      var fabric = getCol(r,['fabric']);
+      var cost = Math.max(0, Number(getCol(r,['costprice','cost','unitcost','buyingprice']).replace(/,/g,''))||0);
+      var sell = Math.max(0, Number(getCol(r,['sellprice','price','sellingprice','unitprice','rate']).replace(/,/g,''))||0);
+      var stock = Math.max(0, Math.floor(Number(getCol(r,['stockqty','stock','qty','quantity','pcs']).replace(/,/g,''))||0));
+      var desc = getCol(r,['description','desc','notes','note']);
+      var cat = db.categories.find(function(c){ return String(c.name||'').toLowerCase()===catName.toLowerCase(); });
+      if (!cat){
+        cat = { id:'cat-'+Date.now().toString(36)+'-'+createdCats, name:catName, colorHex:palette[db.categories.length % palette.length] };
+        db.categories.push(cat); createdCats++;
+      }
+      var ex = db.products.find(function(p){
+        return (sku && String(p.sku||'').toLowerCase()===sku.toLowerCase()) || (barcode && String(p.barcode||'').toLowerCase()===barcode.toLowerCase());
+      });
+      if (ex){
+        ex.name=name; if(sku) ex.sku=sku; if(barcode) ex.barcode=barcode;
+        ex.categoryId=cat.id; ex.kind=kind||ex.kind; if(style) ex.style=style; if(fabric) ex.fabric=fabric;
+        ex.costPrice=cost; ex.price=sell; ex.stock=stock; if(desc) ex.description=desc;
+        updated++;
+      } else {
+        var fSku = sku || ('SKU-'+Math.floor(100+Math.random()*899)+'-'+i);
+        db.products.unshift({ id:'pr-'+Date.now().toString(36)+'-'+i, sku:fSku, barcode:barcode||fSku, name:name, categoryId:cat.id, kind:kind, style:style, fabric:fabric, costPrice:cost, price:sell, stock:stock, description:desc, imageBase64:'' });
+        added++;
+      }
+    }
+    if (added>0 || updated>0){ save(); render(); }
+    return { added:added, updated:updated, createdCats:createdCats };
+  };
+  window.importStockCsvFile = function(ev){
+    var f = ev && ev.target && ev.target.files && ev.target.files[0];
+    if (!f) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      var res = window.importStockCsvText(String(rd.result||''));
+      if (!res.added && !res.updated) toast('No valid item rows found in CSV sheet.');
+      else toast('Sheet imported: '+res.added+' added, '+res.updated+' updated'+(res.createdCats?', '+res.createdCats+' new cat':''));
+    };
+    rd.readAsText(f);
+    ev.target.value = '';
+  };
 
   // ============== 3-IN-1 PRINT SLIP MODAL (PROFESSIONAL A4 INVOICE + DELIVERY + TAILOR KOT A3) ==============
   window.openSlipModal = function(oid, tab){
@@ -3284,20 +4496,26 @@
     var tabBtns = [['all','All 3'],['inv','Invoice A4'],['del','Delivery A4'],['kot','Tailor A3']].map(function(p){
       return '<button type="button" class="pill '+(mode===p[0]?'active':'')+'" onclick="openSlipModal(\''+esc(o.id)+'\',\''+p[0]+'\')">'+p[1]+'</button>';
     }).join('');
+    var invSafeTitle = String(o.invoiceNo||'Bill').replace(/['"\\]/g,'');
     openModal('<div class="no-print"><div class="between"><div class="card-title">3-in-1 Print · '+esc(o.invoiceNo)+'</div><button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
       '<div class="pill-scroll" style="margin-top:8px">'+tabBtns+'</div>'+
-      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1" onclick="printSlipNow(\''+esc(o.invoiceNo)+'\',\''+paperSize+'\')">Print / Save PDF ('+paperSize+')</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(o.invoiceNo)+'\',\''+paperSize+'\')">Download Bill</button><button type="button" class="btn btn-navy" onclick="saveOrderContact(\''+esc(o.id)+'\')" title="Save as Name [Last Bill #]">Save Contact</button></div></div>'+
+      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1.25" onclick="printSlipNow(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">Print / PDF ('+paperSize+')</button><button type="button" class="btn" style="flex:1" onclick="openPrintableWindow(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">Open Tab</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">Download</button><button type="button" class="btn btn-navy" onclick="saveOrderContact(\''+esc(o.id)+'\')" title="Save as Name [Last Bill #]">Contact</button></div></div>'+
       '<div id="printableSlipArea">'+(mode==='inv'?invHtml:(mode==='del'?delHtml:(mode==='kot'?kotHtml:(invHtml+delHtml+kotHtml))))+'</div>', true);
   };
 
   function buildPrintableDoc(title, innerHtml, paperSize){
-    var pSize = (String(paperSize||'A4').toUpperCase()==='A3') ? 'A3 portrait' : 'A4 portrait';
+    var ps = String(paperSize||'A4').toUpperCase();
+    var pageRule = '@page{size:A4 portrait;margin:10mm}';
+    var isThermal = false;
+    if (ps==='A3') pageRule = '@page{size:A3 portrait;margin:10mm}';
+    else if (ps==='50X30') { pageRule = '@page{size:50mm 30mm;margin:0}'; isThermal = true; }
+    else if (ps==='58MM') { pageRule = '@page{size:58mm 40mm;margin:0}'; isThermal = true; }
     return '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
       '<title>'+esc(db.settings.name+' — '+(title||'Bill'))+'</title>'+
       '<style>'+
-      '@page{size:'+pSize+';margin:10mm}'+
+      pageRule+
       '*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-      'body{margin:0;padding:12px;background:#fff;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12.5px;line-height:1.42}'+
+      'body{margin:0;padding:'+(isThermal?'0':'12px')+';background:#fff;color:#0F172A;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:12.5px;line-height:1.42}'+
       '.aed-sym{display:inline-block;width:0.95em;height:0.95em;vertical-align:-0.12em;margin-right:0.14em;flex-shrink:0}'+
       '.amt{display:inline-flex;align-items:center;white-space:nowrap;font-variant-numeric:tabular-nums}'+
       '.slip{background:#fff;color:#0F172A;border:1.5px solid #0F172A;border-radius:12px;padding:18px;margin-bottom:14px;break-inside:avoid;page-break-inside:avoid;page-break-after:always}'+
@@ -3348,8 +4566,12 @@
       '.kot-extra{font-size:10.5px;color:#64748B;margin-top:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}'+
       '.slip-sign-line{border-top:1px solid #64748B;padding-top:5px;margin-top:26px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}'+
       '.codes-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:14px;padding-top:12px;border-top:1.2px dashed #CBD5E1;flex-wrap:wrap}'+
-      '.barcode-wrap{flex:1;min-width:190px;max-width:300px;background:#fff;border:1px solid #E2E8F0;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center}'+
-      '.barcode-wrap svg{display:block;width:100%;height:auto}'+
+      '.barcode-wrap{flex:1;min-width:210px;max-width:360px;background:#fff;border:1px solid #000;border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+      '.barcode-wrap svg{display:block;width:100%;height:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+      '.lbl-sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:4px}'+
+      '.lbl-card{background:#fff;color:#000;border:1px dashed #000;border-radius:6px;padding:6px 6px 5px;text-align:center;page-break-inside:avoid;break-inside:avoid}'+
+      '.lbl-thermal{background:#fff;color:#000;padding:4px 5px;text-align:center;page-break-after:always;break-after:page}'+
+      '.lbl-thermal:last-child{page-break-after:auto;break-after:auto}'+
       '.qr-wrap{background:#fff;border:1px solid #CBD5E1;border-radius:8px;padding:6px;display:inline-flex;flex-direction:column;align-items:center;flex-shrink:0}'+
       '.m-num{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:6px;background:#0F172A;color:#E7CFA0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:9px;font-weight:800;letter-spacing:.3px}'+
       '.kw-spec-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}'+
@@ -3366,38 +4588,87 @@
       '.no-print{margin-bottom:10px;text-align:right}'+
       '@media print{body{padding:0}.no-print{display:none!important}.slip{max-width:100%!important;margin-bottom:0}}'+
       '</style></head><body>'+
-      '<div class="no-print"><button onclick="window.print()" style="background:#0F172A;color:#E7CFA0;border:none;border-radius:8px;padding:9px 16px;font-weight:700;cursor:pointer">Print / Save PDF ('+esc(paperSize||'A4')+')</button></div>'+
+      '<div class="no-print" style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:12px"><button onclick="window.print()" style="background:#0F172A;color:#E7CFA0;border:none;border-radius:8px;padding:10px 18px;font-weight:700;cursor:pointer;font-size:13px">Print / Save PDF ('+esc(paperSize||'A4')+')</button><button onclick="window.close()" style="background:#F1F5F9;color:#0F172A;border:1px solid #CBD5E1;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer;font-size:13px">Close</button></div>'+
       innerHtml+'</body></html>';
   }
 
-  window.printSlipNow = function(title, paperSize){
+  var _savedDocTitle = '';
+  function setDynamicPrintPageSize(paperSize){
+    var ps = String(paperSize||'A4').toUpperCase();
+    var cssRule = '@page{size:A4 portrait;margin:9mm}';
+    if (ps==='A3') cssRule = '@page{size:A3 portrait;margin:9mm}';
+    else if (ps==='50X30') cssRule = '@page{size:50mm 30mm;margin:0}';
+    else if (ps==='58MM') cssRule = '@page{size:58mm 40mm;margin:0}';
+    var st = document.getElementById('dynamicPrintPageStyle');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'dynamicPrintPageStyle';
+      (document.head || document.body).appendChild(st);
+    }
+    st.textContent = cssRule;
+  }
+  function cleanupPrintStage(){
+    document.body.classList.remove('printing-stage');
+    var stage = document.getElementById('printStage');
+    if (stage) stage.innerHTML = '';
+    if (_savedDocTitle) { document.title = _savedDocTitle; _savedDocTitle = ''; }
+  }
+  try {
+    window.addEventListener('afterprint', function(){ cleanupPrintStage(); });
+  } catch (e) {}
+
+  window.openPrintableWindow = function(title, paperSize){
     var area = document.getElementById('printableSlipArea');
-    if (!area) { try { window.print(); } catch(e){ toast('Printing not supported here — tap Download Bill.'); } return; }
+    if (!area) { toast('Nothing to print yet.'); return false; }
     var docHtml = buildPrintableDoc(title, area.innerHTML, paperSize);
     try {
-      var old = document.getElementById('atelierPrintFrame');
-      if (old && old.parentNode) old.parentNode.removeChild(old);
-      var iframe = document.createElement('iframe');
-      iframe.id = 'atelierPrintFrame';
-      iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
-      document.body.appendChild(iframe);
-      var idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
-      if (!idoc) throw new Error('no iframe doc');
-      idoc.open(); idoc.write(docHtml); idoc.close();
-      setTimeout(function(){
-        try {
-          if (iframe.contentWindow) {
-            iframe.contentWindow.focus();
-            iframe.contentWindow.print();
-          } else {
-            window.print();
-          }
-        } catch(err) {
-          try { window.print(); } catch(e2){ toast('Use Download Bill button to print/save PDF.'); }
-        }
-      }, 260);
-    } catch(e) {
-      try { window.print(); } catch(e2){ toast('Use Download Bill button to print/save PDF.'); }
+      var win = window.open('', '_blank');
+      if (win && win.document) {
+        win.document.open();
+        win.document.write(docHtml);
+        win.document.close();
+        try { win.focus(); } catch (e1) {}
+        setTimeout(function(){ try { win.print(); } catch (e2) {} }, 250);
+        return true;
+      }
+    } catch (e) {}
+    window.downloadSlipHtml(title, paperSize);
+    toast('Popup blocked — bill downloaded. Open file & tap Print.');
+    return false;
+  };
+
+  window.printSlipNow = function(title, paperSize){
+    var area = document.getElementById('printableSlipArea');
+    if (!area) {
+      try {
+        setDynamicPrintPageSize(paperSize || 'A4');
+        window.print();
+      } catch(e) {
+        toast('Print unavailable here — use Download.');
+      }
+      return;
+    }
+    // Primary path: synchronous top-level #printStage + window.print()
+    // Works reliably across Chrome, Safari, iOS Safari, Android Chrome, Edge, Firefox
+    // (no hidden 0x0 iframe, no setTimeout dropping user gesture token).
+    try {
+      var stage = document.getElementById('printStage');
+      if (stage) {
+        stage.innerHTML = area.innerHTML;
+        setDynamicPrintPageSize(paperSize || 'A4');
+        if (!_savedDocTitle) _savedDocTitle = document.title;
+        document.title = (db.settings.name || 'MY STYLE') + ' - ' + String(title || 'Bill');
+        document.body.classList.add('printing-stage');
+      }
+      if (typeof window.print === 'function') {
+        window.print();
+      } else {
+        cleanupPrintStage();
+        window.openPrintableWindow(title, paperSize);
+      }
+    } catch (e) {
+      cleanupPrintStage();
+      window.openPrintableWindow(title, paperSize);
     }
   };
 
@@ -3406,11 +4677,16 @@
     if (!area) return;
     var safe = String(title||'Bill').replace(/[^A-Za-z0-9_-]/g,'');
     var docHtml = buildPrintableDoc(title, area.innerHTML, paperSize);
+    var blob = new Blob([docHtml], { type:'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([docHtml], { type:'text/html;charset=utf-8' }));
+    a.href = url;
     a.download = 'MY_STYLE_' + (safe || 'Bill') + '.html';
     document.body.appendChild(a); a.click();
-    setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); }, 250);
+    setTimeout(function(){
+      if (a.parentNode) a.parentNode.removeChild(a);
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 300);
     toast('Printable bill downloaded — open & print/Save PDF!');
   };
 
@@ -3496,6 +4772,7 @@
   }
 
   render();
+  hydrateFromIdbOnBoot();
   if (db.settings.pinLockEnabled) lockScreen();
 </script>
 </body>

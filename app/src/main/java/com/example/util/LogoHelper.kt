@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import com.example.R
+import com.example.data.AtelierConstants
 import com.example.data.ShopSettings
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
@@ -24,6 +25,7 @@ import kotlin.math.max
  */
 object LogoHelper {
     private const val MAX_LOGO_DIM = 220
+    private const val MAX_PRODUCT_PHOTO_DIM = 360
 
     @Volatile
     private var cachedDefaultDataUrl: String? = null
@@ -58,6 +60,41 @@ object LogoHelper {
             if (scaled !== decoded) decoded.recycle()
             val b64 = Base64.encodeToString(finalBytes, Base64.NO_WRAP)
             "data:$mime;base64,$b64"
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Compresses a picked product photo into a compact JPEG Base64 data URL
+     * (max 360px longest edge) so it syncs reliably in JSON backup & Google Sheets.
+     */
+    fun encodePickedProductPhotoToDataUrl(context: Context, uri: Uri): String? {
+        return try {
+            val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+
+            var sample = 1
+            while (max(bounds.outWidth / sample, bounds.outHeight / sample) > MAX_PRODUCT_PHOTO_DIM * 2) {
+                sample *= 2
+            }
+            val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+            val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts) ?: return null
+
+            val scaled = scaleDownIfNeeded(decoded, MAX_PRODUCT_PHOTO_DIM)
+            val jpgOut = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 78, jpgOut)
+            var bytes = jpgOut.toByteArray()
+            if (bytes.size > 48_000) {
+                val smaller = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 60, smaller)
+                bytes = smaller.toByteArray()
+            }
+            if (scaled !== decoded) decoded.recycle()
+            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            "data:image/jpeg;base64,$b64"
         } catch (_: Exception) {
             null
         }
@@ -137,6 +174,34 @@ fun ShopLogoImage(
     } else {
         Image(
             painter = painterResource(R.drawable.img_my_style_icon),
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+fun ProductPhotoImage(
+    imageBase64: String,
+    imageKey: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop
+) {
+    val customBitmap = remember(imageBase64) {
+        LogoHelper.decodeLogoBitmap(imageBase64)
+    }
+    if (customBitmap != null) {
+        Image(
+            bitmap = customBitmap.asImageBitmap(),
+            contentDescription = contentDescription,
+            contentScale = contentScale,
+            modifier = modifier
+        )
+    } else {
+        Image(
+            painter = painterResource(AtelierConstants.drawableForKey(imageKey)),
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = modifier

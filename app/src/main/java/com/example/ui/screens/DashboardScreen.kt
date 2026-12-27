@@ -75,6 +75,8 @@ import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.NavyObsidian
 import com.example.util.PdfReportType
 import com.example.util.PdfReportsEngine
+import com.example.util.ProductPhotoImage
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import com.example.ui.theme.GoldLight
 
@@ -515,7 +517,16 @@ fun DashboardScreen(
                     val sellAmt = p.price * p.stock
                     val profAmt = sellAmt - costAmt
                     DashGlassCard {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ProductPhotoImage(
+                                imageBase64 = p.imageBase64,
+                                imageKey = p.imageKey,
+                                contentDescription = p.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                            )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(p.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                                 Text("${p.sku} · Code: ${p.barcode}", style = MaterialTheme.typography.labelSmall, color = MutedSlate)

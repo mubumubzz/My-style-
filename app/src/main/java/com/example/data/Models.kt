@@ -187,7 +187,11 @@ data class ShopSettings(
     val customPlacketModels: List<String> = emptyList(),
     val renamedPlacketLabels: Map<String, String> = emptyMap(),
     val reminderIntervalDays: Int = 7,
-    val logoBase64: String = ""
+    val logoBase64: String = "",
+    val branchId: String = "main",
+    val branchLabel: String = "Main Branch",
+    val piecesPerTailorPerDay: Int = 5,
+    val deliveryLeadDays: Int = 7
 )
 
 @JsonClass(generateAdapter = true)
@@ -232,7 +236,8 @@ data class ProductItem(
     val costPrice: Double,
     val stock: Int,
     val imageKey: String,
-    val description: String
+    val description: String,
+    val imageBase64: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -363,3 +368,32 @@ data class AtelierDatabase(
     val workTagOptions: List<String> = emptyList(),
     val pocketOptions: List<String> = emptyList()
 )
+
+@JsonClass(generateAdapter = true)
+data class BranchInfo(
+    val id: String,
+    val label: String,
+    val shopName: String,
+    val address: String = "",
+    val phone: String = "",
+    val trn: String = "",
+    val webhookUrl: String = "",
+    val createdAtIso: String = ""
+)
+
+data class BranchSummary(
+    val branch: BranchInfo,
+    val orderCount: Int = 0,
+    val customerCount: Int = 0,
+    val productCount: Int = 0,
+    val stockPieces: Int = 0,
+    val stockCostValue: Double = 0.0,
+    val stockSellValue: Double = 0.0,
+    val bespokeRevenue: Double = 0.0,
+    val retailRevenue: Double = 0.0,
+    val totalCollected: Double = 0.0,
+    val totalDue: Double = 0.0,
+    val expensesTotal: Double = 0.0
+) {
+    val totalRevenue: Double get() = bespokeRevenue + retailRevenue
+}

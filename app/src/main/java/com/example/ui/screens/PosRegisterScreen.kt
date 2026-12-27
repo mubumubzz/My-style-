@@ -90,6 +90,7 @@ import com.example.ui.components.DirhamAmountText
 import com.example.ui.components.MonoText
 import com.example.ui.components.ProductEditorDialog
 import com.example.ui.components.StatusPill
+import com.example.ui.components.StockBarcodeLabelDialog
 import com.example.ui.components.StockDetailsDialog
 import com.example.ui.components.StockValuationItemCard
 import com.example.ui.components.StockValuationSummaryCard
@@ -102,6 +103,7 @@ import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
 import com.example.util.PdfPrintEngine
+import com.example.util.ProductPhotoImage
 import com.example.util.RealBarcode128Image
 import com.example.util.RealQrCodeImage
 import com.example.util.ShopLogoImage
@@ -118,6 +120,8 @@ fun PosRegisterScreen(
     onSetStock: (String, Int) -> Unit = { _, _ -> },
     onCancelSale: (String, String) -> Unit = { _, _ -> },
     onRefundSale: (String, String) -> Unit = { _, _ -> },
+    onExportStockCsv: () -> String = { "" },
+    onImportStockCsv: (String) -> Unit = {},
     onShowToast: (String) -> Unit,
     pendingScanCode: String? = null,
     onPendingScanConsumed: () -> Unit = {}
@@ -140,6 +144,31 @@ fun PosRegisterScreen(
     val cart = remember { mutableStateListOf<RetailCartLine>() }
     val showHistory = posView == "BILLS"
     val showStock = posView == "STOCK"
+    var pendingCsvContent by remember { mutableStateOf<String?>(null) }
+    val exportCsvLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        val content = pendingCsvContent
+        pendingCsvContent = null
+        if (uri != null && !content.isNullOrBlank()) {
+            val ok = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(content.toByteArray(Charsets.UTF_8)) }
+                true
+            }.getOrDefault(false)
+            onShowToast(if (ok) "Stock sheet (.csv) exported!" else "Could not save CSV sheet.")
+        }
+    }
+    val importCsvLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+            if (!text.isNullOrBlank()) onImportStockCsv(text)
+            else onShowToast("Could not read CSV file.")
+        }
+    }
 
     var customerName by remember { mutableStateOf("") }
     var customerPhone by remember { mutableStateOf("") }
@@ -541,6 +570,44 @@ fun PosRegisterScreen(
                             ),
                             modifier = Modifier.fillMaxWidth().testTag("stock_search_input")
                         )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    pendingCsvContent = onExportStockCsv()
+                                    val safeBr = db.settings.branchLabel.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "branch" }
+                                    exportCsvLauncher.launch("MY_STYLE_Stock_${safeBr}.csv")
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(48.dp).testTag("stock_export_csv_button")
+                            ) {
+                                Text("Export Sheet (.csv)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    importCsvLauncher.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain", "*/*"))
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(48.dp).testTag("stock_import_csv_button")
+                            ) {
+                                Text("Import Sheet (.csv)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    pendingCsvContent = com.example.util.StockSheetCsvHelper.sampleTemplateCsv()
+                                    exportCsvLauncher.launch("MY_STYLE_Stock_Template.csv")
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(48.dp).testTag("stock_template_csv_button")
+                            ) {
+                                Text("Template", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            }
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier
@@ -1063,6 +1130,8 @@ fun PosRegisterScreen(
         )
     }
 
+    var labelProduct by remember { mutableStateOf<ProductItem?>(null) }
+
     detailProductId?.let { pid ->
         val prod = db.products.find { it.id == pid }
         if (prod != null) {
@@ -1082,11 +1151,23 @@ fun PosRegisterScreen(
                     addToCart(prod)
                     onShowToast("Added ${prod.name} to cart")
                 },
+                onPrintBarcodeLabel = {
+                    labelProduct = prod
+                },
                 onDismiss = { detailProductId = null }
             )
         } else {
             detailProductId = null
         }
+    }
+
+    labelProduct?.let { prod ->
+        val liveProd = db.products.find { it.id == prod.id } ?: prod
+        StockBarcodeLabelDialog(
+            product = liveProd,
+            settings = db.settings,
+            onDismiss = { labelProduct = null }
+        )
     }
 
     if (showProductEditor) {
@@ -1095,6 +1176,9 @@ fun PosRegisterScreen(
             categories = db.categories,
             onSave = { saved ->
                 if (editingProduct == null) onAddProduct(saved) else onUpdateProduct(saved)
+            },
+            onSaveAndPrintLabel = { saved ->
+                labelProduct = saved
             },
             onDismiss = { showProductEditor = false }
         )
@@ -1463,8 +1547,9 @@ private fun PosProductGridCard(
                     .height(126.dp)
                     .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
             ) {
-                Image(
-                    painter = painterResource(AtelierConstants.drawableForKey(product.imageKey)),
+                ProductPhotoImage(
+                    imageBase64 = product.imageBase64,
+                    imageKey = product.imageKey,
                     contentDescription = product.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()

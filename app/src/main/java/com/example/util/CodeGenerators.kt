@@ -26,13 +26,14 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.MultiFormatWriter
+import com.google.zxing.oned.Code128Writer
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
 object CodeGenerators {
     fun generateQrBitmap(content: String, sizePx: Int = 512): Bitmap {
         val safeContent = content.ifBlank { "MYSTYLE" }
         val hints = mapOf(
-            EncodeHintType.MARGIN to 1,
+            EncodeHintType.MARGIN to 2,
             EncodeHintType.CHARACTER_SET to "UTF-8",
             EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M
         )
@@ -61,32 +62,95 @@ object CodeGenerators {
         }
     }
 
-    fun generateBarcode128Bitmap(content: String, widthPx: Int = 640, heightPx: Int = 180): Bitmap {
+    /**
+     * Generates a razor-sharp, thermal-printer-friendly Code-128 bitmap.
+     * Uses exact integer module scaling + generous quiet zone + pure #000000 on #FFFFFF
+     * so printed bars stay thick, dark, and scan reliably on first try.
+     *
+     * @param thicknessLevel 1 = Standard, 2 = Bold (default), 3 = Extra Bold Thermal
+     */
+    fun generateBarcode128Bitmap(
+        content: String,
+        widthPx: Int = 960,
+        heightPx: Int = 220,
+        thicknessLevel: Int = 2
+    ): Bitmap {
         val safeContent = content
             .filter { it.code in 32..126 }
             .ifBlank { "K-1001" }
-        val hints = mapOf(EncodeHintType.MARGIN to 4)
+        val lvl = thicknessLevel.coerceIn(1, 3)
         return try {
-            val matrix = MultiFormatWriter().encode(
+            // Encode exact 1-pixel-per-module binary pattern first for crisp integer scaling
+            val moduleMatrix = Code128Writer().encode(
                 safeContent,
                 BarcodeFormat.CODE_128,
-                widthPx,
-                heightPx,
-                hints
+                0,
+                1,
+                mapOf(EncodeHintType.MARGIN to 0)
             )
-            val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
-            val pixels = IntArray(widthPx * heightPx)
-            for (y in 0 until heightPx) {
-                val offset = y * widthPx
-                for (x in 0 until widthPx) {
-                    pixels[offset + x] = if (matrix.get(x, y)) AndroidColor.BLACK else AndroidColor.WHITE
+            val rawModules = moduleMatrix.width.coerceAtLeast(1)
+            val quietModules = when (lvl) {
+                3 -> 12
+                2 -> 10
+                else -> 8
+            }
+            val totalModules = rawModules + quietModules * 2
+            val minModPx = when (lvl) {
+                3 -> 6
+                2 -> 4
+                else -> 3
+            }
+            val targetModPx = (widthPx / totalModules).coerceAtLeast(minModPx)
+            val outW = (totalModules * targetModPx).coerceAtLeast(1)
+            val outH = when (lvl) {
+                3 -> heightPx.coerceAtLeast(240)
+                2 -> heightPx.coerceAtLeast(200)
+                else -> heightPx.coerceAtLeast(160)
+            }
+            val rowPixels = IntArray(outW) { AndroidColor.WHITE }
+            val startX = quietModules * targetModPx
+            for (mx in 0 until rawModules) {
+                if (moduleMatrix.get(mx, 0)) {
+                    val bx0 = startX + mx * targetModPx
+                    val bx1 = (bx0 + targetModPx).coerceAtMost(outW)
+                    for (px in bx0 until bx1) {
+                        rowPixels[px] = AndroidColor.BLACK
+                    }
                 }
             }
-            bmp.setPixels(pixels, 0, widthPx, 0, 0, widthPx, heightPx)
+            val bmp = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+            val allPixels = IntArray(outW * outH)
+            for (y in 0 until outH) {
+                System.arraycopy(rowPixels, 0, allPixels, y * outW, outW)
+            }
+            bmp.setPixels(allPixels, 0, outW, 0, 0, outW, outH)
             bmp
         } catch (_: Exception) {
-            Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888).apply {
-                eraseColor(AndroidColor.WHITE)
+            // Fallback to ZXing MultiFormatWriter
+            try {
+                val matrix = MultiFormatWriter().encode(
+                    safeContent,
+                    BarcodeFormat.CODE_128,
+                    widthPx.coerceAtLeast(640),
+                    heightPx.coerceAtLeast(180),
+                    mapOf(EncodeHintType.MARGIN to 12)
+                )
+                val w = matrix.width
+                val h = matrix.height
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                val pixels = IntArray(w * h)
+                for (y in 0 until h) {
+                    val offset = y * w
+                    for (x in 0 until w) {
+                        pixels[offset + x] = if (matrix.get(x, y)) AndroidColor.BLACK else AndroidColor.WHITE
+                    }
+                }
+                bmp.setPixels(pixels, 0, w, 0, 0, w, h)
+                bmp
+            } catch (_: Exception) {
+                Bitmap.createBitmap(widthPx.coerceAtLeast(320), heightPx.coerceAtLeast(120), Bitmap.Config.ARGB_8888).apply {
+                    eraseColor(AndroidColor.WHITE)
+                }
             }
         }
     }
@@ -98,7 +162,7 @@ fun RealQrCodeImage(
     size: Dp = 120.dp,
     modifier: Modifier = Modifier
 ) {
-    val bmp = remember(content) { CodeGenerators.generateQrBitmap(content, 400) }
+    val bmp = remember(content) { CodeGenerators.generateQrBitmap(content, 480) }
     Image(
         bitmap = bmp.asImageBitmap(),
         contentDescription = "QR code for $content",
@@ -112,11 +176,19 @@ fun RealQrCodeImage(
 @Composable
 fun RealBarcode128Image(
     code: String,
-    height: Dp = 52.dp,
+    height: Dp = 60.dp,
     showLabel: Boolean = true,
+    thicknessLevel: Int = 2,
     modifier: Modifier = Modifier
 ) {
-    val bmp = remember(code) { CodeGenerators.generateBarcode128Bitmap(code, 640, 160) }
+    val bmp = remember(code, thicknessLevel) {
+        CodeGenerators.generateBarcode128Bitmap(
+            content = code,
+            widthPx = 960,
+            heightPx = 220,
+            thicknessLevel = thicknessLevel
+        )
+    }
     Column(
         modifier = modifier.background(Color.White),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -135,10 +207,10 @@ fun RealBarcode128Image(
             Text(
                 text = code,
                 fontFamily = JetBrainsMonoFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
                 color = Color.Black,
-                letterSpacing = 1.5.sp
+                letterSpacing = 1.6.sp
             )
         }
     }

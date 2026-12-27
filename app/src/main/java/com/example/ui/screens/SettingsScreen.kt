@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
+import com.example.data.DeliveryScheduler
 import com.example.data.ShopSettings
 import com.example.data.StaffMember
 import com.example.data.TailorMaster
@@ -87,6 +89,10 @@ import com.example.util.ShopLogoImage
 fun SettingsScreen(
     db: AtelierDatabase,
     activeStaffId: String,
+    isOwner: Boolean = false,
+    branchesCount: Int = 1,
+    onOpenBranches: () -> Unit = {},
+    onExportAllBranches: () -> Unit = {},
     onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
     onLockNow: () -> Unit,
     onAddStaff: (StaffMember) -> Unit,
@@ -163,6 +169,37 @@ fun SettingsScreen(
     ) {
         item {
             SectionHeader("Settings & Atelier Setup", "HTML download, appearance, shop profile, tailors & backup")
+        }
+
+        if (isOwner) {
+            item {
+                AtelierCard {
+                    Text(
+                        "Branches & Multi-Shop (Owner)",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Active: ${db.settings.branchLabel} · ${db.settings.name}\n$branchesCount isolated branch(es). Orders, customers, stock, shop address & backups never mix.",
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        GoldPrimaryButton(
+                            text = "Manage / Switch",
+                            onClick = onOpenBranches,
+                            modifier = Modifier.weight(1.2f).testTag("settings_manage_branches_button")
+                        )
+                        OutlinedButton(
+                            onClick = onExportAllBranches,
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_export_all_branches_button")
+                        ) {
+                            Text("Backup All", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -549,6 +586,117 @@ fun SettingsScreen(
         }
 
         item {
+            val capPreview = remember(
+                db.orders,
+                db.tailors,
+                db.settings.piecesPerTailorPerDay,
+                db.settings.deliveryLeadDays
+            ) {
+                DeliveryScheduler.computeSchedule(
+                    orders = db.orders,
+                    tailors = db.tailors,
+                    settings = db.settings,
+                    requestedQty = 1
+                )
+            }
+            AtelierCard {
+                Text("Auto Delivery & Tailor Capacity", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Orders start ${capPreview.leadDays} day(s) ahead and automatically move to the next date once daily capacity is full.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Pieces per Tailor / Day", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Default: 5 pcs per active tailor", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val next = (db.settings.piecesPerTailorPerDay - 1).coerceIn(1, 50)
+                                onUpdateSettings { it.copy(piecesPerTailorPerDay = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_pcs_per_tailor_minus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("−", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                        Text(
+                            "${db.settings.piecesPerTailorPerDay}",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val next = (db.settings.piecesPerTailorPerDay + 1).coerceIn(1, 50)
+                                onUpdateSettings { it.copy(piecesPerTailorPerDay = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_pcs_per_tailor_plus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Starting Lead Days", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Default: 7 days (1 week from order date)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val next = (db.settings.deliveryLeadDays - 1).coerceIn(0, 60)
+                                onUpdateSettings { it.copy(deliveryLeadDays = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_lead_days_minus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("−", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                        Text(
+                            "${db.settings.deliveryLeadDays}d",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            modifier = Modifier.padding(horizontal = 8.dp)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val next = (db.settings.deliveryLeadDays + 1).coerceIn(0, 60)
+                                onUpdateSettings { it.copy(deliveryLeadDays = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_lead_days_plus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFECFDF5),
+                    border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val activeLabel = if (capPreview.activeTailors > 0) "${capPreview.activeTailors} active" else "0 active (min 1 slot)"
+                    Text(
+                        "$activeLabel × ${capPreview.piecesPerTailor} pcs = ${capPreview.dailyCapacity} pcs/day max · Next free: ${capPreview.date} (${capPreview.bookedOnDate}/${capPreview.dailyCapacity})",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = EmeraldSuccess,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+            }
+        }
+
+        item {
             SectionHeader(
                 "Master Tailors (Fair Queue)",
                 "${db.tailors.count { it.active }} active",
@@ -598,6 +746,80 @@ fun SettingsScreen(
                         Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp), tint = CrimsonError)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Reset Demo", color = CrimsonError)
+                    }
+                }
+            }
+        }
+
+        item {
+            val appVersion = remember(context) {
+                try {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0"
+                } catch (_: Exception) {
+                    "1.0"
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = NavyObsidian,
+                border = BorderStroke(1.2.dp, BurnishedGold),
+                modifier = Modifier.fillMaxWidth().testTag("settings_app_info_card")
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "APP INFO",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = GoldLight,
+                            letterSpacing = 0.8.sp
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = BurnishedGold.copy(alpha = 0.2f),
+                            border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.6f))
+                        ) {
+                            Text(
+                                "v$appVersion",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = GoldLight,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        "MY STYLE Gents Garments",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        "Bespoke Tailoring, POS, Multi-Branch & Cloud Sync Suite",
+                        fontSize = 11.5.sp,
+                        color = Color(0xFFCBD5E1)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color.White.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, BurnishedGold.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "App Developed by Mubarak",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = GoldLight,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        )
                     }
                 }
             }

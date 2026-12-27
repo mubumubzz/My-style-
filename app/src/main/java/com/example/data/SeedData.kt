@@ -17,6 +17,59 @@ private fun daysFromNowDate(days: Int): String {
     return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(cal.time)
 }
 
+fun createEmptyBranchDatabase(
+    branchId: String,
+    branchLabel: String,
+    shopName: String,
+    address: String,
+    phone: String,
+    trn: String,
+    webhookUrl: String,
+    ownerName: String = "Owner",
+    ownerPin: String = "1234"
+): AtelierDatabase {
+    val safeLabel = branchLabel.trim().ifBlank { "Branch" }
+    val safeShop = shopName.trim().ifBlank { safeLabel }
+    val initials = safeShop.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }.ifBlank { "OW" }
+    return AtelierDatabase(
+        settings = ShopSettings(
+            name = safeShop,
+            nameAr = "",
+            trn = trn.trim(),
+            phone = phone.trim(),
+            address = address.trim(),
+            nextOrderNumber = 1001,
+            nextRetailBillNumber = 1,
+            webhookUrl = webhookUrl.trim().ifBlank { AtelierConstants.DEFAULT_WEBHOOK_URL },
+            autoWebhookBackup = true,
+            logoBase64 = "",
+            branchId = branchId,
+            branchLabel = safeLabel
+        ),
+        activeStaffId = "st1",
+        staff = listOf(
+            StaffMember("st1", ownerName.ifBlank { "Owner" }, "owner", "Atelier Owner", ownerPin.ifBlank { "1234" }, initials)
+        ),
+        tailors = emptyList(),
+        categories = listOf(
+            Category("cat-kandoora", "Bespoke Models", "#0F172A"),
+            Category("cat-ready", "Ready Kandoora", "#1D4ED8"),
+            Category("cat-ghutra", "Ghutra & Shemagh", "#9A742E"),
+            Category("cat-acc", "Accessories & Oud", "#7C3AED")
+        ),
+        products = emptyList(),
+        orders = emptyList(),
+        retailSales = emptyList(),
+        expenses = emptyList(),
+        callLogs = emptyList(),
+        cashSessions = emptyList(),
+        fabricOptions = AtelierConstants.DEFAULT_FABRICS,
+        innerClothOptions = AtelierConstants.DEFAULT_INNER_CLOTHS,
+        workTagOptions = AtelierConstants.DEFAULT_WORK_TAGS,
+        pocketOptions = AtelierConstants.DEFAULT_POCKETS
+    )
+}
+
 fun createSeedDatabase(): AtelierDatabase {
     return AtelierDatabase(
         settings = ShopSettings(),

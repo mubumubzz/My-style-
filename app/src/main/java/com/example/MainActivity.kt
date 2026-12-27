@@ -39,7 +39,9 @@ import androidx.compose.material.icons.filled.LocalMall
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Store
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +52,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -75,7 +78,9 @@ import com.example.data.AtelierLogic
 import com.example.data.AtelierWorkspace
 import com.example.ui.AtelierViewModel
 import com.example.ui.components.BarcodeScannerDialog
+import com.example.ui.components.BranchManagerDialog
 import com.example.ui.components.PinLockScreen
+import com.example.ui.components.ProductEditorDialog
 import com.example.ui.components.SlipPreviewDialog
 import com.example.ui.screens.BespokeOrderScreen
 import com.example.ui.screens.ClientsScreen
@@ -163,9 +168,53 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
         BackHandler { vm.navigate(AtelierWorkspace.BESPOKE) }
     }
 
+    val isOwnerUser = activeStaff?.role?.equals("owner", ignoreCase = true) == true
     var showGlobalScanner by remember { mutableStateOf(false) }
+    var showBranchManager by remember { mutableStateOf(false) }
     var pendingClientKey by remember { mutableStateOf<String?>(null) }
     var pendingPosBarcode by remember { mutableStateOf<String?>(null) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var pendingAllBackupJson by remember { mutableStateOf<String?>(null) }
+    var pendingAllItemsCsv by remember { mutableStateOf<String?>(null) }
+    var targetBranchForItem by remember { mutableStateOf<com.example.data.BranchInfo?>(null) }
+    var targetBranchCategories by remember { mutableStateOf<List<com.example.data.Category>>(emptyList()) }
+    val saveAllBranchesLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val payload = pendingAllBackupJson
+        pendingAllBackupJson = null
+        if (uri != null && !payload.isNullOrBlank()) {
+            val ok = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                true
+            }.getOrDefault(false)
+            vm.showToast(if (ok) "All branches backup saved!" else "Could not save backup file.")
+        }
+    }
+    val saveAllItemsCsvLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        val payload = pendingAllItemsCsv
+        pendingAllItemsCsv = null
+        if (uri != null && !payload.isNullOrBlank()) {
+            val ok = runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                true
+            }.getOrDefault(false)
+            vm.showToast(if (ok) "All branches items sheet (.csv) saved!" else "Could not save CSV sheet.")
+        }
+    }
+    val restoreAllBranchesLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val json = runCatching {
+                ctx.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            }.getOrNull()
+            if (!json.isNullOrBlank()) vm.importAllBranchesJson(json)
+            else vm.showToast("Could not read backup file.")
+        }
+    }
 
     fun handleGlobalScan(raw: String) {
         val code = raw.trim()
@@ -346,17 +395,53 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        Text(
-                                            text = when {
-                                                isTailorUser -> "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
-                                                canViewFinancials -> "${AtelierLogic.roleBadgeLabel(activeStaff?.role ?: "owner")} · $activeStaffName"
-                                                else -> "Shop Staff · $activeStaffName"
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (isTailorUser || !canViewFinancials) BurnishedGold else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = when {
+                                                    isTailorUser -> "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
+                                                    canViewFinancials -> "${AtelierLogic.roleBadgeLabel(activeStaff?.role ?: "owner")} · ${state.db.settings.branchLabel}"
+                                                    else -> "${state.db.settings.branchLabel} · $activeStaffName"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (isTailorUser || !canViewFinancials) BurnishedGold else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (isOwnerUser) {
+                                                Surface(
+                                                    onClick = {
+                                                        vm.refreshBranchSummaries()
+                                                        showBranchManager = true
+                                                    },
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = NavyObsidian,
+                                                    border = BorderStroke(1.dp, BurnishedGold),
+                                                    modifier = Modifier
+                                                        .minimumInteractiveComponentSize()
+                                                        .testTag("header_branch_switcher_button")
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                                    ) {
+                                                        Icon(Icons.Default.Store, contentDescription = "Switch branch", tint = GoldLight, modifier = Modifier.size(11.dp))
+                                                        Text(
+                                                            "${state.branches.size.coerceAtLeast(1)} Br",
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = GoldLight,
+                                                            maxLines = 1
+                                                        )
+                                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, tint = GoldLight, modifier = Modifier.size(12.dp))
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 Row(
@@ -690,6 +775,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onSetStock = vm::setProductStock,
                                     onCancelSale = vm::cancelRetailSale,
                                     onRefundSale = vm::refundRetailSale,
+                                    onExportStockCsv = vm::exportActiveStockCsv,
+                                    onImportStockCsv = vm::importStockCsvIntoActiveBranch,
                                     onShowToast = vm::showToast,
                                     pendingScanCode = pendingPosBarcode,
                                     onPendingScanConsumed = { pendingPosBarcode = null }
@@ -760,6 +847,18 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                 AtelierWorkspace.SETTINGS -> SettingsScreen(
                                     db = state.db,
                                     activeStaffId = state.db.activeStaffId,
+                                    isOwner = isOwnerUser,
+                                    branchesCount = state.branches.size.coerceAtLeast(1),
+                                    onOpenBranches = {
+                                        vm.refreshBranchSummaries()
+                                        showBranchManager = true
+                                    },
+                                    onExportAllBranches = {
+                                        vm.exportAllBranchesJson { json ->
+                                            pendingAllBackupJson = json
+                                            saveAllBranchesLauncher.launch("MY_STYLE_All_Branches_Backup.json")
+                                        }
+                                    },
                                     onUpdateSettings = vm::updateSettings,
                                     onLockNow = { vm.setLocked(true) },
                                     onAddStaff = vm::addStaffMember,
@@ -785,6 +884,54 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                     initialTab = slip.tab,
                     showTailorWages = canViewFinancials,
                     onDismiss = vm::closePrintSlip
+                )
+            }
+
+            if (showBranchManager && isOwnerUser) {
+                BranchManagerDialog(
+                    branches = state.branches,
+                    activeBranchId = state.activeBranchId,
+                    summaries = state.branchSummaries,
+                    currency = state.db.settings.currency,
+                    onSwitchBranch = vm::switchBranch,
+                    onCreateBranch = vm::createBranch,
+                    onUpdateBranch = vm::updateBranchMeta,
+                    onDeleteBranch = vm::deleteBranch,
+                    onAddItemToBranch = { br ->
+                        vm.loadBranchCategories(br.id) { cats ->
+                            targetBranchCategories = cats.ifEmpty { state.db.categories }
+                            targetBranchForItem = br
+                        }
+                    },
+                    onExportAllBranches = {
+                        vm.exportAllBranchesJson { json ->
+                            pendingAllBackupJson = json
+                            saveAllBranchesLauncher.launch("MY_STYLE_All_Branches_Backup.json")
+                        }
+                    },
+                    onImportAllBranches = {
+                        restoreAllBranchesLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    },
+                    onExportAllItemsCsv = {
+                        vm.exportAllBranchesStockCsv { csv ->
+                            pendingAllItemsCsv = csv
+                            saveAllItemsCsvLauncher.launch("MY_STYLE_All_Branches_Items.csv")
+                        }
+                    },
+                    onDismiss = { showBranchManager = false }
+                )
+            }
+
+            targetBranchForItem?.let { br ->
+                ProductEditorDialog(
+                    initial = null,
+                    categories = targetBranchCategories.ifEmpty { state.db.categories },
+                    branchBadge = "${br.label} (${br.shopName})",
+                    onSave = { item ->
+                        vm.addProductToBranch(br.id, item)
+                        targetBranchForItem = null
+                    },
+                    onDismiss = { targetBranchForItem = null }
                 )
             }
 
