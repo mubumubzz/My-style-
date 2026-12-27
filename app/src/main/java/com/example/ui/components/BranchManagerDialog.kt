@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.Button
@@ -77,6 +78,9 @@ fun BranchManagerDialog(
     onExportAllBranches: () -> Unit,
     onImportAllBranches: () -> Unit = {},
     onExportAllItemsCsv: () -> Unit = {},
+    isSyncingCloud: Boolean = false,
+    cloudStatus: String = "",
+    onSyncCloud: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var mode by remember { mutableStateOf("LIST") } // LIST | TOTALS | CREATE | EDIT
@@ -193,12 +197,44 @@ fun BranchManagerDialog(
                             border = BorderStroke(1.dp, Color(0xFFD9D1C0)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text(
-                                "Each branch keeps completely separate orders, customers, stock, shop name, address, logo, and Google Sheet backup. Nothing mixes between branches.",
-                                fontSize = 11.sp,
-                                color = Color(0xFF475569),
-                                modifier = Modifier.padding(10.dp)
-                            )
+                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "Permanent Cloud Sync: Every branch is saved to Google Sheets so it stays even after closing, reinstalling, or opening the web app.",
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF475569)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isSyncingCloud -> "Syncing all branches with cloud..."
+                                            cloudStatus.isNotBlank() -> cloudStatus
+                                            else -> "Tap Sync to pull branches from cloud"
+                                        },
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSyncingCloud) GoldDark else EmeraldSuccess,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Button(
+                                        onClick = onSyncCloud,
+                                        enabled = !isSyncingCloud,
+                                        colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.height(48.dp).testTag("branch_sync_cloud_button")
+                                    ) {
+                                        Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text(if (isSyncingCloud) "Syncing" else "Sync Cloud", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
 
                         branches.forEach { br ->

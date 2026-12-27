@@ -415,6 +415,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                                 Surface(
                                                     onClick = {
                                                         vm.refreshBranchSummaries()
+                                                        vm.syncAllBranchesFromCloud(silent = true)
                                                         showBranchManager = true
                                                     },
                                                     shape = RoundedCornerShape(8.dp),
@@ -851,6 +852,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     branchesCount = state.branches.size.coerceAtLeast(1),
                                     onOpenBranches = {
                                         vm.refreshBranchSummaries()
+                                        vm.syncAllBranchesFromCloud(silent = true)
                                         showBranchManager = true
                                     },
                                     onExportAllBranches = {
@@ -918,6 +920,9 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                             saveAllItemsCsvLauncher.launch("MY_STYLE_All_Branches_Items.csv")
                         }
                     },
+                    isSyncingCloud = state.isSyncingBranches,
+                    cloudStatus = state.cloudBranchStatus,
+                    onSyncCloud = { vm.syncAllBranchesFromCloud(silent = false) },
                     onDismiss = { showBranchManager = false }
                 )
             }

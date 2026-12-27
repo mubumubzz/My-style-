@@ -15,7 +15,10 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 
 @Entity(tableName = "atelier_state")
 data class AtelierStateEntity(
@@ -56,11 +59,12 @@ abstract class AtelierRoomDatabase : RoomDatabase() {
 }
 
 class AtelierRepository(private val dao: AtelierDao) {
-    private val moshi: Moshi = Moshi.Builder()
+    internal val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
-    private val adapter = moshi.adapter(AtelierDatabase::class.java)
+    internal val adapter = moshi.adapter(AtelierDatabase::class.java)
+    private val prettyAdapter = adapter.indent("  ")
 
     val databaseFlow: Flow<AtelierDatabase> = dao.observeState().map { entity ->
         if (entity == null) {
@@ -68,6 +72,10 @@ class AtelierRepository(private val dao: AtelierDao) {
         } else {
             runCatching { adapter.fromJson(entity.jsonPayload) }.getOrNull() ?: createSeedDatabase()
         }
+    }
+
+    suspend fun hasExistingState(): Boolean = withContext(Dispatchers.IO) {
+        dao.getStateOnce() != null
     }
 
     suspend fun ensureSeeded(): AtelierDatabase = withContext(Dispatchers.IO) {
@@ -86,7 +94,9 @@ class AtelierRepository(private val dao: AtelierDao) {
         dao.upsertState(AtelierStateEntity(id = 1, jsonPayload = json, updatedAtMillis = System.currentTimeMillis()))
     }
 
-    fun exportJson(db: AtelierDatabase): String = adapter.indent("  ").toJson(db)
+    fun exportJson(db: AtelierDatabase): String = prettyAdapter.toJson(db)
+
+    fun exportJsonCompact(db: AtelierDatabase): String = adapter.toJson(db)
 
     fun importJson(json: String): AtelierDatabase? =
         runCatching { adapter.fromJson(json) }.getOrNull()
@@ -102,12 +112,14 @@ class BranchStore(
     private val context: Context,
     private val mainRepo: AtelierRepository
 ) {
-    private val moshi: Moshi = Moshi.Builder()
-        .addLast(KotlinJsonAdapterFactory())
-        .build()
+    private val moshi: Moshi get() = mainRepo.moshi
     private val branchListType = com.squareup.moshi.Types.newParameterizedType(List::class.java, BranchInfo::class.java)
-    private val branchListAdapter = moshi.adapter<List<BranchInfo>>(branchListType)
-    private val dbAdapter = moshi.adapter(AtelierDatabase::class.java)
+    private val branchListAdapter by lazy { moshi.adapter<List<BranchInfo>>(branchListType) }
+    private val branchListPrettyAdapter by lazy { branchListAdapter.indent("  ") }
+    private val dbAdapter get() = mainRepo.adapter
+
+    private val memoryCache = ConcurrentHashMap<String, AtelierDatabase>()
+    private val writeMutex = Mutex()
 
     private val dir: java.io.File
         get() = java.io.File(context.filesDir, "branches").apply { if (!exists()) mkdirs() }
@@ -127,7 +139,11 @@ class BranchStore(
         activePrefs.getString("active_branch_id", "main") ?: "main"
 
     fun setActiveBranchId(branchId: String) {
-        activePrefs.edit().putString("active_branch_id", safeId(branchId)).commit()
+        activePrefs.edit().putString("active_branch_id", safeId(branchId)).apply()
+    }
+
+    fun cacheBranch(branchId: String, db: AtelierDatabase) {
+        memoryCache[safeId(branchId)] = db
     }
 
     suspend fun loadRegistry(mainDbFallback: AtelierDatabase): List<BranchInfo> = withContext(Dispatchers.IO) {
@@ -184,28 +200,33 @@ class BranchStore(
     }
 
     suspend fun saveRegistry(branches: List<BranchInfo>) = withContext(Dispatchers.IO) {
-        runCatching { atomicWriteText(registryFile, branchListAdapter.indent("  ").toJson(branches)) }
+        writeMutex.withLock {
+            runCatching { atomicWriteText(registryFile, branchListPrettyAdapter.toJson(branches)) }
+        }
     }
 
     suspend fun loadBranch(branchId: String): AtelierDatabase = withContext(Dispatchers.IO) {
         val id = safeId(branchId)
-        if (id == "main") {
-            return@withContext mainRepo.ensureSeeded()
+        memoryCache[id]?.let { return@withContext it }
+        val loaded = if (id == "main") {
+            mainRepo.ensureSeeded()
+        } else {
+            val file = branchFile(id)
+            val parsed = if (file.exists()) {
+                runCatching { dbAdapter.fromJson(file.readText()) }.getOrNull()
+            } else null
+            parsed ?: createEmptyBranchDatabase(
+                branchId = id,
+                branchLabel = id,
+                shopName = "MY STYLE Branch",
+                address = "",
+                phone = "",
+                trn = "",
+                webhookUrl = AtelierConstants.DEFAULT_WEBHOOK_URL
+            )
         }
-        val file = branchFile(id)
-        if (file.exists()) {
-            val parsed = runCatching { dbAdapter.fromJson(file.readText()) }.getOrNull()
-            if (parsed != null) return@withContext parsed
-        }
-        createEmptyBranchDatabase(
-            branchId = id,
-            branchLabel = id,
-            shopName = "MY STYLE Branch",
-            address = "",
-            phone = "",
-            trn = "",
-            webhookUrl = AtelierConstants.DEFAULT_WEBHOOK_URL
-        )
+        memoryCache[id] = loaded
+        loaded
     }
 
     suspend fun saveBranch(branchId: String, db: AtelierDatabase) = withContext(Dispatchers.IO) {
@@ -213,10 +234,13 @@ class BranchStore(
         val normalized = db.copy(
             settings = db.settings.copy(branchId = id)
         )
-        if (id == "main") {
-            mainRepo.save(normalized)
-        } else {
-            runCatching { atomicWriteText(branchFile(id), dbAdapter.toJson(normalized)) }
+        memoryCache[id] = normalized
+        writeMutex.withLock {
+            if (id == "main") {
+                mainRepo.save(normalized)
+            } else {
+                runCatching { atomicWriteText(branchFile(id), dbAdapter.toJson(normalized)) }
+            }
         }
     }
 
@@ -230,9 +254,12 @@ class BranchStore(
     suspend fun deleteBranchData(branchId: String) = withContext(Dispatchers.IO) {
         val id = safeId(branchId)
         if (id == "main") return@withContext
-        runCatching {
-            val f = branchFile(id)
-            if (f.exists()) f.delete()
+        memoryCache.remove(id)
+        writeMutex.withLock {
+            runCatching {
+                val f = branchFile(id)
+                if (f.exists()) f.delete()
+            }
         }
     }
 

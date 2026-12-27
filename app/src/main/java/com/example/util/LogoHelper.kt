@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -29,6 +30,11 @@ object LogoHelper {
 
     @Volatile
     private var cachedDefaultDataUrl: String? = null
+
+    private val bitmapCache = object : LruCache<String, Bitmap>(48) {}
+
+    private fun cacheKey(raw: String): String =
+        "${raw.length}:${raw.hashCode()}:${raw.take(24)}:${raw.takeLast(24)}"
 
     fun encodePickedLogoToDataUrl(context: Context, uri: Uri): String? {
         return try {
@@ -102,6 +108,8 @@ object LogoHelper {
 
     fun decodeLogoBitmap(logoBase64: String): Bitmap? {
         if (logoBase64.isBlank()) return null
+        val key = cacheKey(logoBase64)
+        bitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
         return try {
             val clean = if (logoBase64.contains("base64,")) {
                 logoBase64.substringAfter("base64,")
@@ -110,7 +118,9 @@ object LogoHelper {
             }.trim()
             if (clean.isEmpty()) return null
             val bytes = Base64.decode(clean, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            if (bmp != null) bitmapCache.put(key, bmp)
+            bmp
         } catch (_: Exception) {
             null
         }

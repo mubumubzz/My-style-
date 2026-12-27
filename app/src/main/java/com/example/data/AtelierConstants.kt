@@ -392,6 +392,16 @@ function updateBranchIndex(ss, branchId, branchLabel, shopName, address, phone, 
   }
   idx.appendRow(rowData);
 }
+function deleteBranchFromIndex(ss, branchId) {
+  var idx = ss.getSheetByName(INDEX_SHEET);
+  if (!idx || idx.getLastRow() < 2) return;
+  var ids = idx.getRange(2, 1, idx.getLastRow() - 1, 1).getValues();
+  for (var i = ids.length - 1; i >= 0; i--) {
+    if (String(ids[i][0]) === branchId) {
+      idx.deleteRow(i + 2);
+    }
+  }
+}
 
 function doPost(e) {
   try {
@@ -403,6 +413,14 @@ function doPost(e) {
 
     if (data.event === 'test_ping') {
       return jsonResponse({ ok: true, branchId: branchId, message: 'Connected to ' + ss.getName() });
+    }
+    if (data.event === 'delete_branch') {
+      if (branchId !== 'main') deleteBranchFromIndex(ss, branchId);
+      return jsonResponse({ ok: true, branchId: branchId, deleted: true });
+    }
+    if (data.event === 'register_branch') {
+      updateBranchIndex(ss, branchId, branchLabel, data.shopName || '', data.shopAddress || '', data.shopPhone || '', data.sentAt || new Date().toISOString());
+      return jsonResponse({ ok: true, branchId: branchId, registered: true });
     }
 
     // 1) Save full isolated JSON snapshot per branch
@@ -522,6 +540,34 @@ function doPost(e) {
   }
 }
 
+function readSheetItemRows(ss, branchId) {
+  var iSheet = ss.getSheetByName(itemsSheetName(branchId));
+  if (!iSheet || iSheet.getLastRow() < 2) return [];
+  var vals = iSheet.getRange(2, 1, iSheet.getLastRow() - 1, 14).getValues();
+  var out = [];
+  for (var i = 0; i < vals.length; i++) {
+    var r = vals[i];
+    if (!String(r[2] || '').trim()) continue;
+    out.push({
+      sku: String(r[0] || ''),
+      barcode: String(r[1] || r[0] || ''),
+      name: String(r[2] || ''),
+      category: String(r[3] || 'Retail'),
+      kind: String(r[4] || 'retail'),
+      style: String(r[5] || ''),
+      fabric: String(r[6] || ''),
+      costPrice: Number(r[7] || 0),
+      price: Number(r[8] || 0),
+      stock: Number(r[9] || 0),
+      totalCost: Number(r[10] || 0),
+      totalSell: Number(r[11] || 0),
+      estProfit: Number(r[12] || 0),
+      description: String(r[13] || '')
+    });
+  }
+  return out;
+}
+
 function doGet(e) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -529,18 +575,37 @@ function doGet(e) {
     if (String(params.list || '') === '1') {
       var idx = ss.getSheetByName(INDEX_SHEET);
       var outList = [];
+      var seenIds = {};
       if (idx && idx.getLastRow() >= 2) {
         var rows = idx.getRange(2, 1, idx.getLastRow() - 1, 6).getValues();
         for (var k = 0; k < rows.length; k++) {
-          outList.push({ id: String(rows[k][0]||''), label: String(rows[k][1]||''), shopName: String(rows[k][2]||''), address: String(rows[k][3]||''), phone: String(rows[k][4]||''), updatedAt: String(rows[k][5]||'') });
+          var rid = cleanBranchId(rows[k][0] || '');
+          if (!rid || seenIds[rid]) continue;
+          seenIds[rid] = true;
+          outList.push({ id: rid, label: String(rows[k][1] || rid), shopName: String(rows[k][2] || rid), address: String(rows[k][3] || ''), phone: String(rows[k][4] || ''), updatedAt: String(rows[k][5] || '') });
+        }
+      }
+      // Also auto-discover any branch tabs created before BranchesIndex existed
+      var sheets = ss.getSheets();
+      for (var s = 0; s < sheets.length; s++) {
+        var sName = sheets[s].getName();
+        var discoveredId = '';
+        if (sName === BACKUP_SHEET || sName === 'Items' || sName === 'Orders') discoveredId = 'main';
+        else if (sName.indexOf(BACKUP_SHEET + '_') === 0) discoveredId = cleanBranchId(sName.substring(BACKUP_SHEET.length + 1));
+        else if (sName.indexOf('Items_') === 0) discoveredId = cleanBranchId(sName.substring(6));
+        else if (sName.indexOf('Orders_') === 0) discoveredId = cleanBranchId(sName.substring(7));
+        if (discoveredId && !seenIds[discoveredId] && sheets[s].getLastRow() >= 2) {
+          seenIds[discoveredId] = true;
+          outList.push({ id: discoveredId, label: discoveredId === 'main' ? 'Main Branch' : discoveredId, shopName: discoveredId === 'main' ? 'MY STYLE' : discoveredId, address: '', phone: '', updatedAt: '' });
         }
       }
       return jsonResponse({ ok: true, branches: outList });
     }
     var branchId = cleanBranchId(params.branchId);
     var bSheet = ss.getSheetByName(backupSheetName(branchId));
+    var itemRows = readSheetItemRows(ss, branchId);
     if (!bSheet || bSheet.getLastRow() < 2) {
-      return jsonResponse({ ok: true, hasState: false, branchId: branchId, service: 'MY STYLE Multi-Branch Webhook Active' });
+      return jsonResponse({ ok: true, hasState: false, branchId: branchId, itemRows: itemRows, service: 'MY STYLE Multi-Branch Webhook Active' });
     }
     var meta = bSheet.getRange(1, 1, 1, 3).getValues()[0];
     var updatedAt = String(meta[1] || '');
@@ -550,7 +615,7 @@ function doGet(e) {
     for (var i = 0; i < values.length; i++) {
       assembled += String(values[i][0] || '');
     }
-    return jsonResponse({ ok: true, hasState: assembled.length > 2, branchId: branchId, updatedAt: updatedAt, dbJson: assembled });
+    return jsonResponse({ ok: true, hasState: assembled.length > 2, branchId: branchId, updatedAt: updatedAt, dbJson: assembled, itemRows: itemRows });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
   }

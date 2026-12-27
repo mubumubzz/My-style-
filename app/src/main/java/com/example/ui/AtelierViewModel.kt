@@ -29,6 +29,9 @@ import com.example.data.createSeedDatabase
 import com.example.data.displayTimestamp
 import com.example.data.nowIso
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,7 +55,9 @@ data class AtelierUiState(
     val isSyncingWebhook: Boolean = false,
     val branches: List<BranchInfo> = emptyList(),
     val activeBranchId: String = "main",
-    val branchSummaries: List<BranchSummary> = emptyList()
+    val branchSummaries: List<BranchSummary> = emptyList(),
+    val isSyncingBranches: Boolean = false,
+    val cloudBranchStatus: String = ""
 )
 
 class AtelierViewModel(application: Application) : AndroidViewModel(application) {
@@ -65,7 +70,25 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     val uiState: StateFlow<AtelierUiState> = _uiState.asStateFlow()
 
     private var autoSyncJob: Job? = null
+    private var localSaveJob: Job? = null
     private var suppressAutoSync = false
+    @Volatile private var lastCloudSyncMs: Long = 0L
+    @Volatile private var pendingFreshInstallRestore: Boolean = false
+
+    private fun parseIsoMs(iso: String?): Long {
+        if (iso.isNullOrBlank()) return 0L
+        return try {
+            java.time.Instant.parse(iso.trim()).toEpochMilli()
+        } catch (_: Exception) {
+            try {
+                java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", java.util.Locale.US).apply {
+                    timeZone = java.util.TimeZone.getTimeZone("UTC")
+                }.parse(iso.trim().take(19))?.time ?: 0L
+            } catch (_: Exception) {
+                0L
+            }
+        }
+    }
 
     val activeStaff: StaffMember?
         get() {
@@ -75,7 +98,10 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         viewModelScope.launch {
+            val hadExistingMain = repository.hasExistingState()
+            pendingFreshInstallRestore = !hadExistingMain
             val mainDb = repository.ensureSeeded()
+            branchStore.cacheBranch("main", mainDb)
             val registry = branchStore.loadRegistry(mainDb)
             val savedActive = branchStore.getActiveBranchId()
             val resolvedId = if (registry.any { it.id == savedActive }) savedActive else registry.first().id
@@ -97,6 +123,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 loaded.copy(settings = loaded.settings.copy(branchId = resolvedId, branchLabel = brLabel))
             }
+            branchStore.cacheBranch(resolvedId, seeded)
             val summaries = branchStore.computeSummaries(registry)
             _uiState.update {
                 it.copy(
@@ -108,6 +135,8 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     isLocked = seeded.settings.pinLockEnabled
                 )
             }
+            // Restore all cloud branches from Google Sheets in the background (runs immediately on reinstall!)
+            syncAllBranchesFromCloud(silent = true, force = pendingFreshInstallRestore)
         }
     }
 
@@ -123,21 +152,39 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 )
             )
         }
-        val updatedBranches = state.branches.map { br ->
-            if (br.id == brId) {
-                br.copy(
-                    label = next.settings.branchLabel.ifBlank { br.label },
-                    shopName = next.settings.name,
-                    address = next.settings.address,
-                    phone = next.settings.phone,
-                    trn = next.settings.trn,
-                    webhookUrl = next.settings.webhookUrl
-                )
-            } else br
+        val oldBr = state.branches.find { it.id == brId }
+        val metaChanged = oldBr != null && (
+            oldBr.label != next.settings.branchLabel.ifBlank { oldBr.label } ||
+                oldBr.shopName != next.settings.name ||
+                oldBr.address != next.settings.address ||
+                oldBr.phone != next.settings.phone ||
+                oldBr.trn != next.settings.trn ||
+                oldBr.webhookUrl != next.settings.webhookUrl
+            )
+        val updatedBranches = if (metaChanged) {
+            state.branches.map { br ->
+                if (br.id == brId) {
+                    br.copy(
+                        label = next.settings.branchLabel.ifBlank { br.label },
+                        shopName = next.settings.name,
+                        address = next.settings.address,
+                        phone = next.settings.phone,
+                        trn = next.settings.trn,
+                        webhookUrl = next.settings.webhookUrl
+                    )
+                } else br
+            }
+        } else {
+            state.branches
         }
-        val metaChanged = updatedBranches != state.branches
+        // Instant memory update keeps Compose UI snappy with zero disk blocking
+        branchStore.cacheBranch(brId, next)
         _uiState.update { it.copy(db = next, branches = updatedBranches) }
-        viewModelScope.launch {
+
+        // Debounce rapid local disk writes to avoid hammering Room / flash storage
+        localSaveJob?.cancel()
+        localSaveJob = viewModelScope.launch {
+            delay(350)
             branchStore.saveBranch(brId, next)
             if (metaChanged) branchStore.saveRegistry(updatedBranches)
         }
@@ -149,13 +196,15 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     private fun scheduleAutoFullSync(targetBranchId: String) {
         autoSyncJob?.cancel()
         autoSyncJob = viewModelScope.launch {
-            delay(2200)
+            delay(4000)
             val state = _uiState.value
             if (state.activeBranchId != targetBranchId) return@launch
             val snapshot = state.db
             val url = snapshot.settings.webhookUrl.trim()
             if (!snapshot.settings.autoWebhookBackup || url.isBlank()) return@launch
-            val json = repository.exportJson(snapshot)
+            localSaveJob?.cancel()
+            branchStore.saveBranch(targetBranchId, snapshot)
+            val json = repository.exportJsonCompact(snapshot)
             val res = WebhookService.sendOrders(
                 webhookUrl = url,
                 event = "full_sync",
@@ -274,8 +323,25 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     branchSummaries = summaries,
                     prefillOrder = null,
                     printSlip = null,
-                    toastMessage = "Created clean branch: $cleanLabel"
+                    toastMessage = "Created & syncing branch: $cleanLabel"
                 )
+            }
+            // Immediately push new branch to Google Sheets BranchesIndex + StateBackup_<newId>
+            val res = WebhookService.sendOrders(
+                webhookUrl = resolvedUrl,
+                event = "full_sync",
+                orders = newDb.orders,
+                shopName = newDb.settings.name,
+                dbJson = repository.exportJsonCompact(newDb),
+                branchId = newId,
+                branchLabel = cleanLabel,
+                shopAddress = newDb.settings.address,
+                shopPhone = newDb.settings.phone,
+                products = newDb.products,
+                categories = newDb.categories
+            )
+            if (res.ok) {
+                _uiState.update { it.copy(cloudBranchStatus = "Cloud saved: $cleanLabel") }
             }
         }
     }
@@ -320,6 +386,19 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 branchStore.saveBranch(branchId, updatedDb)
                 val summaries = branchStore.computeSummaries(nextBranches)
                 _uiState.update { it.copy(db = updatedDb, branches = nextBranches, branchSummaries = summaries, toastMessage = "Updated $cleanLabel") }
+                WebhookService.sendOrders(
+                    webhookUrl = cleanUrl,
+                    event = "full_sync",
+                    orders = updatedDb.orders,
+                    shopName = updatedDb.settings.name,
+                    dbJson = repository.exportJsonCompact(updatedDb),
+                    branchId = branchId,
+                    branchLabel = cleanLabel,
+                    shopAddress = updatedDb.settings.address,
+                    shopPhone = updatedDb.settings.phone,
+                    products = updatedDb.products,
+                    categories = updatedDb.categories
+                )
             } else {
                 val otherDb = branchStore.loadBranch(branchId)
                 val updatedOther = otherDb.copy(
@@ -335,6 +414,19 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 branchStore.saveBranch(branchId, updatedOther)
                 val summaries = branchStore.computeSummaries(nextBranches)
                 _uiState.update { it.copy(branches = nextBranches, branchSummaries = summaries, toastMessage = "Updated $cleanLabel") }
+                WebhookService.sendOrders(
+                    webhookUrl = cleanUrl,
+                    event = "full_sync",
+                    orders = updatedOther.orders,
+                    shopName = updatedOther.settings.name,
+                    dbJson = repository.exportJsonCompact(updatedOther),
+                    branchId = branchId,
+                    branchLabel = cleanLabel,
+                    shopAddress = updatedOther.settings.address,
+                    shopPhone = updatedOther.settings.phone,
+                    products = updatedOther.products,
+                    categories = updatedOther.categories
+                )
             }
         }
     }
@@ -370,6 +462,170 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             } else {
                 val summaries = branchStore.computeSummaries(nextBranches)
                 _uiState.update { it.copy(branches = nextBranches, branchSummaries = summaries, toastMessage = "Branch deleted.") }
+            }
+            val delUrl = state.db.settings.webhookUrl.trim().ifBlank { com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL }
+            WebhookService.sendOrders(
+                webhookUrl = delUrl,
+                event = "delete_branch",
+                orders = emptyList(),
+                shopName = state.db.settings.name,
+                branchId = branchId,
+                branchLabel = branchId
+            )
+        }
+    }
+
+    fun syncAllBranchesFromCloud(silent: Boolean = false, force: Boolean = false) {
+        val startState = _uiState.value
+        if (startState.isSyncingBranches) return
+        val nowMs = System.currentTimeMillis()
+        if (silent && !force && lastCloudSyncMs > 0L && (nowMs - lastCloudSyncMs) < 45_000L) return
+        val url = startState.db.settings.webhookUrl.trim().ifBlank { com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL }
+        if (!url.startsWith("http")) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSyncingBranches = true) }
+            val listRes = WebhookService.listCloudBranches(url)
+            if (!listRes.ok) {
+                _uiState.update {
+                    it.copy(
+                        isSyncingBranches = false,
+                        cloudBranchStatus = listRes.message,
+                        toastMessage = if (!silent) listRes.message else it.toastMessage
+                    )
+                }
+                return@launch
+            }
+            val localNow = _uiState.value
+            val merged = localNow.branches.toMutableList()
+            val cloudIds = listRes.branches.map { it.id }.toSet()
+            var addedCount = 0
+            var updatedCount = 0
+            val wasFreshInstall = pendingFreshInstallRestore
+            val newIds = mutableSetOf<String>()
+
+            for (cb in listRes.branches) {
+                val existingIdx = merged.indexOfFirst { it.id == cb.id }
+                if (existingIdx < 0) {
+                    merged.add(cb)
+                    newIds.add(cb.id)
+                    addedCount++
+                } else {
+                    val cur = merged[existingIdx]
+                    merged[existingIdx] = cur.copy(
+                        label = cb.label.ifBlank { cur.label },
+                        shopName = cb.shopName.ifBlank { cur.shopName },
+                        address = cb.address.ifBlank { cur.address },
+                        phone = cb.phone.ifBlank { cur.phone }
+                    )
+                }
+            }
+
+            // 1) Pull ALL cloud branches in parallel for fast multi-branch recovery
+            val pullResults = coroutineScope {
+                listRes.branches.map { cb ->
+                    async { cb to WebhookService.pullFullState(url, cb.id) }
+                }.awaitAll()
+            }
+
+            var hasPendingLocalWrite = autoSyncJob?.isActive == true
+            for ((cb, pull) in pullResults) {
+                if (!pull.ok) continue
+                val isNewLocal = cb.id in newIds
+                val localBranch = branchStore.loadBranch(cb.id)
+                val localCount = localBranch.orders.size + localBranch.products.size
+                val localIsFreshEmpty = localBranch.orders.isEmpty() && localBranch.products.isEmpty()
+                val localSyncMs = parseIsoMs(localBranch.settings.lastWebhookSyncIso)
+                val cloudUpdatedMs = parseIsoMs(pull.updatedAt)
+
+                if (!pull.dbJson.isNullOrBlank()) {
+                    val parsed = repository.importJson(pull.dbJson)
+                    if (parsed != null) {
+                        val cloudCount = parsed.orders.size + parsed.products.size
+                        val isCloudNewer = cloudUpdatedMs > 0L && cloudUpdatedMs > localSyncMs && !(cb.id == localNow.activeBranchId && hasPendingLocalWrite)
+                        val shouldOverwrite = wasFreshInstall ||
+                            isNewLocal ||
+                            (localIsFreshEmpty && cloudCount > 0) ||
+                            isCloudNewer ||
+                            (cloudUpdatedMs == 0L && cloudCount > localCount)
+                        if (shouldOverwrite) {
+                            val normalized = parsed.copy(
+                                settings = parsed.settings.copy(
+                                    branchId = cb.id,
+                                    branchLabel = cb.label.ifBlank { parsed.settings.branchLabel },
+                                    webhookUrl = url,
+                                    lastWebhookSyncIso = pull.updatedAt?.takeIf { it.isNotBlank() } ?: nowIso()
+                                )
+                            )
+                            branchStore.saveBranch(cb.id, normalized)
+                            if (cb.id == _uiState.value.activeBranchId) {
+                                _uiState.update { st -> st.copy(db = normalized, isLocked = if (wasFreshInstall) normalized.settings.pinLockEnabled else st.isLocked) }
+                            }
+                            updatedCount++
+                        }
+                    }
+                } else if (pull.fallbackItems.isNotEmpty() && (wasFreshInstall || isNewLocal || localBranch.products.isEmpty())) {
+                    // Fallback recovery directly from Google Sheets Items_<branchId> tab!
+                    val recovered = localBranch.copy(
+                        products = pull.fallbackItems,
+                        settings = localBranch.settings.copy(
+                            branchId = cb.id,
+                            branchLabel = cb.label.ifBlank { localBranch.settings.branchLabel },
+                            webhookUrl = url,
+                            lastWebhookSyncIso = nowIso()
+                        )
+                    )
+                    branchStore.saveBranch(cb.id, recovered)
+                    if (cb.id == _uiState.value.activeBranchId) {
+                        _uiState.update { st -> st.copy(db = recovered) }
+                    }
+                    updatedCount++
+                }
+            }
+
+            if (wasFreshInstall && listRes.branches.isNotEmpty()) {
+                pendingFreshInstallRestore = false
+            }
+
+            // 2) Upload any local-only branch not yet registered in Google Sheets
+            val localOnly = localNow.branches.filter { it.id !in cloudIds }
+            val pushedLocalCount = if (localOnly.isNotEmpty()) {
+                coroutineScope {
+                    localOnly.map { lb ->
+                        async {
+                            val ldb = branchStore.loadBranch(lb.id)
+                            WebhookService.sendOrders(
+                                webhookUrl = url,
+                                event = "full_sync",
+                                orders = ldb.orders,
+                                shopName = ldb.settings.name,
+                                dbJson = repository.exportJsonCompact(ldb),
+                                branchId = lb.id,
+                                branchLabel = lb.label,
+                                shopAddress = ldb.settings.address,
+                                shopPhone = ldb.settings.phone,
+                                products = ldb.products,
+                                categories = ldb.categories
+                            ).ok
+                        }
+                    }.awaitAll().count { it }
+                }
+            } else 0
+
+            lastCloudSyncMs = System.currentTimeMillis()
+            branchStore.saveRegistry(merged)
+            val summaries = branchStore.computeSummaries(merged)
+            val statusTxt = "Cloud synced · ${merged.size} branch(es)" +
+                (if (addedCount > 0) " (+$addedCount pulled)" else "") +
+                (if (updatedCount > 0) " ($updatedCount updated)" else "") +
+                (if (pushedLocalCount > 0) " (+$pushedLocalCount uploaded)" else "")
+            _uiState.update {
+                it.copy(
+                    branches = merged,
+                    branchSummaries = summaries,
+                    isSyncingBranches = false,
+                    cloudBranchStatus = statusTxt,
+                    toastMessage = if (!silent || addedCount > 0 || updatedCount > 0) statusTxt else it.toastMessage
+                )
             }
         }
     }
@@ -440,7 +696,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             }
             val url = updatedOther.settings.webhookUrl.trim()
             if (updatedOther.settings.autoWebhookBackup && url.isNotBlank()) {
-                val json = repository.exportJson(updatedOther)
+                val json = repository.exportJsonCompact(updatedOther)
                 WebhookService.sendOrders(
                     webhookUrl = url,
                     event = "full_sync",
@@ -594,9 +850,6 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 toastMessage = "Order ${order.invoiceNo} saved!",
                 printSlip = if (openPrint) PrintSlipState(order, "ALL") else it.printSlip
             )
-        }
-        if (settings.autoWebhookBackup && settings.webhookUrl.isNotBlank()) {
-            scheduleAutoFullSync(_uiState.value.activeBranchId)
         }
     }
 
@@ -1025,7 +1278,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         val db = state.db.copy(settings = state.db.settings.copy(webhookUrl = url.trim(), branchId = brId, branchLabel = brLabel))
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncingWebhook = true) }
-            val fullJson = repository.exportJson(db)
+            val fullJson = repository.exportJsonCompact(db)
             val res = WebhookService.sendOrders(
                 webhookUrl = url,
                 event = "full_sync",

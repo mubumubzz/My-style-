@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Brush
@@ -97,6 +99,7 @@ import com.example.ui.components.KandooraSketchCanvas
 import com.example.ui.components.MonoText
 import com.example.ui.components.OptionEditorDialog
 import com.example.ui.components.PlacketVisualRow
+import com.example.ui.components.PocketVectorDrawing
 import com.example.ui.components.SketchPadDialog
 import com.example.ui.components.VisualOptionRow
 import com.example.ui.theme.AmberHighlight
@@ -917,6 +920,7 @@ private fun BespokePieceCard(
     var showPlacketEditor by remember { mutableStateOf(false) }
     var showSketchDialog by remember { mutableStateOf(false) }
     var showPocketSketchDialog by remember { mutableStateOf(false) }
+    var showPocketGridDialog by remember { mutableStateOf(false) }
 
     val settings = db.settings
     val visibleCollarOptions = remember(settings.hiddenCollarModels, settings.customCollarModels) {
@@ -1301,7 +1305,78 @@ private fun BespokePieceCard(
                         onUpdate(piece.copy(spec = spec.copy(placketType = it)))
                     }
 
-                    Text("Chest Pocket · جيب الصدر", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
+                    val selectedPocketOpt = AtelierConstants.chestPocketOptionForValue(spec.chestPocketModel)
+                    val selectedPocketNo = AtelierConstants.chestPocketModelNumber(spec.chestPocketModel)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFFAF6EC),
+                        border = BorderStroke(1.dp, Color(0xFFE7CFA0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(54.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color.White)
+                                    .border(1.dp, Color(0xFFE2D8C3), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Canvas(modifier = Modifier.size(48.dp)) {
+                                    PocketVectorDrawing.drawOnCompose(this, selectedPocketOpt.shape, darkBg = false)
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Surface(shape = RoundedCornerShape(6.dp), color = NavyObsidian) {
+                                        Text(
+                                            "MODEL $selectedPocketNo",
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = GoldLight,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Text(
+                                        "CHEST POCKET · ${AtelierConstants.CHEST_POCKET_MODELS.size} MODELS",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldDark,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Text(
+                                    "Model $selectedPocketNo · ${selectedPocketOpt.label}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyObsidian,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                if (selectedPocketOpt.labelAr.isNotBlank()) {
+                                    Text(
+                                        selectedPocketOpt.labelAr,
+                                        fontSize = 10.5.sp,
+                                        color = MutedSlate,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { showPocketGridDialog = true },
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, Color(0xFFD9D1C0)),
+                                modifier = Modifier.height(48.dp).testTag("open_pocket_grid_button")
+                            ) {
+                                Text("Grid", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                            }
+                        }
+                    }
                     ChestPocketVisualRow(
                         options = AtelierConstants.CHEST_POCKET_MODELS,
                         selectedValue = spec.chestPocketModel
@@ -1896,6 +1971,84 @@ private fun BespokePieceCard(
                 if (strokes.isNotEmpty()) onShowToast("Extra pocket drawing saved to Piece #$index")
             },
             onDismiss = { showPocketSketchDialog = false }
+        )
+    }
+
+    if (showPocketGridDialog) {
+        AlertDialog(
+            onDismissRequest = { showPocketGridDialog = false },
+            title = {
+                Text(
+                    "Chest Pocket · ${AtelierConstants.CHEST_POCKET_MODELS.size} Models",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NavyObsidian
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AtelierConstants.CHEST_POCKET_MODELS.chunked(3).forEachIndexed { rowIdx, rowOpts ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowOpts.forEachIndexed { colIdx, opt ->
+                                val modelNo = rowIdx * 3 + colIdx + 1
+                                val selected = spec.chestPocketModel == opt.value
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (selected) NavyObsidian else Color(0xFFFAF8F3),
+                                    border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) BurnishedGold else Color(0xFFDDE3EC)),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            onUpdate(piece.copy(spec = spec.copy(chestPocketModel = opt.value)))
+                                            showPocketGridDialog = false
+                                        }
+                                        .testTag("pocket_grid_model_$modelNo")
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(6.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(5.dp),
+                                            color = if (selected) BurnishedGold else NavyObsidian
+                                        ) {
+                                            Text(
+                                                "M$modelNo",
+                                                fontSize = 8.5.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = if (selected) NavyObsidian else GoldLight,
+                                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                        Canvas(modifier = Modifier.size(48.dp)) {
+                                            PocketVectorDrawing.drawOnCompose(this, opt.shape, darkBg = selected)
+                                        }
+                                        Text(
+                                            opt.label,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) Color.White else NavyObsidian,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(3 - rowOpts.size) { Spacer(modifier = Modifier.weight(1f)) }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showPocketGridDialog = false }) { Text("Close") }
+            }
         )
     }
 }

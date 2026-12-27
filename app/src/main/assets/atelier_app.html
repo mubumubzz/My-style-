@@ -664,6 +664,12 @@
     '  if (idx.getLastRow() >= 2) { var ids = idx.getRange(2,1,idx.getLastRow()-1,1).getValues(); for (var i=0;i<ids.length;i++){ if (String(ids[i][0])===id){ idx.getRange(i+2,1,1,6).setValues([row]); return; } } }',
     '  idx.appendRow(row);',
     '}',
+    'function deleteBranchFromIndex(ss, id){',
+    '  var idx = ss.getSheetByName(INDEX_SHEET);',
+    '  if (!idx || idx.getLastRow() < 2) return;',
+    '  var ids = idx.getRange(2,1,idx.getLastRow()-1,1).getValues();',
+    '  for (var i=ids.length-1;i>=0;i--){ if (String(ids[i][0])===id) idx.deleteRow(i+2); }',
+    '}',
     'function doPost(e) {',
     '  try {',
     '    var raw = (e && e.postData && e.postData.contents) ? e.postData.contents : "{}";',
@@ -672,6 +678,8 @@
     '    var branchId = cleanBranchId(data.branchId);',
     '    var branchLabel = data.branchLabel || (branchId === "main" ? "Main Branch" : branchId);',
     '    if (data.event === "test_ping") return jsonResponse({ ok: true, branchId: branchId, message: "Connected to " + ss.getName() });',
+    '    if (data.event === "delete_branch") { if (branchId !== "main") deleteBranchFromIndex(ss, branchId); return jsonResponse({ ok: true, branchId: branchId, deleted: true }); }',
+    '    if (data.event === "register_branch") { updateBranchIndex(ss, branchId, branchLabel, data.shopName||"", data.shopAddress||"", data.shopPhone||"", data.sentAt||new Date().toISOString()); return jsonResponse({ ok: true, branchId: branchId, registered: true }); }',
     '    if (data.dbJson) {',
     '      var bSheet = ss.getSheetByName(backupSheetName(branchId)) || ss.insertSheet(backupSheetName(branchId));',
     '      bSheet.clearContents();',
@@ -699,23 +707,36 @@
     '    return jsonResponse({ ok: true, branchId: branchId, rows: output.length, items: itemRows.length, savedBackup: !!data.dbJson, updatedAt: data.sentAt || new Date().toISOString() });',
     '  } catch (err) { return jsonResponse({ ok: false, error: String(err) }); }',
     '}',
+    'function readSheetItemRows(ss, id){',
+    '  var iSheet = ss.getSheetByName(itemsSheetName(id));',
+    '  if (!iSheet || iSheet.getLastRow() < 2) return [];',
+    '  var vals = iSheet.getRange(2, 1, iSheet.getLastRow() - 1, 14).getValues(), out = [];',
+    '  for (var i = 0; i < vals.length; i++) {',
+    '    var r = vals[i]; if (!String(r[2]||"").trim()) continue;',
+    '    out.push({ sku:String(r[0]||""), barcode:String(r[1]||r[0]||""), name:String(r[2]||""), category:String(r[3]||"Retail"), kind:String(r[4]||"retail"), style:String(r[5]||""), fabric:String(r[6]||""), costPrice:Number(r[7]||0), price:Number(r[8]||0), stock:Number(r[9]||0), totalCost:Number(r[10]||0), totalSell:Number(r[11]||0), estProfit:Number(r[12]||0), description:String(r[13]||"") });',
+    '  }',
+    '  return out;',
+    '}',
     'function doGet(e) {',
     '  try {',
     '    var ss = SpreadsheetApp.getActiveSpreadsheet();',
     '    var params = (e && e.parameter) ? e.parameter : {};',
     '    if (String(params.list || "") === "1") {',
-    '      var idx = ss.getSheetByName(INDEX_SHEET), outList = [];',
-    '      if (idx && idx.getLastRow() >= 2) { var rows = idx.getRange(2,1,idx.getLastRow()-1,6).getValues(); for (var k=0;k<rows.length;k++) outList.push({id:String(rows[k][0]||""),label:String(rows[k][1]||""),shopName:String(rows[k][2]||""),address:String(rows[k][3]||""),phone:String(rows[k][4]||""),updatedAt:String(rows[k][5]||"")}); }',
+    '      var idx = ss.getSheetByName(INDEX_SHEET), outList = [], seenIds = {};',
+    '      if (idx && idx.getLastRow() >= 2) { var rows = idx.getRange(2,1,idx.getLastRow()-1,6).getValues(); for (var k=0;k<rows.length;k++){ var rid=cleanBranchId(rows[k][0]||""); if(!rid||seenIds[rid]) continue; seenIds[rid]=true; outList.push({id:rid,label:String(rows[k][1]||rid),shopName:String(rows[k][2]||rid),address:String(rows[k][3]||""),phone:String(rows[k][4]||""),updatedAt:String(rows[k][5]||"")}); } }',
+    '      var sheets = ss.getSheets();',
+    '      for (var s=0; s<sheets.length; s++){ var sn=sheets[s].getName(), did=""; if(sn===BACKUP_SHEET||sn==="Items"||sn==="Orders") did="main"; else if(sn.indexOf(BACKUP_SHEET+"_")===0) did=cleanBranchId(sn.substring(BACKUP_SHEET.length+1)); else if(sn.indexOf("Items_")===0) did=cleanBranchId(sn.substring(6)); else if(sn.indexOf("Orders_")===0) did=cleanBranchId(sn.substring(7)); if(did && !seenIds[did] && sheets[s].getLastRow()>=2){ seenIds[did]=true; outList.push({id:did,label:did==="main"?"Main Branch":did,shopName:did==="main"?"MY STYLE":did,address:"",phone:"",updatedAt:""}); } }',
     '      return jsonResponse({ ok: true, branches: outList });',
     '    }',
     '    var branchId = cleanBranchId(params.branchId);',
     '    var bSheet = ss.getSheetByName(backupSheetName(branchId));',
-    '    if (!bSheet || bSheet.getLastRow() < 2) return jsonResponse({ ok: true, hasState: false, branchId: branchId, service: "MY STYLE Multi-Branch Webhook Active" });',
+    '    var itemRows = readSheetItemRows(ss, branchId);',
+    '    if (!bSheet || bSheet.getLastRow() < 2) return jsonResponse({ ok: true, hasState: false, branchId: branchId, itemRows: itemRows, service: "MY STYLE Multi-Branch Webhook Active" });',
     '    var meta = bSheet.getRange(1, 1, 1, 3).getValues()[0];',
     '    var count = Number(meta[2] || (bSheet.getLastRow() - 1));',
     '    var vals = bSheet.getRange(2, 2, Math.max(0, count), 1).getValues();',
     '    var out = ""; for (var i = 0; i < vals.length; i++) out += String(vals[i][0] || "");',
-    '    return jsonResponse({ ok: true, hasState: out.length > 2, branchId: branchId, updatedAt: String(meta[1] || ""), dbJson: out });',
+    '    return jsonResponse({ ok: true, hasState: out.length > 2, branchId: branchId, updatedAt: String(meta[1] || ""), dbJson: out, itemRows: itemRows });',
     '  } catch (err) { return jsonResponse({ ok: false, error: String(err) }); }',
     '}',
     'function jsonResponse(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }'
@@ -856,6 +877,7 @@
     return m;
   }
 
+  var wasFreshMainInstall = false;
   function loadInitialDb() {
     if (EMBEDDED_SEED && typeof EMBEDDED_SEED === 'object' && EMBEDDED_SEED.settings) {
       return normalizeLoadedDb(EMBEDDED_SEED, makeDemoSeed, 'main', (EMBEDDED_SEED.settings.branchLabel || 'Main Branch'));
@@ -867,6 +889,7 @@
         if (p && p.settings) return normalizeLoadedDb(p, makeDemoSeed, 'main', p.settings.branchLabel || 'Main Branch');
       }
     } catch (e) {}
+    wasFreshMainInstall = true;
     return normalizeLoadedDb(null, makeDemoSeed, 'main', 'Main Branch');
   }
 
@@ -1395,19 +1418,22 @@
     var curBr = branches.find(function(b){ return b.id === activeBranchId; });
     if (curBr) {
       if (!db.settings.branchLabel) db.settings.branchLabel = curBr.label;
-      curBr.label = db.settings.branchLabel || curBr.label;
-      curBr.shopName = db.settings.name || curBr.shopName;
-      curBr.address = db.settings.address || '';
-      curBr.phone = db.settings.phone || '';
-      curBr.trn = db.settings.trn || '';
-      curBr.webhookUrl = db.settings.webhookUrl || DEFAULT_WEBHOOK;
-      saveBranchesRegistry();
+      var nLbl = db.settings.branchLabel || curBr.label;
+      var nShop = db.settings.name || curBr.shopName;
+      var nAddr = db.settings.address || '';
+      var nPhone = db.settings.phone || '';
+      var nTrn = db.settings.trn || '';
+      var nUrl = db.settings.webhookUrl || DEFAULT_WEBHOOK;
+      if ((curBr.label||'') !== nLbl || (curBr.shopName||'') !== nShop || (curBr.address||'') !== nAddr || (curBr.phone||'') !== nPhone || (curBr.trn||'') !== nTrn || (curBr.webhookUrl||DEFAULT_WEBHOOK) !== nUrl) {
+        curBr.label = nLbl; curBr.shopName = nShop; curBr.address = nAddr; curBr.phone = nPhone; curBr.trn = nTrn; curBr.webhookUrl = nUrl;
+        saveBranchesRegistry();
+      }
     }
     saveBranchDb(activeBranchId, db);
     if (!skipSync && !suppressAutoSync && db.settings.autoWebhookBackup && (db.settings.webhookUrl||'').trim()) {
       clearTimeout(autoSyncTimer);
       var targetBr = activeBranchId;
-      autoSyncTimer = setTimeout(function(){ if (activeBranchId === targetBr) pushWebhook('full_sync', db.orders, true); }, 2000);
+      autoSyncTimer = setTimeout(function(){ if (activeBranchId === targetBr) pushWebhook('full_sync', db.orders, true); }, 4000);
     }
   }
 
@@ -3412,6 +3438,7 @@
     pendingProductEditorScanNote = '';
     if (isOtherBranch) {
       saveBranchDb(brId, targetDb);
+      pushBranchSnapshotToCloud(brId, targetDb, targetBrLabel, 'full_sync');
     } else {
       save();
     }
@@ -4114,8 +4141,15 @@
         '</div>';
     }).join('');
 
+    var cloudBar = '<div style="margin-top:8px;padding:9px 10px;border-radius:10px;background:#FAF8F3;border:1px solid #D9D1C0;color:#475569;font-size:11px">'+
+      '<div><strong>Permanent Cloud Sync:</strong> Every branch is saved to Google Sheets so it stays even after closing, reinstalling, or opening on Android / another device.</div>'+
+      '<div class="between" style="margin-top:7px;gap:8px">'+
+        '<span id="cloudBrStatusTxt" style="font-size:10.5px;font-weight:700;color:'+(cloudBrSyncing?'var(--gold-dark)':'var(--green)')+'">'+esc(cloudBrSyncing?'Syncing all branches with cloud...':(cloudBrStatus||'Tap Sync to pull branches from cloud'))+'</span>'+
+        '<button type="button" class="btn btn-sm btn-navy" '+(cloudBrSyncing?'disabled':'')+' onclick="syncAllBranchesFromCloud(false)">'+(cloudBrSyncing?'Syncing...':'Sync Cloud')+'</button>'+
+      '</div></div>';
+
     openModal('<div class="between"><div class="card-title">Branches &amp; Multi-Shop</div><button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+tabBtns+
-      '<div style="margin-top:8px;padding:8px 10px;border-radius:10px;background:#FAF8F3;border:1px solid #D9D1C0;color:#475569;font-size:11px">Each branch keeps completely separate orders, customers, stock, shop name, address, logo &amp; Google Sheet backup. Saved permanently in browser storage + IndexedDB.</div>'+
+      cloudBar+
       cardsHtml+
       '<div class="grid2" style="margin-top:10px">'+
         '<button type="button" class="btn btn-navy" onclick="openBranchManagerModal(\'create\')">+ Add New Branch</button>'+
@@ -4142,12 +4176,14 @@
       if (editId === activeBranchId) {
         db.settings.branchLabel=label; db.settings.name=shopName; db.settings.address=address; db.settings.phone=phone; db.settings.trn=trn; db.settings.webhookUrl=webhookUrl;
         save(true);
+        pushBranchSnapshotToCloud(editId, db, label, 'full_sync');
       } else {
         var other = loadBranchDb(editId);
         other.settings.branchLabel=label; other.settings.name=shopName; other.settings.address=address; other.settings.phone=phone; other.settings.trn=trn; other.settings.webhookUrl=webhookUrl;
         saveBranchDb(editId, other);
+        pushBranchSnapshotToCloud(editId, other, label, 'full_sync');
       }
-      render(); toast('Updated ' + label); openBranchManagerModal('list');
+      render(); toast('Updated & syncing ' + label); openBranchManagerModal('list');
     } else {
       clearTimeout(autoSyncTimer);
       save(true);
@@ -4163,14 +4199,16 @@
       db = newDb;
       cart = []; posDiscountValue = 0; draft = newDraft();
       applyTheme(); closeModal(); render();
-      toast('Created clean empty branch: ' + label);
+      pushBranchSnapshotToCloud(newId, newDb, label, 'full_sync');
+      toast('Created & synced branch to cloud: ' + label);
     }
   };
 
   window.deleteBranch = function(brId){
     if (brId === 'main') { toast('Main branch cannot be deleted'); return; }
     if (branches.length <= 1) { toast('At least one branch required'); return; }
-    if (!confirm('Delete this branch and its local data?')) return;
+    if (!confirm('Delete this branch from this device and cloud index?')) return;
+    var delUrl = (db && db.settings && db.settings.webhookUrl) || DEFAULT_WEBHOOK;
     branches = branches.filter(function(b){ return b.id !== brId; });
     saveBranchesRegistry();
     delete branchDbCache[cleanBranchId(brId)];
@@ -4181,7 +4219,143 @@
       setActiveBranchKey(activeBranchId);
       db = loadBranchDb(activeBranchId);
     }
+    try {
+      fetch(delUrl, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify({ event:'delete_branch', branchId:brId, branchLabel:brId, sentAt:new Date().toISOString() }) });
+    } catch (e) {}
     render(); toast('Branch deleted'); openBranchManagerModal('list');
+  };
+
+  var cloudBrSyncing = false;
+  var cloudBrStatus = '';
+  function pushBranchSnapshotToCloud(brId, brDb, brLbl, evName){
+    var url = ((brDb && brDb.settings && brDb.settings.webhookUrl) || (db && db.settings && db.settings.webhookUrl) || DEFAULT_WEBHOOK).trim();
+    if (!url || url.indexOf('http') !== 0) return Promise.resolve(false);
+    var d = brDb || loadBranchDb(brId);
+    var itemRows = (d.products||[]).map(function(p){
+      var cat = (d.categories||[]).find(function(c){ return c.id===p.categoryId; });
+      var cCost = (Number(p.costPrice)||0)*(Number(p.stock)||0);
+      var cSell = (Number(p.price)||0)*(Number(p.stock)||0);
+      return { sku:p.sku||'', barcode:p.barcode||p.sku||'', name:p.name||'', category:(cat&&cat.name)||'Retail', kind:p.kind||'retail', style:p.style||'', fabric:p.fabric||'', costPrice:Number(p.costPrice)||0, price:Number(p.price)||0, stock:Number(p.stock)||0, totalCost:cCost, totalSell:cSell, estProfit:cSell-cCost, description:p.description||'' };
+    });
+    var payload = {
+      event: evName || 'full_sync',
+      branchId: cleanBranchId(brId),
+      branchLabel: brLbl || (d.settings && d.settings.branchLabel) || brId,
+      shopName: (d.settings && d.settings.name) || brLbl || brId,
+      shopAddress: (d.settings && d.settings.address) || '',
+      shopPhone: (d.settings && d.settings.phone) || '',
+      sentAt: new Date().toISOString(),
+      orderCount: (d.orders||[]).length,
+      rows: [],
+      itemRows: itemRows,
+      dbJson: JSON.stringify(d)
+    };
+    return fetch(url, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) })
+      .then(function(){ cloudBrStatus = 'Cloud saved: ' + payload.branchLabel; return true; })
+      .catch(function(){ return false; });
+  }
+  var lastCloudSyncMs = 0;
+  function parseIsoMsSafe(iso){
+    if (!iso) return 0;
+    var t = Date.parse(String(iso));
+    return Number.isFinite(t) ? t : 0;
+  }
+  window.syncAllBranchesFromCloud = function(silent, force){
+    var url = ((db && db.settings && db.settings.webhookUrl) || DEFAULT_WEBHOOK).trim();
+    if (!url || url.indexOf('http') !== 0 || cloudBrSyncing) return Promise.resolve();
+    var nowMs = Date.now();
+    if (silent && !force && lastCloudSyncMs > 0 && (nowMs - lastCloudSyncMs) < 45000) return Promise.resolve();
+    cloudBrSyncing = true;
+    var stEl = document.getElementById('cloudBrStatusTxt');
+    if (stEl) stEl.textContent = 'Syncing all branches with cloud...';
+    var listUrl = url + (url.indexOf('?')===-1?'?':'&') + 'list=1';
+    return fetch(listUrl, { method:'GET' }).then(function(r){ return r.json(); }).then(function(res){
+      if (!res || !res.ok || !Array.isArray(res.branches)) {
+        cloudBrSyncing = false;
+        cloudBrStatus = 'Could not read cloud branch list';
+        if (!silent) toast(cloudBrStatus);
+        return;
+      }
+      var cloudBranches = res.branches.filter(function(b){ return b && b.id; });
+      var cloudIds = {};
+      var addedIds = {};
+      var added = 0, updated = 0;
+      var isFreshRestore = wasFreshMainInstall;
+      cloudBranches.forEach(function(cb){
+        var cid = cleanBranchId(cb.id);
+        cloudIds[cid] = true;
+        var ex = branches.find(function(b){ return b.id === cid; });
+        if (!ex) {
+          branches.push({ id:cid, label:cb.label||cid, shopName:cb.shopName||cid, address:cb.address||'', phone:cb.phone||'', trn:cb.trn||'', webhookUrl:url, createdAtIso:cb.updatedAt||new Date().toISOString() });
+          addedIds[cid] = true;
+          added++;
+        } else {
+          if (cb.label) ex.label = cb.label;
+          if (cb.shopName) ex.shopName = cb.shopName;
+          if (cb.address) ex.address = cb.address;
+          if (cb.phone) ex.phone = cb.phone;
+        }
+      });
+      var pullPromises = cloudBranches.map(function(cb){
+        var cid = cleanBranchId(cb.id);
+        var getUrl = url + (url.indexOf('?')===-1?'?':'&') + 'branchId=' + encodeURIComponent(cid);
+        return fetch(getUrl, { method:'GET' }).then(function(r){ return r.json(); }).then(function(pr){
+          if (!pr || !pr.ok) return;
+          var local = cid === activeBranchId ? db : loadBranchDb(cid);
+          var lCount = (local.orders||[]).length + (local.products||[]).length;
+          var isLocalEmpty = lCount === 0;
+          var localSyncMs = parseIsoMsSafe(local.settings && local.settings.lastWebhookSyncIso);
+          var cloudUpdatedMs = parseIsoMsSafe(pr.updatedAt);
+          if (pr.hasState && pr.dbJson) {
+            var parsed = JSON.parse(pr.dbJson);
+            if (!parsed || !parsed.settings) return;
+            var cCount = (parsed.orders||[]).length + (parsed.products||[]).length;
+            var isCloudNewer = cloudUpdatedMs > 0 && cloudUpdatedMs > localSyncMs;
+            if (isFreshRestore || addedIds[cid] || (isLocalEmpty && cCount > 0) || isCloudNewer || (cloudUpdatedMs === 0 && cCount > lCount)) {
+              var factory = cid==='main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(cid, cb.label||cid, cb.shopName||cid, cb.address||'', cb.phone||'', '', url); };
+              var norm = normalizeLoadedDb(parsed, factory, cid, cb.label||cid);
+              norm.settings.webhookUrl = url;
+              norm.settings.lastWebhookSyncIso = pr.updatedAt || new Date().toISOString();
+              saveBranchDb(cid, norm);
+              if (cid === activeBranchId) db = norm;
+              updated++;
+            }
+          } else if (Array.isArray(pr.itemRows) && pr.itemRows.length > 0 && (isFreshRestore || addedIds[cid] || !(local.products||[]).length)) {
+            // Fallback recovery directly from Google Sheets Items_<branchId> tab
+            local.products = pr.itemRows.map(function(it, idx){
+              var sku = it.sku || ('SKU-'+(idx+1));
+              return { id:'sheet_'+cid+'_'+sku, name:it.name, sku:sku, barcode:it.barcode||sku, categoryId:'cat_retail', kind:it.kind||'retail', style:it.style||'', fabric:it.fabric||'', costPrice:Number(it.costPrice)||0, price:Number(it.price)||0, stock:Number(it.stock)||0, description:it.description||'', imageBase64:'' };
+            });
+            local.settings.webhookUrl = url;
+            local.settings.lastWebhookSyncIso = new Date().toISOString();
+            saveBranchDb(cid, local);
+            if (cid === activeBranchId) db = local;
+            updated++;
+          }
+        }).catch(function(){});
+      });
+      if (isFreshRestore && cloudBranches.length > 0) wasFreshMainInstall = false;
+      // Push any local-only branch not yet in Google Sheets BranchesIndex
+      branches.forEach(function(lb){
+        if (!cloudIds[lb.id]) {
+          pullPromises.push(pushBranchSnapshotToCloud(lb.id, lb.id===activeBranchId?db:loadBranchDb(lb.id), lb.label, 'full_sync'));
+        }
+      });
+      return Promise.all(pullPromises).then(function(){
+        lastCloudSyncMs = Date.now();
+        saveBranchesRegistry();
+        cloudBrSyncing = false;
+        cloudBrStatus = 'Cloud synced · ' + branches.length + ' branch(es)' + (added ? ' (+'+added+' pulled)' : '') + (updated ? ' ('+updated+' updated)' : '');
+        render();
+        if (!silent || added > 0 || updated > 0) toast(cloudBrStatus);
+        var modalTitle = document.getElementById('modalContent');
+        if (modalTitle && modalTitle.innerHTML.indexOf('Branches &amp; Multi-Shop') !== -1) openBranchManagerModal('list');
+      });
+    }).catch(function(){
+      cloudBrSyncing = false;
+      cloudBrStatus = 'Offline — using saved local + IndexedDB data';
+      if (!silent) toast(cloudBrStatus);
+    });
   };
 
   window.exportAllBranchesJson = function(){
@@ -4773,6 +4947,7 @@
 
   render();
   hydrateFromIdbOnBoot();
+  setTimeout(function(){ if (typeof syncAllBranchesFromCloud === 'function') syncAllBranchesFromCloud(true); }, 600);
   if (db.settings.pinLockEnabled) lockScreen();
 </script>
 </body>

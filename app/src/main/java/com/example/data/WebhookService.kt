@@ -15,7 +15,13 @@ data class PullStateResult(
     val ok: Boolean,
     val message: String,
     val dbJson: String? = null,
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    val fallbackItems: List<ProductItem> = emptyList()
+)
+data class CloudBranchListResult(
+    val ok: Boolean,
+    val message: String,
+    val branches: List<BranchInfo> = emptyList()
 )
 
 object WebhookService {
@@ -186,7 +192,35 @@ object WebhookService {
                 val hasState = obj.optBoolean("hasState", false)
                 val dbJson = obj.optString("dbJson", "")
                 val updatedAt = obj.optString("updatedAt", "")
-                if (!hasState || dbJson.isBlank()) {
+                val fallbackItems = mutableListOf<ProductItem>()
+                val itemsArr = obj.optJSONArray("itemRows")
+                if (itemsArr != null) {
+                    for (i in 0 until itemsArr.length()) {
+                        val itObj = itemsArr.optJSONObject(i) ?: continue
+                        val name = itObj.optString("name", "").trim()
+                        if (name.isBlank()) continue
+                        val sku = itObj.optString("sku", "SKU-${i + 1}").ifBlank { "SKU-${i + 1}" }
+                        val barcode = itObj.optString("barcode", sku).ifBlank { sku }
+                        fallbackItems.add(
+                            ProductItem(
+                                id = "sheet_${safeBranch}_$sku",
+                                name = name,
+                                sku = sku,
+                                barcode = barcode,
+                                categoryId = "cat_retail",
+                                kind = itObj.optString("kind", "retail").ifBlank { "retail" },
+                                style = itObj.optString("style", "").takeIf { s -> s.isNotBlank() },
+                                fabric = itObj.optString("fabric", "").takeIf { s -> s.isNotBlank() },
+                                costPrice = itObj.optDouble("costPrice", 0.0),
+                                price = itObj.optDouble("price", 0.0),
+                                stock = itObj.optInt("stock", 0),
+                                imageKey = "img_kandoora_emirati",
+                                description = itObj.optString("description", "")
+                            )
+                        )
+                    }
+                }
+                if ((!hasState || dbJson.isBlank()) && fallbackItems.isEmpty()) {
                     return@withContext PullStateResult(
                         false,
                         "No cloud backup found yet. Push Full Backup first (and make sure Apps Script is redeployed with the latest code)."
@@ -194,13 +228,66 @@ object WebhookService {
                 }
                 PullStateResult(
                     ok = true,
-                    message = "Pulled latest backup from Google Sheet${if (updatedAt.isNotBlank()) " ($updatedAt)" else ""}.",
-                    dbJson = dbJson,
-                    updatedAt = updatedAt
+                    message = if (hasState && dbJson.isNotBlank()) {
+                        "Pulled latest backup from Google Sheet${if (updatedAt.isNotBlank()) " ($updatedAt)" else ""}."
+                    } else {
+                        "Recovered ${fallbackItems.size} item(s) from Google Sheet Items tab."
+                    },
+                    dbJson = dbJson.takeIf { hasState && it.isNotBlank() },
+                    updatedAt = updatedAt,
+                    fallbackItems = fallbackItems
                 )
             }
         } catch (e: Exception) {
             PullStateResult(false, "Pull failed: ${e.message ?: "Check URL & internet"}")
+        }
+    }
+
+    suspend fun listCloudBranches(webhookUrl: String): CloudBranchListResult = withContext(Dispatchers.IO) {
+        val url = webhookUrl.trim()
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            return@withContext CloudBranchListResult(false, "Enter a valid webhook URL.")
+        }
+        try {
+            val getUrl = if (url.contains("?")) "$url&list=1" else "$url?list=1"
+            val req = Request.Builder().url(getUrl).get().build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    return@withContext CloudBranchListResult(false, "Cloud branch list failed: HTTP ${resp.code}.")
+                }
+                val body = resp.body?.string().orEmpty()
+                if (body.isBlank()) {
+                    return@withContext CloudBranchListResult(false, "Empty cloud branch list response.")
+                }
+                val obj = JSONObject(body)
+                if (!obj.optBoolean("ok", false)) {
+                    return@withContext CloudBranchListResult(false, obj.optString("error", "Apps Script error"))
+                }
+                val arr = obj.optJSONArray("branches")
+                val out = mutableListOf<BranchInfo>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val b = arr.optJSONObject(i) ?: continue
+                        val id = b.optString("id", "").trim()
+                        if (id.isBlank()) continue
+                        out.add(
+                            BranchInfo(
+                                id = id,
+                                label = b.optString("label", id).ifBlank { id },
+                                shopName = b.optString("shopName", id).ifBlank { id },
+                                address = b.optString("address", ""),
+                                phone = b.optString("phone", ""),
+                                trn = b.optString("trn", ""),
+                                webhookUrl = url,
+                                createdAtIso = b.optString("updatedAt", nowIso())
+                            )
+                        )
+                    }
+                }
+                CloudBranchListResult(true, "Found ${out.size} branch(es) in cloud.", out)
+            }
+        } catch (e: Exception) {
+            CloudBranchListResult(false, "Cloud branch list failed: ${e.message ?: "Check connection"}")
         }
     }
 }
