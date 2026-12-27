@@ -53,10 +53,9 @@ fun TailorKotMeasureBlock(
 ) {
     val isConvertedLen = conversion.needed && conversion.cutLength != null
     val displayLen = if (isConvertedLen) {
-        val cl = conversion.cutLength!!
-        if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
+        AtelierLogic.formatFractionDouble(conversion.cutLength!!)
     } else {
-        measurements.length
+        AtelierLogic.formatFraction(measurements.length)
     }
     val openCode = AtelierLogic.kotOpeningCode(spec)
     val thCode = AtelierLogic.kotTarbooshaCode(spec)
@@ -101,7 +100,7 @@ fun TailorKotMeasureBlock(
                 )
                 if (isConvertedLen) {
                     Text(
-                        "Orig ${measurements.length}\"",
+                        "Orig ${AtelierLogic.formatFraction(measurements.length)}\"",
                         fontSize = 8.sp,
                         color = AmberHighlight,
                         fontWeight = FontWeight.Bold,
@@ -122,7 +121,7 @@ fun TailorKotMeasureBlock(
             ) {
                 Text("HAND LEN", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
                 Text(
-                    measurements.sleeve.ifBlank { "—" },
+                    AtelierLogic.formatFraction(measurements.sleeve).ifBlank { "—" },
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp,
@@ -144,7 +143,7 @@ fun TailorKotMeasureBlock(
             ) {
                 Text("OPEN/RIGHAL", fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
                 Text(
-                    measurements.cuff.ifBlank { "—" },
+                    AtelierLogic.formatFraction(measurements.cuff).ifBlank { "—" },
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
@@ -157,7 +156,7 @@ fun TailorKotMeasureBlock(
                     modifier = Modifier.fillMaxWidth(0.75f).padding(vertical = 2.dp)
                 )
                 Text(
-                    measurements.armhole.ifBlank { "—" },
+                    AtelierLogic.formatFraction(measurements.armhole).ifBlank { "—" },
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
@@ -178,7 +177,7 @@ fun TailorKotMeasureBlock(
             ) {
                 Text("NECK", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
                 Text(
-                    "N ${measurements.neck.ifBlank { "—" }}",
+                    "N ${AtelierLogic.formatFraction(measurements.neck).ifBlank { "—" }}",
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp,
@@ -213,7 +212,7 @@ fun TailorKotMeasureBlock(
                 ) {
                     Text(lbl, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
                     Text(
-                        v.ifBlank { "—" },
+                        AtelierLogic.formatFraction(v).ifBlank { "—" },
                         fontFamily = JetBrainsMonoFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 18.sp,
@@ -268,10 +267,10 @@ fun TailorKotMeasureBlock(
     }
 
     val extras = listOfNotNull(
-        measurements.shoulder.takeIf { it.isNotBlank() }?.let { "Sh: $it" },
-        measurements.neckTotal.takeIf { it.isNotBlank() }?.let { "Neck Tot: $it" },
-        measurements.seat.takeIf { it.isNotBlank() }?.let { "Seat: $it" },
-        measurements.bodyFull.takeIf { it.isNotBlank() }?.let { "Body Full: $it" }
+        measurements.shoulder.takeIf { it.isNotBlank() }?.let { "Sh: ${AtelierLogic.formatFraction(it)}" },
+        measurements.neckTotal.takeIf { it.isNotBlank() }?.let { "Neck Tot: ${AtelierLogic.formatFraction(it)}" },
+        measurements.seat.takeIf { it.isNotBlank() }?.let { "Seat: ${AtelierLogic.formatFraction(it)}" },
+        measurements.bodyFull.takeIf { it.isNotBlank() }?.let { "Body Full: ${AtelierLogic.formatFraction(it)}" }
     )
     if (extras.isNotEmpty()) {
         Text(

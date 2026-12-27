@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -71,8 +72,31 @@ fun BranchManagerDialog(
     summaries: List<BranchSummary>,
     currency: String,
     onSwitchBranch: (String) -> Unit,
-    onCreateBranch: (label: String, shopName: String, address: String, phone: String, trn: String, webhookUrl: String) -> Unit,
-    onUpdateBranch: (branchId: String, label: String, shopName: String, address: String, phone: String, trn: String, webhookUrl: String) -> Unit,
+    onCreateBranch: (
+        label: String,
+        shopName: String,
+        address: String,
+        phone: String,
+        trn: String,
+        webhookUrl: String,
+        orderPrefix: String,
+        orderStart: Int,
+        posPrefix: String,
+        posStart: Int
+    ) -> Unit,
+    onUpdateBranch: (
+        branchId: String,
+        label: String,
+        shopName: String,
+        address: String,
+        phone: String,
+        trn: String,
+        webhookUrl: String,
+        orderPrefix: String,
+        orderStart: Int,
+        posPrefix: String,
+        posStart: Int
+    ) -> Unit,
     onDeleteBranch: (String) -> Unit,
     onAddItemToBranch: (BranchInfo) -> Unit = {},
     onExportAllBranches: () -> Unit,
@@ -92,6 +116,10 @@ fun BranchManagerDialog(
     var phone by remember { mutableStateOf("") }
     var trn by remember { mutableStateOf("") }
     var webhookUrl by remember { mutableStateOf("") }
+    var orderPrefix by remember { mutableStateOf("K-") }
+    var orderStart by remember { mutableStateOf("1001") }
+    var posPrefix by remember { mutableStateOf("R-") }
+    var posStart by remember { mutableStateOf("1") }
 
     fun openCreate() {
         editingBranch = null
@@ -101,6 +129,10 @@ fun BranchManagerDialog(
         phone = ""
         trn = ""
         webhookUrl = ""
+        orderPrefix = "K-"
+        orderStart = "1001"
+        posPrefix = "R-"
+        posStart = "1"
         mode = "CREATE"
     }
 
@@ -112,6 +144,10 @@ fun BranchManagerDialog(
         phone = b.phone
         trn = b.trn
         webhookUrl = b.webhookUrl
+        orderPrefix = b.orderBillPrefix.ifBlank { "K-" }
+        orderStart = b.orderStartNumber.coerceAtLeast(1).toString()
+        posPrefix = b.posBillPrefix.ifBlank { "R-" }
+        posStart = b.posStartNumber.coerceAtLeast(1).toString()
         mode = "EDIT"
     }
 
@@ -269,6 +305,13 @@ fun BranchManagerDialog(
                                             if (br.phone.isNotBlank()) {
                                                 Text(br.phone, fontSize = 10.5.sp, fontFamily = JetBrainsMonoFamily, color = Color(0xFF475569))
                                             }
+                                            Text(
+                                                "Order: #${br.orderBillPrefix.ifBlank { "K-" }}${br.orderStartNumber.coerceAtLeast(1)}  ·  POS: #${br.posBillPrefix.ifBlank { "R-" }}${br.posStartNumber.coerceAtLeast(1)}",
+                                                fontSize = 10.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = GoldDark
+                                            )
                                         }
                                     }
                                     if (sum != null) {
@@ -546,6 +589,98 @@ fun BranchManagerDialog(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth().testTag("branch_form_webhook")
                         )
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFAF8F3),
+                            border = BorderStroke(1.dp, Color(0xFFD9D1C0)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val prefixPresets = listOf("A-", "B-", "C-", "D-", "K-", "M-", "P-", "R-", "S-")
+                                Text(
+                                    "BILL NUMBERING (SELECT OR TYPE FIRST LETTER + START #)",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldDark
+                                )
+                                Text("Order Prefix (tap letter or type below)", fontSize = 10.sp, color = Color(0xFF475569), fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    prefixPresets.forEach { preset ->
+                                        SelectChip(
+                                            label = preset,
+                                            selected = orderPrefix.trim().equals(preset, ignoreCase = true),
+                                            onClick = { orderPrefix = preset },
+                                            modifier = Modifier.testTag("branch_order_prefix_chip_${preset.trimEnd('-').lowercase()}")
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedTextField(
+                                        value = orderPrefix,
+                                        onValueChange = { orderPrefix = it.uppercase().replace(Regex("\\s+"), "") },
+                                        label = { Text("Order Prefix") },
+                                        placeholder = { Text("A-, K-, M-") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f).testTag("branch_form_order_prefix")
+                                    )
+                                    OutlinedTextField(
+                                        value = orderStart,
+                                        onValueChange = { orderStart = it.filter(Char::isDigit) },
+                                        label = { Text(if (isEdit) "Next Order #" else "Start Order #") },
+                                        placeholder = { Text("1001") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f).testTag("branch_form_order_start")
+                                    )
+                                }
+                                Text("POS Prefix (tap letter or type below)", fontSize = 10.sp, color = Color(0xFF475569), fontWeight = FontWeight.SemiBold)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    prefixPresets.forEach { preset ->
+                                        SelectChip(
+                                            label = preset,
+                                            selected = posPrefix.trim().equals(preset, ignoreCase = true),
+                                            onClick = { posPrefix = preset },
+                                            modifier = Modifier.testTag("branch_pos_prefix_chip_${preset.trimEnd('-').lowercase()}")
+                                        )
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedTextField(
+                                        value = posPrefix,
+                                        onValueChange = { posPrefix = it.uppercase().replace(Regex("\\s+"), "") },
+                                        label = { Text("POS Prefix") },
+                                        placeholder = { Text("R-, P-, A-") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f).testTag("branch_form_pos_prefix")
+                                    )
+                                    OutlinedTextField(
+                                        value = posStart,
+                                        onValueChange = { posStart = it.filter(Char::isDigit) },
+                                        label = { Text(if (isEdit) "Next POS #" else "Start POS #") },
+                                        placeholder = { Text("1") },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f).testTag("branch_form_pos_start")
+                                    )
+                                }
+                                val previewOrd = "${orderPrefix.trim().ifBlank { "K-" }}${orderStart.toIntOrNull()?.coerceAtLeast(1) ?: 1001}"
+                                val previewPos = "${posPrefix.trim().ifBlank { "R-" }}${posStart.toIntOrNull()?.coerceAtLeast(1) ?: 1}"
+                                Text(
+                                    "Preview -> Order: #$previewOrd   ·   POS: #$previewPos",
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyObsidian
+                                )
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                             OutlinedButton(
                                 onClick = { mode = "LIST" },
@@ -555,10 +690,14 @@ fun BranchManagerDialog(
                             Button(
                                 onClick = {
                                     if (label.isBlank()) return@Button
+                                    val oPref = orderPrefix.trim().ifBlank { "K-" }
+                                    val oNum = orderStart.toIntOrNull()?.coerceAtLeast(1) ?: 1001
+                                    val pPref = posPrefix.trim().ifBlank { "R-" }
+                                    val pNum = posStart.toIntOrNull()?.coerceAtLeast(1) ?: 1
                                     if (isEdit && editingBranch != null) {
-                                        onUpdateBranch(editingBranch!!.id, label, shopName, address, phone, trn, webhookUrl)
+                                        onUpdateBranch(editingBranch!!.id, label, shopName, address, phone, trn, webhookUrl, oPref, oNum, pPref, pNum)
                                     } else {
-                                        onCreateBranch(label, shopName, address, phone, trn, webhookUrl)
+                                        onCreateBranch(label, shopName, address, phone, trn, webhookUrl, oPref, oNum, pPref, pNum)
                                     }
                                     mode = "LIST"
                                 },

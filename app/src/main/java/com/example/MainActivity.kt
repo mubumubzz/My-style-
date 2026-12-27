@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Store
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -170,6 +172,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
 
     val isOwnerUser = activeStaff?.role?.equals("owner", ignoreCase = true) == true
     var showGlobalScanner by remember { mutableStateOf(false) }
+    var openPosScannerTick by remember { mutableIntStateOf(0) }
     var showBranchManager by remember { mutableStateOf(false) }
     var pendingClientKey by remember { mutableStateOf<String?>(null) }
     var pendingPosBarcode by remember { mutableStateOf<String?>(null) }
@@ -327,6 +330,30 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
     val isDark = state.db.settings.darkMode
 
     MyStyleTheme(darkTheme = isDark) {
+        if (state.isLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.White),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(R.drawable.img_my_style_logo),
+                        contentDescription = "MY STYLE Gents Garments",
+                        modifier = Modifier.size(196.dp)
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                    CircularProgressIndicator(
+                        color = BurnishedGold,
+                        strokeWidth = 3.dp,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+            }
+            return@MyStyleTheme
+        }
+
         if (state.isLocked) {
             PinLockScreen(
                 settings = state.db.settings,
@@ -450,7 +477,13 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     IconButton(
-                                        onClick = { showGlobalScanner = true },
+                                        onClick = {
+                                            if (!isTailorUser && effectiveWorkspace == AtelierWorkspace.POS) {
+                                                openPosScannerTick++
+                                            } else {
+                                                showGlobalScanner = true
+                                            }
+                                        },
                                         modifier = Modifier.testTag("header_qr_scanner_button")
                                     ) {
                                         Surface(
@@ -774,13 +807,17 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onUpdateProduct = vm::updateProduct,
                                     onAdjustStock = vm::updateProductStock,
                                     onSetStock = vm::setProductStock,
+                                    onAdjustMeters = vm::adjustProductMeters,
+                                    onSetMeters = vm::setProductMeters,
+                                    onAdjustVariantMeters = vm::adjustProductVariantMeters,
                                     onCancelSale = vm::cancelRetailSale,
                                     onRefundSale = vm::refundRetailSale,
                                     onExportStockCsv = vm::exportActiveStockCsv,
                                     onImportStockCsv = vm::importStockCsvIntoActiveBranch,
                                     onShowToast = vm::showToast,
                                     pendingScanCode = pendingPosBarcode,
-                                    onPendingScanConsumed = { pendingPosBarcode = null }
+                                    onPendingScanConsumed = { pendingPosBarcode = null },
+                                    openScannerTick = openPosScannerTick
                                 )
                                 AtelierWorkspace.ORDERS -> OrdersScreen(
                                     db = state.db,
@@ -931,6 +968,9 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                 ProductEditorDialog(
                     initial = null,
                     categories = targetBranchCategories.ifEmpty { state.db.categories },
+                    fabricOptions = state.db.fabricOptions,
+                    stdMeters = state.db.settings.fabricMetersStandard,
+                    u48Meters = state.db.settings.fabricMetersUnder48,
                     branchBadge = "${br.label} (${br.shopName})",
                     onSave = { item ->
                         vm.addProductToBranch(br.id, item)

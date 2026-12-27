@@ -26,7 +26,11 @@ fun createEmptyBranchDatabase(
     trn: String,
     webhookUrl: String,
     ownerName: String = "Owner",
-    ownerPin: String = "1234"
+    ownerPin: String = "1234",
+    orderBillPrefix: String = "K-",
+    orderStartNumber: Int = 1001,
+    posBillPrefix: String = "R-",
+    posStartNumber: Int = 1
 ): AtelierDatabase {
     val safeLabel = branchLabel.trim().ifBlank { "Branch" }
     val safeShop = shopName.trim().ifBlank { safeLabel }
@@ -38,8 +42,10 @@ fun createEmptyBranchDatabase(
             trn = trn.trim(),
             phone = phone.trim(),
             address = address.trim(),
-            nextOrderNumber = 1001,
-            nextRetailBillNumber = 1,
+            orderBillPrefix = orderBillPrefix.trim().ifBlank { "K-" },
+            nextOrderNumber = orderStartNumber.coerceAtLeast(1),
+            posBillPrefix = posBillPrefix.trim().ifBlank { "R-" },
+            nextRetailBillNumber = posStartNumber.coerceAtLeast(1),
             webhookUrl = webhookUrl.trim().ifBlank { AtelierConstants.DEFAULT_WEBHOOK_URL },
             autoWebhookBackup = true,
             logoBase64 = "",

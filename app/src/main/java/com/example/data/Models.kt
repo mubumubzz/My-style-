@@ -97,9 +97,9 @@ data class BespokeKandooraItem(
     val style: String = "Emirati (UAE)",
     val collarType: String = "Collarless Round (Emirati)",
     val collarShape: String = "Normal (عادي)",
-    val placketType: String = "Hidden Snap (Tich)",
+    val placketType: String = "Saada (سادة)",
     val sleeveCuffType: String = "Open Straight (Emirati)",
-    val tarbooshaType: String = "Long Hanging (Emirati)",
+    val tarbooshaType: String = "None (Clean Placket)",
     val tarbooshaModelNumber: String = "",
     val tarbooshaNote: String = "",
     val finishStyle: String = "Sada (سادة)",
@@ -107,7 +107,7 @@ data class BespokeKandooraItem(
     val handCuff: Boolean = false,
     val includeKuwaitiTag: Boolean = false,
     val measurementSystem: String = "Arabic (عربي)",
-    val emiratiButtonType: String = "Press Button (طقطق)",
+    val emiratiButtonType: String = "Saada Button (زر سادة)",
     val emiratiBuildMode: String = "Both: Button + Stitching (الاثنين)",
     val emiratiWorks: List<String> = emptyList(),
     val chestPocketModel: String = "None (Clean Chest)",
@@ -139,7 +139,11 @@ data class BespokeKandooraItem(
     val completedQty: Int = 0,
     val completedPieceNumbers: List<Int> = emptyList(),
     val pocketSketchStrokes: List<SketchStroke> = emptyList(),
-    val pocketSketchNote: String = ""
+    val pocketSketchNote: String = "",
+    val deductedMeters: Double = 0.0,
+    val deductedProductId: String = "",
+    val deductedVariantId: String = "",
+    val deductedVariantNumber: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -168,7 +172,9 @@ data class ShopSettings(
     val address: String = "New Al Falah Village 2 B Block, Near Starbucks, Shop No. V2 G7, Abu Dhabi - U.A.E",
     val website: String = "",
     val socialMedia: String = "@mystylegents",
+    val orderBillPrefix: String = "K-",
     val nextOrderNumber: Int = 1005,
+    val posBillPrefix: String = "R-",
     val nextRetailBillNumber: Int = 503,
     val vatRate: Double = 0.05,
     val currency: String = "AED",
@@ -191,7 +197,11 @@ data class ShopSettings(
     val branchId: String = "main",
     val branchLabel: String = "Main Branch",
     val piecesPerTailorPerDay: Int = 5,
-    val deliveryLeadDays: Int = 7
+    val deliveryLeadDays: Int = 7,
+    val fabricMetersStandard: Double = 3.5,
+    val fabricMetersUnder48: Double = 3.0,
+    val cloudBranches: List<BranchInfo> = emptyList(),
+    val deletedBranchIds: List<String> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)
@@ -223,6 +233,15 @@ data class Category(
 )
 
 @JsonClass(generateAdapter = true)
+data class FabricVariant(
+    val id: String = "",
+    val number: String = "1",
+    val colorName: String = "",
+    val colorHex: String = "#FFFFFF",
+    val stockMeters: Double = 0.0
+)
+
+@JsonClass(generateAdapter = true)
 data class ProductItem(
     val id: String,
     val sku: String,
@@ -237,7 +256,10 @@ data class ProductItem(
     val stock: Int,
     val imageKey: String,
     val description: String,
-    val imageBase64: String = ""
+    val imageBase64: String = "",
+    val isFabricMeters: Boolean = false,
+    val stockMeters: Double = 0.0,
+    val variants: List<FabricVariant> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)
@@ -378,7 +400,11 @@ data class BranchInfo(
     val phone: String = "",
     val trn: String = "",
     val webhookUrl: String = "",
-    val createdAtIso: String = ""
+    val createdAtIso: String = "",
+    val orderBillPrefix: String = "K-",
+    val orderStartNumber: Int = 1001,
+    val posBillPrefix: String = "R-",
+    val posStartNumber: Int = 1
 )
 
 data class BranchSummary(

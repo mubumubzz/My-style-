@@ -90,11 +90,12 @@ fun PinLockScreen(
             ShopLogoImage(
                 settings = settings,
                 contentDescription = settings.name,
+                useFullDefaultLogo = true,
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .size(116.dp)
+                    .clip(RoundedCornerShape(22.dp))
                     .background(Color.White)
-                    .padding(4.dp)
+                    .padding(8.dp)
             )
             Spacer(modifier = Modifier.height(14.dp))
             Text(settings.name, style = MaterialTheme.typography.headlineSmall, color = Color.White)

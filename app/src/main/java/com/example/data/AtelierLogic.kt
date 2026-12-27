@@ -181,14 +181,69 @@ object AtelierLogic {
         else -> "arabic"
     }
 
-    fun kotOpeningCode(spec: BespokeKandooraItem): String {
-        val hay = "${spec.emiratiButtonType} ${spec.placketType} ${spec.finishStyle}".lowercase()
-        return when {
-            hay.contains("chain") || hay.contains("zip") || hay.contains("تشين") || hay.contains("سحاب") -> "CHAIN"
-            hay.contains("press") || hay.contains("tich") || hay.contains("snap") || hay.contains("طقطق") -> "PRESS"
-            spec.finishStyle.lowercase().contains("bath") || spec.finishStyle.contains("باث") -> "BATH"
-            else -> "SADA"
+    /** Only Saudi, Kuwaiti, Jallabiya, and Qatari kandooras have a chest pocket — never Emirati / Arabic. */
+    fun supportsChestPocket(style: String): Boolean {
+        val st = style.trim().lowercase()
+        return st.contains("kuwait") ||
+            st.contains("jallabi") ||
+            st.contains("saudi") ||
+            st.contains("qatar")
+    }
+
+    /** Returns true only when the style supports a chest pocket AND a non-None pocket model is chosen. */
+    fun shouldShowChestPocket(spec: BespokeKandooraItem): Boolean {
+        if (!supportsChestPocket(spec.style)) return false
+        val pm = spec.chestPocketModel.trim().lowercase()
+        return pm.isNotEmpty() && !pm.startsWith("none") && !pm.contains("no pocket") && pm != "clean chest"
+    }
+
+    fun formatBillNo(prefix: String, number: Int, fallbackPrefix: String = "K-"): String {
+        val clean = prefix.trim().replace(Regex("\\s+"), "").ifBlank { fallbackPrefix }
+        return "$clean${number.coerceAtLeast(1)}"
+    }
+
+    /** Formats decimal inch measurements (e.g. 58.75 -> 58¾, 55.5 -> 55½, 69.25 -> 69¼). */
+    fun formatFraction(raw: String): String {
+        val t = raw.trim()
+        if (t.isEmpty()) return ""
+        val d = t.toDoubleOrNull() ?: return t
+        return formatFractionDouble(d)
+    }
+
+    fun formatFractionDouble(value: Double): String {
+        if (!value.isFinite()) return ""
+        val sign = if (value < 0.0) "-" else ""
+        val absVal = abs(value)
+        var whole = kotlin.math.floor(absVal + 1e-9).toLong()
+        val frac = absVal - whole
+        val fracGlyph = when {
+            frac < 0.06 -> ""
+            abs(frac - 0.25) < 0.06 -> "¼"
+            abs(frac - 0.50) < 0.06 -> "½"
+            abs(frac - 0.75) < 0.06 -> "¾"
+            frac > 0.94 -> {
+                whole += 1L
+                ""
+            }
+            else -> return String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
         }
+        return when {
+            fracGlyph.isEmpty() -> "$sign$whole"
+            whole == 0L -> "$sign$fracGlyph"
+            else -> "$sign$whole$fracGlyph"
+        }
+    }
+
+    fun kotOpeningCode(spec: BespokeKandooraItem): String {
+        val btn = spec.emiratiButtonType.lowercase()
+        val pl = spec.placketType.lowercase()
+        // Respect explicit user choice on Opening / Button first (default SADA)
+        if (btn.contains("chain") || btn.contains("zip") || btn.contains("تشين") || btn.contains("سحاب")) return "CHAIN"
+        if (btn.contains("press") || btn.contains("tich") || btn.contains("snap") || btn.contains("طقطق")) return "PRESS"
+        if (btn.contains("saada") || btn.contains("sada") || btn.contains("سادة")) return "SADA"
+        if (pl.contains("chain") || pl.contains("zip") || pl.contains("تشين") || pl.contains("سحاب")) return "CHAIN"
+        if (pl.contains("press") || pl.contains("tich") || pl.contains("snap") || pl.contains("طقطق")) return "PRESS"
+        return "SADA"
     }
 
     fun kotTarbooshaCode(spec: BespokeKandooraItem): String {
@@ -279,6 +334,214 @@ object AtelierLogic {
     fun isUnder48Length(lengthStr: String): Boolean {
         val lenNum = lengthStr.trim().toDoubleOrNull() ?: return false
         return lenNum > 0.0 && lenNum < 48.0
+    }
+
+    fun isFabricRoll(product: ProductItem): Boolean =
+        product.isFabricMeters || product.kind.equals("fabric", ignoreCase = true) || product.stockMeters > 0.0 || product.variants.isNotEmpty()
+
+    fun hasFabricVariants(product: ProductItem): Boolean =
+        product.variants.isNotEmpty()
+
+    fun totalFabricMeters(product: ProductItem): Double =
+        if (product.variants.isNotEmpty()) {
+            roundMeters(product.variants.sumOf { it.stockMeters.coerceAtLeast(0.0) })
+        } else {
+            roundMeters(product.stockMeters.coerceAtLeast(0.0))
+        }
+
+    fun stitchablePiecesForProduct(product: ProductItem, perPieceMeters: Double): Int =
+        if (product.variants.isNotEmpty()) {
+            product.variants.sumOf { stitchablePieces(it.stockMeters, perPieceMeters) }
+        } else {
+            stitchablePieces(product.stockMeters, perPieceMeters)
+        }
+
+    fun normalizeVariantNumber(raw: String): String =
+        raw.trim().removePrefix("#").trim().lowercase(java.util.Locale.US)
+
+    fun findMatchingVariant(
+        product: ProductItem,
+        variantId: String = "",
+        colorNumber: String = "",
+        colorName: String = ""
+    ): FabricVariant? {
+        if (product.variants.isEmpty()) return null
+        val vid = variantId.trim()
+        if (vid.isNotEmpty()) {
+            product.variants.find { it.id == vid }?.let { return it }
+        }
+        val numNorm = normalizeVariantNumber(colorNumber)
+        if (numNorm.isNotEmpty()) {
+            product.variants.find { normalizeVariantNumber(it.number) == numNorm }?.let { return it }
+        }
+        val nameNorm = colorName.trim().lowercase(java.util.Locale.US)
+        if (nameNorm.isNotEmpty()) {
+            product.variants.find { it.colorName.trim().lowercase(java.util.Locale.US) == nameNorm }?.let { return it }
+        }
+        return null
+    }
+
+    fun roundMeters(value: Double): Double =
+        kotlin.math.round(value * 100.0) / 100.0
+
+    fun formatMeters(value: Double): String {
+        val r = roundMeters(value.coerceAtLeast(0.0))
+        return if (r % 1.0 == 0.0) "${r.toInt()} m" else String.format(java.util.Locale.US, "%.2f", r).trimEnd('0').trimEnd('.') + " m"
+    }
+
+    fun requiredMetersPerPiece(lengthStr: String, settings: ShopSettings): Double {
+        val std = if (settings.fabricMetersStandard > 0.0) settings.fabricMetersStandard else 3.5
+        val u48 = if (settings.fabricMetersUnder48 > 0.0) settings.fabricMetersUnder48 else 3.0
+        return if (isUnder48Length(lengthStr)) u48 else std
+    }
+
+    fun isCustomerProvidedFabric(spec: BespokeKandooraItem): Boolean {
+        val src = spec.fabricSource.lowercase(java.util.Locale.US)
+        val fab = spec.fabric.lowercase(java.util.Locale.US)
+        return src.contains("customer") || fab.contains("customer own")
+    }
+
+    fun requiredMetersForItem(item: BespokeKandooraItemWithMeasurements, settings: ShopSettings): Double {
+        if (isCustomerProvidedFabric(item.spec)) return 0.0
+        val perPc = requiredMetersPerPiece(item.measurements.length, settings)
+        return roundMeters(perPc * item.spec.quantity.coerceAtLeast(1))
+    }
+
+    fun stitchablePieces(meters: Double, perPieceMeters: Double): Int {
+        if (perPieceMeters <= 0.0 || meters <= 0.0) return 0
+        return kotlin.math.floor((meters + 1e-6) / perPieceMeters).toInt().coerceAtLeast(0)
+    }
+
+    fun findMatchingFabricProduct(products: List<ProductItem>, fabricName: String): ProductItem? {
+        val needle = fabricName.trim().lowercase(java.util.Locale.US)
+        if (needle.isEmpty()) return null
+        val rolls = products.filter { isFabricRoll(it) }
+        return rolls.find { it.fabric?.trim()?.lowercase(java.util.Locale.US) == needle }
+            ?: rolls.find { it.name.trim().lowercase(java.util.Locale.US) == needle }
+            ?: rolls.find {
+                val fn = it.fabric?.trim()?.lowercase(java.util.Locale.US).orEmpty()
+                val nm = it.name.trim().lowercase(java.util.Locale.US)
+                (fn.isNotEmpty() && (needle.contains(fn) || fn.contains(needle))) ||
+                    (nm.isNotEmpty() && (needle.contains(nm) || nm.contains(needle)))
+            }
+    }
+
+    fun deductFabricForOrder(
+        order: BespokeOrder,
+        products: List<ProductItem>,
+        settings: ShopSettings
+    ): Triple<BespokeOrder, List<ProductItem>, Double> {
+        val mutableProducts = products.toMutableList()
+        val std = if (settings.fabricMetersStandard > 0.0) settings.fabricMetersStandard else 3.5
+        var totalDeducted = 0.0
+        val updatedItems = order.items.map { item ->
+            val need = requiredMetersForItem(item, settings)
+            if (need <= 0.0) return@map item
+            val matched = findMatchingFabricProduct(mutableProducts, item.spec.fabric) ?: return@map item
+            val idx = mutableProducts.indexOfFirst { it.id == matched.id }
+            if (idx < 0) return@map item
+            val cur = mutableProducts[idx]
+            val perPcStr = formatMeters(requiredMetersPerPiece(item.measurements.length, settings)).replace(" ", "")
+            if (cur.variants.isNotEmpty()) {
+                val targetVar = findMatchingVariant(
+                    product = cur,
+                    variantId = item.spec.deductedVariantId,
+                    colorNumber = item.spec.fabricColorNumber,
+                    colorName = item.spec.fabricColorName
+                ) ?: return@map item
+                val nextVarM = roundMeters((targetVar.stockMeters - need).coerceAtLeast(0.0))
+                val actualDeducted = roundMeters((targetVar.stockMeters - nextVarM).coerceAtLeast(0.0))
+                val nextVariants = cur.variants.map { v ->
+                    if (v.id == targetVar.id) v.copy(stockMeters = nextVarM) else v
+                }
+                val updatedRoll = cur.copy(
+                    isFabricMeters = true,
+                    kind = "fabric",
+                    variants = nextVariants,
+                    stockMeters = roundMeters(nextVariants.sumOf { it.stockMeters.coerceAtLeast(0.0) })
+                )
+                mutableProducts[idx] = updatedRoll.copy(stock = stitchablePiecesForProduct(updatedRoll, std))
+                totalDeducted = roundMeters(totalDeducted + actualDeducted)
+                item.copy(
+                    spec = item.spec.copy(
+                        fabricMeters = perPcStr,
+                        fabricColorNumber = targetVar.number,
+                        fabricColorName = targetVar.colorName.ifBlank { item.spec.fabricColorName },
+                        fabricColorHex = targetVar.colorHex.ifBlank { item.spec.fabricColorHex },
+                        deductedMeters = actualDeducted,
+                        deductedProductId = cur.id,
+                        deductedVariantId = targetVar.id,
+                        deductedVariantNumber = targetVar.number
+                    )
+                )
+            } else {
+                val nextMeters = roundMeters((cur.stockMeters - need).coerceAtLeast(0.0))
+                val actualDeducted = roundMeters((cur.stockMeters - nextMeters).coerceAtLeast(0.0))
+                mutableProducts[idx] = cur.copy(
+                    isFabricMeters = true,
+                    kind = "fabric",
+                    stockMeters = nextMeters,
+                    stock = stitchablePieces(nextMeters, std)
+                )
+                totalDeducted = roundMeters(totalDeducted + actualDeducted)
+                item.copy(
+                    spec = item.spec.copy(
+                        fabricMeters = perPcStr,
+                        deductedMeters = actualDeducted,
+                        deductedProductId = cur.id,
+                        deductedVariantId = "",
+                        deductedVariantNumber = ""
+                    )
+                )
+            }
+        }
+        return Triple(order.copy(items = updatedItems), mutableProducts, totalDeducted)
+    }
+
+    fun restoreFabricForOrder(
+        order: BespokeOrder,
+        products: List<ProductItem>,
+        settings: ShopSettings
+    ): Pair<List<ProductItem>, Double> {
+        val std = if (settings.fabricMetersStandard > 0.0) settings.fabricMetersStandard else 3.5
+        val mutableProducts = products.toMutableList()
+        var restoredTotal = 0.0
+        order.items.forEach { item ->
+            val meters = item.spec.deductedMeters
+            val pid = item.spec.deductedProductId
+            if (meters <= 0.0 || pid.isBlank()) return@forEach
+            val idx = mutableProducts.indexOfFirst { it.id == pid }
+            if (idx < 0) return@forEach
+            val cur = mutableProducts[idx]
+            val vid = item.spec.deductedVariantId
+            val vnum = item.spec.deductedVariantNumber
+            if (cur.variants.isNotEmpty() && (vid.isNotBlank() || vnum.isNotBlank())) {
+                val matchedVar = findMatchingVariant(cur, variantId = vid, colorNumber = vnum)
+                if (matchedVar != null) {
+                    val nextVariants = cur.variants.map { v ->
+                        if (v.id == matchedVar.id) v.copy(stockMeters = roundMeters(v.stockMeters + meters)) else v
+                    }
+                    val updatedRoll = cur.copy(
+                        isFabricMeters = true,
+                        kind = "fabric",
+                        variants = nextVariants,
+                        stockMeters = roundMeters(nextVariants.sumOf { it.stockMeters.coerceAtLeast(0.0) })
+                    )
+                    mutableProducts[idx] = updatedRoll.copy(stock = stitchablePiecesForProduct(updatedRoll, std))
+                    restoredTotal = roundMeters(restoredTotal + meters)
+                    return@forEach
+                }
+            }
+            val nextMeters = roundMeters(cur.stockMeters + meters)
+            mutableProducts[idx] = cur.copy(
+                isFabricMeters = true,
+                kind = "fabric",
+                stockMeters = nextMeters,
+                stock = stitchablePieces(nextMeters, std)
+            )
+            restoredTotal = roundMeters(restoredTotal + meters)
+        }
+        return mutableProducts to restoredTotal
     }
 
     fun getTailorPieceCounts(
@@ -632,9 +895,10 @@ object AtelierLogic {
             sb.appendLine("#${idx + 1} ${s.selectedModelLabel} (${s.style}) x${s.quantity} [Done: $done/${max(1, s.quantity)}]")
             sb.appendLine("   Fabric: ${s.fabric} · ${s.fabricColorName} (#${s.fabricColorNumber})")
             sb.appendLine("   Collar: ${s.collarType} | Placket: ${s.placketType}")
-            sb.appendLine("   Pocket: ${s.chestPocketModel} | Finish: ${s.finishStyle}")
-            sb.appendLine("   Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }}")
-            sb.appendLine("   Sizes: L:${m.length} Sh:${m.shoulder} HandL:${m.sleeve} Open:${m.cuff} Righal:${m.armhole} Body:${m.chest} Hip:${m.hip} Bot:${m.bottomFlare} Neck:${m.neck} NeckTot:${m.neckTotal.ifEmpty { "-" }} Seat:${m.seat} BodyFull:${m.bodyFull}")
+            val pocketPart = if (shouldShowChestPocket(s)) "Pocket: ${s.chestPocketModel} | " else ""
+            sb.appendLine("   ${pocketPart}Finish: ${s.finishStyle}")
+            sb.appendLine("   KOT: ${buildKotBreadcrumb(s)} | Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }}")
+            sb.appendLine("   Sizes: L:${formatFraction(m.length)} Sh:${formatFraction(m.shoulder)} HandL:${formatFraction(m.sleeve)} Open:${formatFraction(m.cuff)} Righal:${formatFraction(m.armhole)} Body:${formatFraction(m.chest)} Hip:${formatFraction(m.hip)} Bot:${formatFraction(m.bottomFlare)} Neck:${formatFraction(m.neck)} NeckTot:${formatFraction(m.neckTotal).ifEmpty { "-" }} Seat:${formatFraction(m.seat)} BodyFull:${formatFraction(m.bodyFull)}")
             val conv = computeCutConversion(s.style, s.measurementSystem, m.length)
             if (conv.needed) sb.appendLine("   CUT ALERT: ${conv.summaryText}")
             if (s.notes.isNotBlank()) sb.appendLine("   Note: ${s.notes}")

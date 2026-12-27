@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -52,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,13 +120,17 @@ fun PosRegisterScreen(
     onUpdateProduct: (ProductItem) -> Unit = {},
     onAdjustStock: (String, Int) -> Unit = { _, _ -> },
     onSetStock: (String, Int) -> Unit = { _, _ -> },
+    onAdjustMeters: (String, Double) -> Unit = { _, _ -> },
+    onSetMeters: (String, Double) -> Unit = { _, _ -> },
+    onAdjustVariantMeters: (String, String, Double) -> Unit = { _, _, _ -> },
     onCancelSale: (String, String) -> Unit = { _, _ -> },
     onRefundSale: (String, String) -> Unit = { _, _ -> },
     onExportStockCsv: () -> String = { "" },
     onImportStockCsv: (String) -> Unit = {},
     onShowToast: (String) -> Unit,
     pendingScanCode: String? = null,
-    onPendingScanConsumed: () -> Unit = {}
+    onPendingScanConsumed: () -> Unit = {},
+    openScannerTick: Int = 0
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -132,6 +138,17 @@ fun PosRegisterScreen(
     var posView by remember { mutableStateOf("CATALOG") } // CATALOG | STOCK | BILLS
     var showCartModal by remember { mutableStateOf(false) }
     var showScanner by remember { mutableStateOf(false) }
+    var lastScanMessage by remember { mutableStateOf("") }
+    var lastScanIsError by remember { mutableStateOf(false) }
+    var lastScanNonce by remember { mutableIntStateOf(0) }
+    LaunchedEffect(openScannerTick) {
+        if (openScannerTick > 0) {
+            if (posView == "BILLS") posView = "CATALOG"
+            lastScanMessage = ""
+            lastScanIsError = false
+            showScanner = true
+        }
+    }
     var showAddCategory by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
     var posActionSale by remember { mutableStateOf<RetailSale?>(null) }
@@ -191,25 +208,35 @@ fun PosRegisterScreen(
         }
     }
 
-    fun addToCart(p: ProductItem) {
+    fun addToCartWithStatus(p: ProductItem): Pair<String, Boolean> {
         if (p.stock <= 0) {
-            onShowToast("${p.name} is out of stock.")
-            return
+            val msg = "${p.name} is out of stock"
+            onShowToast("$msg.")
+            return msg to true
         }
         val idx = cart.indexOfFirst { it.productId == p.id }
-        if (idx >= 0) {
+        return if (idx >= 0) {
             val existing = cart[idx]
             if (existing.qty >= p.stock) {
-                onShowToast("Only ${p.stock} left in stock.")
-                return
+                val msg = "Only ${p.stock} left: ${p.name}"
+                onShowToast(msg)
+                msg to true
+            } else {
+                val nextQty = existing.qty + 1
+                cart[idx] = existing.copy(qty = nextQty)
+                "${p.name} (×$nextQty)" to false
             }
-            cart[idx] = existing.copy(qty = existing.qty + 1)
         } else {
             cart.add(RetailCartLine(p.id, p.sku, p.name, p.price, 1))
+            "Added: ${p.name} (×1)" to false
         }
     }
 
-    fun handleBarcodeLookup(raw: String) {
+    fun addToCart(p: ProductItem) {
+        addToCartWithStatus(p)
+    }
+
+    fun handleBarcodeLookup(raw: String, fromContinuous: Boolean = false) {
         val q = raw.trim().lowercase()
         val match = db.products.find {
             it.barcode.equals(q, ignoreCase = true) ||
@@ -219,18 +246,27 @@ fun PosRegisterScreen(
             it.barcode.lowercase().contains(q) || it.sku.lowercase().contains(q) || it.name.lowercase().contains(q)
         }
         if (match != null) {
-            if (showStock) {
+            if (showStock && !fromContinuous) {
                 detailProductId = match.id
                 search = ""
                 onShowToast("Stock details: ${match.name}")
             } else {
-                addToCart(match)
-                onShowToast("Added ${match.name} to cart!")
+                val (msg, isErr) = addToCartWithStatus(match)
+                lastScanMessage = msg
+                lastScanIsError = isErr
+                lastScanNonce++
+                if (!fromContinuous && !isErr) onShowToast("Added ${match.name} to cart!")
                 search = ""
             }
         } else {
-            search = raw.trim()
-            onShowToast("No product matched \"$raw\". Filtered catalog.")
+            val msg = "No match: \"$raw\""
+            lastScanMessage = msg
+            lastScanIsError = true
+            lastScanNonce++
+            if (!fromContinuous) {
+                search = raw.trim()
+                onShowToast("No product matched \"$raw\". Filtered catalog.")
+            }
         }
     }
 
@@ -628,6 +664,8 @@ fun PosRegisterScreen(
                         product = product,
                         categoryName = catName,
                         currency = db.settings.currency,
+                        stdMeters = db.settings.fabricMetersStandard,
+                        u48Meters = db.settings.fabricMetersUnder48,
                         onOpenDetails = { detailProductId = product.id },
                         onEdit = { editingProduct = product; showProductEditor = true },
                         onAdjustStock = { delta -> onAdjustStock(product.id, delta) },
@@ -1062,7 +1100,7 @@ fun PosRegisterScreen(
                             val trAmt = if (paymentMode == PaymentModes.BANK_TRANSFER) total else 0.0
                             val sale = RetailSale(
                                 id = AtelierLogic.uid("ret"),
-                                billNo = "R-${db.settings.nextRetailBillNumber}",
+                                billNo = AtelierLogic.formatBillNo(db.settings.posBillPrefix, db.settings.nextRetailBillNumber, "R-"),
                                 customerName = customerName.ifBlank { "Walk-in Client" },
                                 customerPhone = customerPhone,
                                 staffName = activeStaffName,
@@ -1115,18 +1153,37 @@ fun PosRegisterScreen(
     }
 
     if (showScanner) {
+        val isContinuousCheckout = !showStock
         BarcodeScannerDialog(
-            title = if (showStock) "Scan Stock Barcode / QR" else "Scan Product Barcode",
+            title = if (showStock) "Scan Stock Barcode / QR" else "POS Counter Scanner",
             hint = if (showStock) {
                 "Scan any item barcode or QR code to view its cost, price, quantity & total stock amount"
             } else {
-                "Scan retail item barcode / QR to instantly add it to POS cart"
+                "Scan item after item without closing — instant beep on each scan"
+            },
+            continuous = isContinuousCheckout,
+            cartCount = cartCount,
+            cartTotalLabel = AtelierLogic.formatMoney(total, db.settings.currency),
+            lastScanMessage = lastScanMessage,
+            lastScanIsError = lastScanIsError,
+            lastScanNonce = lastScanNonce,
+            onDone = {
+                showScanner = false
+                if (cart.isNotEmpty()) showCartModal = true
             },
             onResult = { code ->
-                showScanner = false
-                handleBarcodeLookup(code)
+                if (isContinuousCheckout) {
+                    handleBarcodeLookup(code, fromContinuous = true)
+                } else {
+                    showScanner = false
+                    handleBarcodeLookup(code, fromContinuous = false)
+                }
             },
-            onDismiss = { showScanner = false }
+            onDismiss = {
+                showScanner = false
+                lastScanMessage = ""
+                lastScanIsError = false
+            }
         )
     }
 
@@ -1140,8 +1197,13 @@ fun PosRegisterScreen(
                 product = prod,
                 categoryName = catName,
                 currency = db.settings.currency,
+                stdMeters = db.settings.fabricMetersStandard,
+                u48Meters = db.settings.fabricMetersUnder48,
                 onAdjustStock = { delta -> onAdjustStock(prod.id, delta) },
                 onSetStock = { qty -> onSetStock(prod.id, qty) },
+                onAdjustMeters = { delta -> onAdjustMeters(prod.id, delta) },
+                onSetMeters = { meters -> onSetMeters(prod.id, meters) },
+                onAdjustVariantMeters = { variantId, delta -> onAdjustVariantMeters(prod.id, variantId, delta) },
                 onEdit = {
                     detailProductId = null
                     editingProduct = prod
@@ -1174,6 +1236,9 @@ fun PosRegisterScreen(
         ProductEditorDialog(
             initial = editingProduct,
             categories = db.categories,
+            fabricOptions = db.fabricOptions,
+            stdMeters = db.settings.fabricMetersStandard,
+            u48Meters = db.settings.fabricMetersUnder48,
             onSave = { saved ->
                 if (editingProduct == null) onAddProduct(saved) else onUpdateProduct(saved)
             },
@@ -1311,11 +1376,11 @@ private fun PosReceiptDialog(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .background(Color.White)
-                        .border(1.5.dp, NavyObsidian, RoundedCornerShape(14.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .border(1.5.dp, NavyObsidian, RoundedCornerShape(12.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1324,23 +1389,23 @@ private fun PosReceiptDialog(
                         ShopLogoImage(
                             settings = settings,
                             contentDescription = settings.name,
-                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp))
+                            modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(settings.name, style = MaterialTheme.typography.titleMedium, color = NavyObsidian, fontWeight = FontWeight.Bold)
-                            Text("TRN: ${settings.trn} · Tel: ${settings.phone}", fontSize = 10.sp, color = Color(0xFF64748B))
+                            Text(settings.name, fontSize = 14.sp, color = NavyObsidian, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("TRN: ${settings.trn} · Tel: ${settings.phone}", fontSize = 9.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = if (isClosed) CrimsonError else NavyObsidian
                         ) {
                             Text(
                                 if (isClosed) sale.status.uppercase() else "TAX INVOICE",
                                 color = GoldLight,
-                                fontSize = 9.5.sp,
+                                fontSize = 8.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                             )
                         }
                     }
@@ -1352,16 +1417,16 @@ private fun PosReceiptDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("BILL TO", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = GoldDark)
-                            Text(sale.customerName.ifBlank { "Walk-in Client" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                            Text("BILL TO", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                            Text(sale.customerName.ifBlank { "Walk-in Client" }, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (sale.customerPhone.isNotBlank()) {
-                                Text(sale.customerPhone, fontFamily = JetBrainsMonoFamily, fontSize = 11.sp, color = Color(0xFF475569))
+                                Text(sale.customerPhone, fontFamily = JetBrainsMonoFamily, fontSize = 9.5.sp, color = Color(0xFF475569))
                             }
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Date: ${sale.dateIso.take(10)}", fontSize = 10.sp, color = Color(0xFF475569))
-                            Text("Mode: ${sale.paymentMode}", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
-                            Text("Cashier: ${sale.staffName}", fontSize = 9.5.sp, color = Color(0xFF64748B))
+                            Text("Date: ${sale.dateIso.take(10)}", fontSize = 9.sp, color = Color(0xFF475569))
+                            Text("Mode: ${sale.paymentMode}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                            Text("Cashier: ${sale.staffName}", fontSize = 8.5.sp, color = Color(0xFF64748B))
                         }
                     }
 
@@ -1374,14 +1439,14 @@ private fun PosReceiptDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("${idx + 1}. ${line.name}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = NavyObsidian)
-                                Text("${line.sku} · Qty ${line.qty}", fontSize = 10.sp, color = Color(0xFF64748B))
+                                Text("${idx + 1}. ${line.name}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = NavyObsidian, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${line.sku} · Qty ${line.qty}", fontSize = 8.8.sp, color = Color(0xFF64748B))
                             }
                             DirhamAmountText(
                                 amount = line.price * line.qty,
                                 currency = settings.currency,
                                 color = NavyObsidian,
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = JetBrainsMonoFamily
                             )
@@ -1393,11 +1458,11 @@ private fun PosReceiptDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(Color(0xFFFBF6EA))
-                            .border(1.dp, BurnishedGold, RoundedCornerShape(10.dp))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                            .border(1.dp, BurnishedGold, RoundedCornerShape(8.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         PosReceiptSumRow("Subtotal", sale.subtotal, settings.currency)
                         if (sale.discountAmount > 0.0) {
@@ -1424,17 +1489,17 @@ private fun PosReceiptDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        RealQrCodeImage(content = qrPayload, size = 76.dp)
-                        Spacer(modifier = Modifier.width(12.dp))
+                        RealQrCodeImage(content = qrPayload, size = 56.dp)
+                        Spacer(modifier = Modifier.width(10.dp))
                         RealBarcode128Image(
                             code = barCode,
-                            height = 48.dp,
-                            modifier = Modifier.weight(1f)
+                            height = 30.dp,
+                            modifier = Modifier.widthIn(max = 165.dp)
                         )
                     }
                     Text(
                         "Thank you for shopping at ${settings.name}",
-                        fontSize = 10.sp,
+                        fontSize = 9.sp,
                         color = Color(0xFF64748B),
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )

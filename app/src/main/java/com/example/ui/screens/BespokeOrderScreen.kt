@@ -57,6 +57,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -281,7 +282,7 @@ fun BespokeOrderScreen(
         )
         val order = BespokeOrder(
             id = AtelierLogic.uid("ord"),
-            invoiceNo = "K-${db.settings.nextOrderNumber}",
+            invoiceNo = AtelierLogic.formatBillNo(db.settings.orderBillPrefix, db.settings.nextOrderNumber, "K-"),
             customerName = customerName.trim(),
             customerPhone = customerPhone.trim(),
             staffName = selectedStaff,
@@ -331,7 +332,7 @@ fun BespokeOrderScreen(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     MonoText(
-                        "#K-${db.settings.nextOrderNumber}",
+                        "#${AtelierLogic.formatBillNo(db.settings.orderBillPrefix, db.settings.nextOrderNumber, "K-")}",
                         color = GoldDark,
                         fontSize = 14,
                         fontWeight = FontWeight.Bold,
@@ -1029,6 +1030,7 @@ private fun BespokePieceCard(
                             border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
                             modifier = Modifier.clickable {
                                 val isKwPreset = AtelierLogic.getStyleSkillCategory(preset.value) == "kuwaiti"
+                                val allowPocket = AtelierLogic.supportsChestPocket(preset.value)
                                 onUpdate(
                                     piece.copy(
                                         spec = spec.copy(
@@ -1038,6 +1040,9 @@ private fun BespokePieceCard(
                                             sleeveCuffType = if (isKwPreset) preset.defaultCuff else "None (بدون كف)",
                                             handCuff = if (isKwPreset) spec.handCuff else false,
                                             tarbooshaType = preset.defaultTarboosha,
+                                            chestPocketModel = if (allowPocket) spec.chestPocketModel else "None (Clean Chest)",
+                                            pocketSketchStrokes = if (allowPocket) spec.pocketSketchStrokes else emptyList(),
+                                            pocketSketchNote = if (allowPocket) spec.pocketSketchNote else "",
                                             sketchGuide = preset.defaultGuide
                                         )
                                     )
@@ -1085,6 +1090,90 @@ private fun BespokePieceCard(
                                         Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text(label, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = if (active) Color.White else NavyObsidian)
                                             Text(ar, fontSize = 11.sp, color = if (active) GoldLight else MutedSlate)
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = Color(0xFFDDE3EC), thickness = 0.8.dp)
+                            val activeTh = AtelierLogic.kotTarbooshaCode(spec)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Tarboosha · طربوشة", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate)
+                                Text(
+                                    AtelierLogic.buildKotBreadcrumb(spec),
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = GoldDark
+                                )
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(
+                                    Triple("TH SADA", "Tabooth", "TH SADA (Tarboosha Sada / Tabootha)"),
+                                    Triple("TH SP", "Muthar", "TH SP (Tarboosha Mutarak)"),
+                                    Triple("None", "No TH", "None (Clean Placket)")
+                                ).forEach { (lbl, sub, fullVal) ->
+                                    val isAct = (lbl == "TH SADA" && activeTh == "TH SADA") ||
+                                        (lbl == "TH SP" && activeTh == "TH SP") ||
+                                        (lbl == "None" && activeTh.isEmpty())
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isAct) NavyObsidian else Color.White,
+                                        border = BorderStroke(if (isAct) 1.5.dp else 1.dp, if (isAct) BurnishedGold else Color(0xFFDDE3EC)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clickable {
+                                                onUpdate(piece.copy(spec = spec.copy(tarbooshaType = fullVal)))
+                                            }
+                                            .testTag("kot_th_${lbl.lowercase().replace(" ", "_")}")
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isAct) Color.White else NavyObsidian, maxLines = 1)
+                                            Text(sub, fontSize = 9.sp, color = if (isAct) GoldLight else MutedSlate, maxLines = 1)
+                                        }
+                                    }
+                                }
+                            }
+                            val activeOpen = AtelierLogic.kotOpeningCode(spec)
+                            Text("Opening / Button · فتحة / أزرار (Default: Saada)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate)
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf(
+                                    Triple("SADA", "Saada", "Saada Button (زر سادة)" to "Saada (سادة)"),
+                                    Triple("PRESS", "Press", "Press Button (طقطق)" to "Hidden Snap (Tich)"),
+                                    Triple("CHAIN", "Chain", "Zip / Chain (سحاب / تشين)" to "Tich + Hidden Zip")
+                                ).forEach { (code, lbl, pairVals) ->
+                                    val isAct = activeOpen == code
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = if (isAct) NavyObsidian else Color.White,
+                                        border = BorderStroke(if (isAct) 1.5.dp else 1.dp, if (isAct) BurnishedGold else Color(0xFFDDE3EC)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clickable {
+                                                onUpdate(
+                                                    piece.copy(
+                                                        spec = spec.copy(
+                                                            emiratiButtonType = pairVals.first,
+                                                            placketType = pairVals.second
+                                                        )
+                                                    )
+                                                )
+                                            }
+                                            .testTag("kot_open_${code.lowercase()}")
+                                    ) {
+                                        Box(
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(lbl, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = if (isAct) GoldLight else NavyObsidian, maxLines = 1)
                                         }
                                     }
                                 }
@@ -1171,49 +1260,98 @@ private fun BespokePieceCard(
                     }
                 }
 
-                AtelierConstants.PRIMARY_MEASUREMENTS.chunked(3).forEach { triple ->
+                AtelierConstants.PRIMARY_MEASUREMENTS.chunked(2).forEach { pair ->
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        triple.forEach { field ->
+                        pair.forEach { field ->
                             val curVal = getMeasurementField(meas, field.key)
+                            val activeFrac = activeMeasurementFraction(curVal)
                             Surface(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color.White,
                                 border = BorderStroke(1.dp, Color(0xFFDDE3EC))
                             ) {
-                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text(
                                             "${field.label}${if (field.required) " *" else ""}",
-                                            fontSize = 8.8.sp,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = MutedSlate,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
-                                        Spacer(modifier = Modifier.width(2.dp))
-                                        Text(field.ar, fontSize = 8.5.sp, color = MutedSlate, maxLines = 1)
+                                        Spacer(modifier = Modifier.width(3.dp))
+                                        if (activeFrac != null) {
+                                            Text(
+                                                AtelierLogic.formatFraction(curVal),
+                                                fontSize = 10.sp,
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                color = GoldDark,
+                                                maxLines = 1
+                                            )
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                        }
+                                        Text(field.ar, fontSize = 9.5.sp, color = GoldDark, maxLines = 1)
                                     }
                                     BasicTextField(
                                         value = curVal,
                                         onValueChange = { v -> onUpdate(piece.copy(measurements = setMeasurementField(meas, field.key, v))) },
                                         textStyle = TextStyle(
                                             fontFamily = JetBrainsMonoFamily,
-                                            fontSize = 16.sp,
+                                            fontSize = 17.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = NavyObsidian
                                         ),
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         singleLine = true,
+                                        modifier = Modifier.fillMaxWidth().testTag("measure_input_${field.key}"),
                                         decorationBox = { inner ->
-                                            if (curVal.isEmpty()) Text(field.placeholder, fontFamily = JetBrainsMonoFamily, fontSize = 16.sp, color = Color(0xFFCBD5E1))
+                                            if (curVal.isEmpty()) Text(field.placeholder, fontFamily = JetBrainsMonoFamily, fontSize = 17.sp, color = Color(0xFFCBD5E1))
                                             inner()
                                         }
                                     )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        listOf(
+                                            "¼" to 0.25,
+                                            "½" to 0.5,
+                                            "¾" to 0.75
+                                        ).forEach { (label, frac) ->
+                                            val isSelected = activeFrac != null && kotlin.math.abs(activeFrac - frac) < 0.02
+                                            Surface(
+                                                onClick = {
+                                                    val nextVal = applyMeasurementFraction(curVal, frac)
+                                                    onUpdate(piece.copy(measurements = setMeasurementField(meas, field.key, nextVal)))
+                                                },
+                                                shape = RoundedCornerShape(7.dp),
+                                                color = if (isSelected) NavyObsidian else Color(0xFFF1F5F9),
+                                                border = BorderStroke(1.dp, if (isSelected) NavyObsidian else Color(0xFFCBD5E1)),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .minimumInteractiveComponentSize()
+                                                    .height(28.dp)
+                                                    .testTag("measure_frac_${field.key}_${label}")
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Text(
+                                                        label,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isSelected) GoldLight else NavyObsidian
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
-                        repeat(3 - triple.size) {
+                        repeat(2 - pair.size) {
                             Spacer(modifier = Modifier.weight(1f))
                         }
                     }
@@ -1305,20 +1443,22 @@ private fun BespokePieceCard(
                         onUpdate(piece.copy(spec = spec.copy(placketType = it)))
                     }
 
-                    val selectedPocketOpt = AtelierConstants.chestPocketOptionForValue(spec.chestPocketModel)
-                    val selectedPocketNo = AtelierConstants.chestPocketModelNumber(spec.chestPocketModel)
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xFFFAF6EC),
-                        border = BorderStroke(1.dp, Color(0xFFE7CFA0)),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    val allowChestPocket = AtelierLogic.supportsChestPocket(spec.style)
+                    if (allowChestPocket) {
+                        val selectedPocketOpt = AtelierConstants.chestPocketOptionForValue(spec.chestPocketModel)
+                        val selectedPocketNo = AtelierConstants.chestPocketModelNumber(spec.chestPocketModel)
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFAF6EC),
+                            border = BorderStroke(1.dp, Color(0xFFE7CFA0)),
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            Box(
+                            Row(
+                                modifier = Modifier.padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
                                 modifier = Modifier
                                     .size(54.dp)
                                     .clip(RoundedCornerShape(10.dp))
@@ -1377,18 +1517,22 @@ private fun BespokePieceCard(
                             }
                         }
                     }
-                    ChestPocketVisualRow(
-                        options = AtelierConstants.CHEST_POCKET_MODELS,
-                        selectedValue = spec.chestPocketModel
-                    ) {
-                        onUpdate(piece.copy(spec = spec.copy(chestPocketModel = it)))
+                    }
+                    if (allowChestPocket) {
+                        ChestPocketVisualRow(
+                            options = AtelierConstants.CHEST_POCKET_MODELS,
+                            selectedValue = spec.chestPocketModel
+                        ) {
+                            onUpdate(piece.copy(spec = spec.copy(chestPocketModel = it)))
+                        }
                     }
 
-                    // Dedicated Extra Pocket Drawing + Collar/Custom Sketch right under Chest Pocket
+                    // Dedicated Extra Pocket Drawing (only for pocket styles) + Collar/Custom Sketch
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        if (allowChestPocket) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (spec.pocketSketchStrokes.isNotEmpty()) BurnishedGold.copy(alpha = 0.10f) else Color.White,
@@ -1420,6 +1564,7 @@ private fun BespokePieceCard(
                                     )
                                 }
                             }
+                        }
                         }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -1454,7 +1599,7 @@ private fun BespokePieceCard(
                             }
                         }
                     }
-                    if (spec.pocketSketchStrokes.isNotEmpty()) {
+                    if (allowChestPocket && spec.pocketSketchStrokes.isNotEmpty()) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1600,7 +1745,7 @@ private fun BespokePieceCard(
                                 ) {
                                     Icon(Icons.Default.Brush, contentDescription = null, tint = GoldDark, modifier = Modifier.size(16.dp))
                                     Text(
-                                        if (spec.sketchStrokes.isNotEmpty()) "Edit Pocket / Custom Sketch · تعديل الرسم" else "Draw Pocket / Custom Sketch · رسم الجيب",
+                                        if (spec.sketchStrokes.isNotEmpty()) "Edit Front / Collar Sketch · تعديل الرسم" else "Draw Front / Collar Sketch · رسم الموديل",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = NavyObsidian
@@ -1642,12 +1787,131 @@ private fun BespokePieceCard(
                 AtelierDropdown(spec.fabric, db.fabricOptions, { onUpdate(piece.copy(spec = spec.copy(fabric = it))) })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AtelierDropdown(spec.fabricSource, listOf("Shop Fabric", "Customer Provided"), { onUpdate(piece.copy(spec = spec.copy(fabricSource = it))) }, modifier = Modifier.weight(1.3f))
+                    val autoMetersPerPc = AtelierLogic.requiredMetersPerPiece(piece.measurements.length, settings)
+                    val autoMetersLabel = AtelierLogic.formatMeters(autoMetersPerPc).replace(" ", "")
                     OutlinedTextField(
-                        value = spec.fabricMeters,
+                        value = autoMetersLabel,
                         onValueChange = { onUpdate(piece.copy(spec = spec.copy(fabricMeters = it))) },
+                        label = { Text("Per Pc", fontSize = 10.sp) },
+                        readOnly = true,
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.weight(1f)
+                    )
+                }
+                val matchedRoll = AtelierLogic.findMatchingFabricProduct(db.products, spec.fabric)
+                val isCustFab = AtelierLogic.isCustomerProvidedFabric(spec)
+                val needMeters = AtelierLogic.requiredMetersForItem(piece, settings)
+                val stdM = if (settings.fabricMetersStandard > 0.0) settings.fabricMetersStandard else 3.5
+                val u48M = if (settings.fabricMetersUnder48 > 0.0) settings.fabricMetersUnder48 else 3.0
+                val rollHasVariants = matchedRoll != null && matchedRoll.variants.isNotEmpty()
+                val activeVariant = if (matchedRoll != null && rollHasVariants) {
+                    AtelierLogic.findMatchingVariant(matchedRoll, spec.fabricColorNumber, spec.deductedVariantId)
+                        ?: matchedRoll.variants.firstOrNull()
+                } else null
+                if (!isCustFab && matchedRoll != null) {
+                    val availMeters = activeVariant?.stockMeters ?: matchedRoll.stockMeters
+                    val totalMeters = AtelierLogic.totalFabricMeters(matchedRoll)
+                    val leftM = AtelierLogic.roundMeters(availMeters - needMeters)
+                    val enough = availMeters + 1e-6 >= needMeters
+                    val stdPcs = AtelierLogic.stitchablePieces(availMeters, stdM)
+                    val u48Pcs = AtelierLogic.stitchablePieces(availMeters, u48M)
+                    val leftStdPcs = AtelierLogic.stitchablePieces(leftM.coerceAtLeast(0.0), stdM)
+                    val totalPcs = AtelierLogic.stitchablePiecesForProduct(matchedRoll, stdM)
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (enough) Color(0xFFECFDF5) else Color(0xFFFEF2F2),
+                        border = BorderStroke(1.dp, if (enough) EmeraldSuccess.copy(alpha = 0.45f) else CrimsonError.copy(alpha = 0.5f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                if (activeVariant != null) {
+                                    "Color #${activeVariant.number}${if (activeVariant.colorName.isNotBlank()) " ${activeVariant.colorName}" else ""}: ${AtelierLogic.formatMeters(availMeters)} · ~$stdPcs pcs (${AtelierLogic.formatMeters(stdM)}) / ~$u48Pcs pcs (<48\")"
+                                } else {
+                                    "Cloth Stock: ${AtelierLogic.formatMeters(availMeters)} · ~$stdPcs pcs (${AtelierLogic.formatMeters(stdM)}) / ~$u48Pcs pcs (<48\", ${AtelierLogic.formatMeters(u48M)})"
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (enough) EmeraldSuccess else CrimsonError
+                            )
+                            Text(
+                                if (enough) {
+                                    "This order deducts ${AtelierLogic.formatMeters(needMeters)} (${spec.quantity}×) → Left: ${AtelierLogic.formatMeters(leftM)} (~$leftStdPcs pcs)" +
+                                        (if (rollHasVariants) " · Roll Total: ${AtelierLogic.formatMeters(totalMeters)} (~$totalPcs pcs)" else "")
+                                } else {
+                                    "Low cloth! Needs ${AtelierLogic.formatMeters(needMeters)} (${spec.quantity}×), only ${AtelierLogic.formatMeters(availMeters)} in stock."
+                                },
+                                fontSize = 10.5.sp,
+                                color = if (enough) Color(0xFF065F46) else CrimsonError
+                            )
+                            if (rollHasVariants) {
+                                Text(
+                                    "Select Cloth Variant (Color No.):",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = NavyObsidian,
+                                    modifier = Modifier.padding(top = 4.dp)
+                                )
+                                Row(
+                                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    matchedRoll.variants.forEach { vr ->
+                                        val isSel = activeVariant?.id == vr.id
+                                        val dotCol = runCatching { Color(android.graphics.Color.parseColor(vr.colorHex)) }.getOrDefault(Color.White)
+                                        val vPcs = AtelierLogic.stitchablePieces(vr.stockMeters, stdM)
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isSel) NavyObsidian else Color.White,
+                                            border = BorderStroke(1.2.dp, if (isSel) NavyObsidian else Color(0xFFCBD5E1)),
+                                            modifier = Modifier
+                                                .minimumInteractiveComponentSize()
+                                                .clickable {
+                                                    onUpdate(
+                                                        piece.copy(
+                                                            spec = spec.copy(
+                                                                fabricColorNumber = vr.number,
+                                                                fabricColorName = vr.colorName.ifBlank { spec.fabricColorName },
+                                                                fabricColorHex = vr.colorHex.ifBlank { spec.fabricColorHex },
+                                                                deductedVariantId = vr.id,
+                                                                deductedVariantNumber = vr.number
+                                                            )
+                                                        )
+                                                    )
+                                                }
+                                                .testTag("fabric_variant_chip_${vr.number}")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(12.dp)
+                                                        .clip(CircleShape)
+                                                        .background(dotCol)
+                                                        .border(1.dp, if (isSel) GoldLight else Color(0xFF64748B), CircleShape)
+                                                )
+                                                Text(
+                                                    "#${vr.number}${if (vr.colorName.isNotBlank()) " ${vr.colorName.substringAfterLast(" ")}" else ""} · ${AtelierLogic.formatMeters(vr.stockMeters)} (${vPcs}p)",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = if (isSel) Color.White else NavyObsidian
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (!isCustFab) {
+                    Text(
+                        "Uses ${AtelierLogic.formatMeters(needMeters)} (${if (AtelierLogic.isUnder48Length(piece.measurements.length)) "<48\"" else "48+\""} · ${spec.quantity}×). Add a \"Cloth Roll (m)\" item in Stock linked to \"${spec.fabric}\" to track live meters.",
+                        fontSize = 10.5.sp,
+                        color = MutedSlate
                     )
                 }
 
@@ -1680,7 +1944,20 @@ private fun BespokePieceCard(
                             shape = RoundedCornerShape(8.dp),
                             color = if (active) NavyObsidian else Color.White,
                             border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
-                            modifier = Modifier.clickable { onUpdate(piece.copy(spec = spec.copy(fabricColorNumber = num))) }
+                            modifier = Modifier.clickable {
+                                val matchingVar = matchedRoll?.variants?.let { AtelierLogic.findMatchingVariant(matchedRoll, num) }
+                                onUpdate(
+                                    piece.copy(
+                                        spec = spec.copy(
+                                            fabricColorNumber = num,
+                                            fabricColorName = matchingVar?.colorName?.takeIf { it.isNotBlank() } ?: spec.fabricColorName,
+                                            fabricColorHex = matchingVar?.colorHex?.takeIf { it.isNotBlank() } ?: spec.fabricColorHex,
+                                            deductedVariantId = matchingVar?.id.orEmpty(),
+                                            deductedVariantNumber = matchingVar?.number.orEmpty()
+                                        )
+                                    )
+                                )
+                            }
                         ) {
                             Text(num, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else NavyObsidian, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                         }
@@ -2152,16 +2429,41 @@ private fun setMeasurementField(m: KandooraMeasurements, key: String, v: String)
     else -> m
 }
 
+private fun activeMeasurementFraction(raw: String): Double? {
+    val d = raw.trim().toDoubleOrNull() ?: return null
+    val frac = d - kotlin.math.floor(d)
+    return when {
+        kotlin.math.abs(frac - 0.25) < 0.02 -> 0.25
+        kotlin.math.abs(frac - 0.50) < 0.02 -> 0.5
+        kotlin.math.abs(frac - 0.75) < 0.02 -> 0.75
+        else -> null
+    }
+}
+
+private fun applyMeasurementFraction(current: String, frac: Double): String {
+    val trimmed = current.trim()
+    val parsed = trimmed.toDoubleOrNull()
+    val base = if (parsed != null && parsed >= 0.0) kotlin.math.floor(parsed).toInt() else 0
+    val curFrac = if (parsed != null) parsed - kotlin.math.floor(parsed) else -1.0
+    if (kotlin.math.abs(curFrac - frac) < 0.02) {
+        return if (parsed != null) base.toString() else ""
+    }
+    val next = base + frac
+    return if (next % 1.0 == 0.0) next.toInt().toString() else next.toString()
+}
+
 private fun createInitialPiece(db: AtelierDatabase): BespokeKandooraItemWithMeasurements {
     val fair = AtelierLogic.pickNextFairTailor(db.orders, db.tailors, "Emirati (UAE)")
     return BespokeKandooraItemWithMeasurements(
         spec = BespokeKandooraItem(
             id = AtelierLogic.uid("it"),
-            finishStyle = "None (بدون)",
-            emiratiButtonType = "None (بدون أزرار)",
+            finishStyle = "Sada (سادة)",
+            placketType = "Saada (سادة)",
+            emiratiButtonType = "Saada Button (زر سادة)",
             mobilePocket = "None (بدون)",
             sleeveCuffType = "None (بدون كف)",
             tarbooshaType = "None (Clean Placket)",
+            chestPocketModel = "None (Clean Chest)",
             stitchingType = "None",
             fabricColorName = "None",
             fabricColorHex = "#FFFFFF",

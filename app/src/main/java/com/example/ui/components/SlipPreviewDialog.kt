@@ -229,7 +229,7 @@ fun SlipPreviewDialog(
                                     fontFamily = JetBrainsMonoFamily
                                 )
                             }
-                            if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))) {
+                            if (AtelierLogic.shouldShowChestPocket(s)) {
                                 SelectedChestPocketCard(
                                     chestPocketValue = s.chestPocketModel,
                                     modifier = Modifier.fillMaxWidth()
@@ -393,14 +393,14 @@ fun SlipPreviewDialog(
 
                             order.items.forEachIndexed { idx, delItem ->
                                 val delSpec = delItem.spec
-                                if (AtelierLogic.getStyleSkillCategory(delSpec.style) == "kuwaiti" || (delSpec.chestPocketModel.isNotBlank() && !delSpec.chestPocketModel.equals("None", ignoreCase = true))) {
+                                if (AtelierLogic.shouldShowChestPocket(delSpec)) {
                                     SelectedChestPocketCard(
                                         chestPocketValue = delSpec.chestPocketModel,
                                         labelPrefix = if (order.items.size > 1) "Item ${idx + 1} · " else "",
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                 }
-                                if (delSpec.pocketSketchStrokes.isNotEmpty()) {
+                                if (AtelierLogic.supportsChestPocket(delSpec.style) && delSpec.pocketSketchStrokes.isNotEmpty()) {
                                     KandooraSketchCanvas(
                                         guide = "POCKET_ONLY",
                                         strokes = delSpec.pocketSketchStrokes,
@@ -460,9 +460,24 @@ fun SlipPreviewDialog(
                                     color = GoldDark
                                 )
                                 Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} · ${s.fabric} (${s.fabricColorName} #${s.fabricColorNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
-                                Text("Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
-                                Text("Cuff: ${s.sleeveCuffType} | Tarboosha: ${s.tarbooshaType}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
-                                if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))) {
+                                val showKotPocket = AtelierLogic.shouldShowChestPocket(s)
+                                Text(
+                                    if (showKotPocket) {
+                                        "Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}"
+                                    } else {
+                                        "Collar: ${s.collarType} | Placket: ${s.placketType}"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF475569)
+                                )
+                                val thCodePreview = AtelierLogic.kotTarbooshaCode(s)
+                                Text(
+                                    if (thCodePreview.isNotEmpty()) "Opening: ${AtelierLogic.kotOpeningCode(s)} | Tarboosha: $thCodePreview"
+                                    else "Opening: ${AtelierLogic.kotOpeningCode(s)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF475569)
+                                )
+                                if (showKotPocket) {
                                     Text(
                                         "TAILOR POCKET DIAGRAM · جيب الصدر",
                                         style = MaterialTheme.typography.labelSmall,
@@ -494,7 +509,7 @@ fun SlipPreviewDialog(
                                         readOnly = true
                                     )
                                 }
-                                if (s.pocketSketchStrokes.isNotEmpty()) {
+                                if (AtelierLogic.supportsChestPocket(s.style) && s.pocketSketchStrokes.isNotEmpty()) {
                                     Text("Extra Pocket Drawing:", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = GoldDark)
                                     KandooraSketchCanvas(
                                         guide = "POCKET_ONLY",

@@ -7,9 +7,11 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -62,8 +65,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.AtelierConstants
 import com.example.data.AtelierLogic
 import com.example.data.Category
+import com.example.data.FabricVariant
 import com.example.data.ProductItem
 import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonError
@@ -215,12 +220,19 @@ fun StockValuationItemCard(
     onEdit: () -> Unit,
     onAdjustStock: (Int) -> Unit,
     onAddToCart: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    stdMeters: Double = 3.5,
+    u48Meters: Double = 3.0
 ) {
-    val costTotal = product.costPrice * product.stock
-    val sellTotal = product.price * product.stock
+    val isFabric = AtelierLogic.isFabricRoll(product)
+    val totalM = AtelierLogic.totalFabricMeters(product)
+    val effectiveQty = if (isFabric) totalM else product.stock.toDouble()
+    val costTotal = product.costPrice * effectiveQty
+    val sellTotal = product.price * effectiveQty
     val profitTotal = sellTotal - costTotal
-    val lowStock = product.stock <= 5
+    val stdPcs = if (isFabric) AtelierLogic.stitchablePiecesForProduct(product, stdMeters) else product.stock
+    val u48Pcs = if (isFabric) AtelierLogic.stitchablePiecesForProduct(product, u48Meters) else 0
+    val lowStock = if (isFabric) stdPcs <= 2 else product.stock <= 5
 
     AtelierCard(modifier = modifier) {
         Row(
@@ -247,19 +259,75 @@ fun StockValuationItemCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "$categoryName · ${product.sku} · Code: ${product.barcode}",
+                    if (isFabric) {
+                        val vTag = if (product.variants.isNotEmpty()) " · ${product.variants.size} colors" else ""
+                        "Fabric · ${product.fabric?.takeIf { it.isNotBlank() } ?: product.sku}$vTag"
+                    } else {
+                        "$categoryName · ${product.sku} · Code: ${product.barcode}"
+                    },
                     fontFamily = JetBrainsMonoFamily,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (isFabric) {
+                    Text(
+                        "Can stitch: ~$stdPcs pcs (${AtelierLogic.formatMeters(stdMeters)}) · ~$u48Pcs pcs (<48\", ${AtelierLogic.formatMeters(u48Meters)})",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (lowStock) CrimsonError else GoldDark,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             StatusPill(
-                text = "${product.stock} pcs",
-                background = if (lowStock) CrimsonError.copy(alpha = 0.14f) else EmeraldSoft,
-                foreground = if (lowStock) CrimsonError else EmeraldSuccess
+                text = if (isFabric) AtelierLogic.formatMeters(totalM) else "${product.stock} pcs",
+                background = if (lowStock) CrimsonError.copy(alpha = 0.14f) else if (isFabric) Color(0xFFFAF6EC) else EmeraldSoft,
+                foreground = if (lowStock) CrimsonError else if (isFabric) GoldDark else EmeraldSuccess
             )
+        }
+        if (isFabric && product.variants.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                product.variants.forEach { v ->
+                    val vPcs = AtelierLogic.stitchablePieces(v.stockMeters, stdMeters)
+                    val vLow = v.stockMeters + 1e-6 < stdMeters
+                    val dotCol = runCatching { Color(android.graphics.Color.parseColor(v.colorHex)) }.getOrDefault(Color.White)
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (vLow) Color(0xFFFEF2F2) else Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, if (vLow) CrimsonError.copy(alpha = 0.45f) else Color(0xFFCBD5E1))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(dotCol)
+                                    .border(1.dp, Color(0xFF94A3B8), CircleShape)
+                            )
+                            Text(
+                                "#${v.number}${if (v.colorName.isNotBlank()) " ${v.colorName.substringAfterLast(" ")}" else ""} · ${AtelierLogic.formatMeters(v.stockMeters)} (${vPcs}p)",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (vLow) CrimsonError else NavyObsidian,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -406,14 +474,31 @@ fun StockDetailsDialog(
     onEdit: () -> Unit,
     onAddToCart: () -> Unit,
     onPrintBarcodeLabel: () -> Unit = {},
+    stdMeters: Double = 3.5,
+    u48Meters: Double = 3.0,
+    onAdjustMeters: (Double) -> Unit = {},
+    onSetMeters: (Double) -> Unit = {},
+    onAdjustVariantMeters: (String, Double) -> Unit = { _, _ -> },
     onDismiss: () -> Unit
 ) {
+    val isFabric = AtelierLogic.isFabricRoll(product)
+    val hasVariants = isFabric && product.variants.isNotEmpty()
+    val totalM = AtelierLogic.totalFabricMeters(product)
     var manualStockStr by remember(product.id, product.stock) { mutableStateOf(product.stock.toString()) }
-    val costTotal = product.costPrice * product.stock
-    val sellTotal = product.price * product.stock
+    var manualMetersStr by remember(product.id, totalM) {
+        mutableStateOf(
+            if (totalM % 1.0 == 0.0) totalM.toInt().toString()
+            else totalM.toString()
+        )
+    }
+    val stdPcs = if (isFabric) AtelierLogic.stitchablePiecesForProduct(product, stdMeters) else product.stock
+    val u48Pcs = if (isFabric) AtelierLogic.stitchablePiecesForProduct(product, u48Meters) else 0
+    val effectiveQty = if (isFabric) totalM else product.stock.toDouble()
+    val costTotal = product.costPrice * effectiveQty
+    val sellTotal = product.price * effectiveQty
     val unitProfit = product.price - product.costPrice
     val totalProfit = sellTotal - costTotal
-    val qrPayload = "SKU:${product.sku}|CODE:${product.barcode}|NAME:${product.name}|COST:${product.costPrice}|SELL:${product.price}|QTY:${product.stock}"
+    val qrPayload = "SKU:${product.sku}|CODE:${product.barcode}|NAME:${product.name}|COST:${product.costPrice}|SELL:${product.price}|QTY:${if (isFabric) AtelierLogic.formatMeters(totalM) else product.stock}"
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -512,64 +597,183 @@ fun StockDetailsDialog(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Available Stock", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                            Text(if (isFabric) "Available Fabric" else "Available Stock", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
                             StatusPill(
-                                "${product.stock} pcs",
-                                if (product.stock <= 5) CrimsonError.copy(alpha = 0.14f) else EmeraldSoft,
-                                if (product.stock <= 5) CrimsonError else EmeraldSuccess
+                                if (isFabric) AtelierLogic.formatMeters(totalM) else "${product.stock} pcs",
+                                if ((isFabric && stdPcs <= 2) || (!isFabric && product.stock <= 5)) CrimsonError.copy(alpha = 0.14f) else EmeraldSoft,
+                                if ((isFabric && stdPcs <= 2) || (!isFabric && product.stock <= 5)) CrimsonError else EmeraldSuccess
                             )
                         }
-                        StockDetailRow("Total Cost Amount (${product.stock}×)", costTotal, currency, NavyObsidian, bold = true)
-                        StockDetailRow("Total Selling Amount (${product.stock}×)", sellTotal, currency, GoldDark, bold = true)
+                        if (isFabric) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFAF6EC),
+                                border = BorderStroke(1.dp, Color(0xFFE7CFA0)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    "Can stitch ~$stdPcs pcs (${AtelierLogic.formatMeters(stdMeters)}/pc) · ~$u48Pcs pcs (<48\", ${AtelierLogic.formatMeters(u48Meters)}/pc)",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = GoldDark,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                        }
+                        StockDetailRow(if (isFabric) "Total Cost (${AtelierLogic.formatMeters(totalM)})" else "Total Cost Amount (${product.stock}×)", costTotal, currency, NavyObsidian, bold = true)
+                        StockDetailRow(if (isFabric) "Total Sell Value" else "Total Selling Amount (${product.stock}×)", sellTotal, currency, GoldDark, bold = true)
                         StockDetailRow("Est. Stock Profit", totalProfit, currency, if (totalProfit >= 0) EmeraldSuccess else CrimsonError, bold = true)
                     }
                 }
 
-                // Quick Stock Adjust Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        onClick = { onAdjustStock(-1) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF1F5F9),
-                        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                        modifier = Modifier.size(48.dp).testTag("stock_modal_dec_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Remove, contentDescription = "Decrease stock", tint = NavyObsidian)
+                if (hasVariants) {
+                    Text(
+                        "COLOR VARIANTS (${product.variants.size})",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = GoldDark
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        product.variants.forEach { v ->
+                            val vStd = AtelierLogic.stitchablePieces(v.stockMeters, stdMeters)
+                            val vU48 = AtelierLogic.stitchablePieces(v.stockMeters, u48Meters)
+                            val vLow = v.stockMeters + 1e-6 < stdMeters
+                            val dotCol = runCatching { Color(android.graphics.Color.parseColor(v.colorHex)) }.getOrDefault(Color.White)
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (vLow) Color(0xFFFEF2F2) else Color.White,
+                                border = BorderStroke(1.dp, if (vLow) CrimsonError.copy(alpha = 0.45f) else Color(0xFFCBD5E1)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(16.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotCol)
+                                                    .border(1.dp, Color(0xFF64748B), CircleShape)
+                                            )
+                                            Column {
+                                                Text(
+                                                    "#${v.number}${if (v.colorName.isNotBlank()) " · ${v.colorName}" else ""}",
+                                                    fontSize = 12.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = NavyObsidian
+                                                )
+                                                Text(
+                                                    "~$vStd pcs (${AtelierLogic.formatMeters(stdMeters)}) · ~$vU48 pcs (<48\")",
+                                                    fontSize = 10.sp,
+                                                    color = if (vLow) CrimsonError else Color(0xFF64748B)
+                                                )
+                                            }
+                                        }
+                                        StatusPill(
+                                            AtelierLogic.formatMeters(v.stockMeters),
+                                            if (vLow) CrimsonError.copy(alpha = 0.14f) else EmeraldSoft,
+                                            if (vLow) CrimsonError else EmeraldSuccess
+                                        )
+                                    }
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        listOf(-stdMeters to "-${AtelierLogic.formatMeters(stdMeters)}", -u48Meters to "-${AtelierLogic.formatMeters(u48Meters)}", stdMeters to "+${AtelierLogic.formatMeters(stdMeters)}", 10.0 to "+10m").forEach { (delta, lbl) ->
+                                            OutlinedButton(
+                                                onClick = { onAdjustVariantMeters(v.id, delta) },
+                                                shape = RoundedCornerShape(9.dp),
+                                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                                modifier = Modifier.weight(1f).height(48.dp)
+                                            ) {
+                                                Text(lbl, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = if (delta < 0) CrimsonError else EmeraldSuccess, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                    OutlinedTextField(
-                        value = manualStockStr,
-                        onValueChange = { manualStockStr = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Set Qty", fontSize = 11.sp) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            val parsed = manualStockStr.toIntOrNull()
-                            if (parsed != null) onSetStock(parsed)
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.height(48.dp).testTag("stock_modal_set_button")
-                    ) {
-                        Text("Set", fontWeight = FontWeight.Bold)
+                } else if (isFabric) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(-stdMeters to "-${AtelierLogic.formatMeters(stdMeters)}", -u48Meters to "-${AtelierLogic.formatMeters(u48Meters)}", stdMeters to "+${AtelierLogic.formatMeters(stdMeters)}", 10.0 to "+10m").forEach { (delta, lbl) ->
+                            OutlinedButton(
+                                onClick = { onAdjustMeters(delta) },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 4.dp),
+                                modifier = Modifier.weight(1f).height(48.dp)
+                            ) {
+                                Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (delta < 0) CrimsonError else EmeraldSuccess, maxLines = 1)
+                            }
+                        }
                     }
-                    Surface(
-                        onClick = { onAdjustStock(1) },
-                        shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFFF1F5F9),
-                        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                        modifier = Modifier.size(48.dp).testTag("stock_modal_inc_button")
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = manualMetersStr,
+                            onValueChange = { manualMetersStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Set Meters (m)", fontSize = 11.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val parsed = manualMetersStr.toDoubleOrNull()
+                                if (parsed != null) onSetMeters(parsed)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.height(48.dp).testTag("stock_modal_set_meters_button")
+                        ) { Text("Set (m)", fontWeight = FontWeight.Bold) }
+                    }
+                } else {
+                    // Quick Stock Adjust Row
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Default.Add, contentDescription = "Increase stock", tint = NavyObsidian)
+                        Surface(
+                            onClick = { onAdjustStock(-1) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF1F5F9),
+                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                            modifier = Modifier.size(48.dp).testTag("stock_modal_dec_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Remove, contentDescription = "Decrease stock", tint = NavyObsidian)
+                            }
+                        }
+                        OutlinedTextField(
+                            value = manualStockStr,
+                            onValueChange = { manualStockStr = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Set Qty", fontSize = 11.sp) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val parsed = manualStockStr.toIntOrNull()
+                                if (parsed != null) onSetStock(parsed)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.height(48.dp).testTag("stock_modal_set_button")
+                        ) {
+                            Text("Set", fontWeight = FontWeight.Bold)
+                        }
+                        Surface(
+                            onClick = { onAdjustStock(1) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFF1F5F9),
+                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                            modifier = Modifier.size(48.dp).testTag("stock_modal_inc_button")
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Add, contentDescription = "Increase stock", tint = NavyObsidian)
+                            }
                         }
                     }
                 }
@@ -636,6 +840,9 @@ fun ProductEditorDialog(
     onSave: (ProductItem) -> Unit,
     onSaveAndPrintLabel: ((ProductItem) -> Unit)? = null,
     branchBadge: String? = null,
+    fabricOptions: List<String> = emptyList(),
+    stdMeters: Double = 3.5,
+    u48Meters: Double = 3.0,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -646,6 +853,26 @@ fun ProductEditorDialog(
     var costStr by remember(initial) { mutableStateOf(initial?.costPrice?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "") }
     var priceStr by remember(initial) { mutableStateOf(initial?.price?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "") }
     var stockStr by remember(initial) { mutableStateOf(initial?.stock?.toString() ?: "0") }
+    var isFabricMeters by remember(initial) { mutableStateOf(initial?.let { AtelierLogic.isFabricRoll(it) } ?: false) }
+    var metersStr by remember(initial) {
+        mutableStateOf(
+            initial?.stockMeters?.takeIf { it > 0.0 }?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: "35"
+        )
+    }
+    var variantsState by remember(initial) {
+        mutableStateOf(
+            initial?.variants?.map { v ->
+                EditableFabricVariant(
+                    id = v.id.ifBlank { AtelierLogic.uid("fv") },
+                    number = v.number,
+                    colorName = v.colorName,
+                    colorHex = v.colorHex.ifBlank { "#FFFFFF" },
+                    metersText = if (v.stockMeters % 1.0 == 0.0) v.stockMeters.toInt().toString() else v.stockMeters.toString()
+                )
+            } ?: emptyList()
+        )
+    }
+    var linkedFabric by remember(initial, fabricOptions) { mutableStateOf(initial?.fabric.orEmpty()) }
     var selectedCatId by remember(initial, categories) { mutableStateOf(initial?.categoryId ?: categories.firstOrNull()?.id.orEmpty()) }
     var description by remember(initial) { mutableStateOf(initial?.description ?: "") }
     var imageBase64 by remember(initial) { mutableStateOf(initial?.imageBase64 ?: "") }
@@ -861,11 +1088,37 @@ fun ProductEditorDialog(
                         prefix = "Category: "
                     )
                 }
+                // Retail (pcs) vs Cloth Roll (Meters) Toggle
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    SelectChip(
+                        label = "Retail Item (pcs)",
+                        selected = !isFabricMeters,
+                        onClick = { isFabricMeters = false },
+                        modifier = Modifier.weight(1f).testTag("product_editor_mode_retail")
+                    )
+                    SelectChip(
+                        label = "Cloth Roll (m)",
+                        selected = isFabricMeters,
+                        onClick = { isFabricMeters = true },
+                        modifier = Modifier.weight(1f).testTag("product_editor_mode_fabric")
+                    )
+                }
+                if (isFabricMeters && fabricOptions.isNotEmpty()) {
+                    AtelierDropdown(
+                        value = linkedFabric.ifBlank { name.ifBlank { fabricOptions.first() } },
+                        options = fabricOptions,
+                        onSelect = { picked ->
+                            linkedFabric = picked
+                            if (name.isBlank()) name = picked
+                        },
+                        prefix = "Link Fabric: "
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = costStr,
                         onValueChange = { costStr = it },
-                        label = { Text("Cost Price") },
+                        label = { Text(if (isFabricMeters) "Cost / m" else "Cost Price") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f).testTag("product_editor_cost")
@@ -873,20 +1126,220 @@ fun ProductEditorDialog(
                     OutlinedTextField(
                         value = priceStr,
                         onValueChange = { priceStr = it },
-                        label = { Text("Sell Price *") },
+                        label = { Text(if (isFabricMeters) "Sell / m *" else "Sell Price *") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         singleLine = true,
                         modifier = Modifier.weight(1f).testTag("product_editor_price")
                     )
-                    OutlinedTextField(
-                        value = stockStr,
-                        onValueChange = { stockStr = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("Qty (pcs)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.weight(0.9f).testTag("product_editor_stock")
-                    )
+                    if (isFabricMeters) {
+                        val totalVarM = if (variantsState.isNotEmpty()) {
+                            AtelierLogic.roundMeters(variantsState.sumOf { (it.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) })
+                        } else {
+                            (metersStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                        }
+                        OutlinedTextField(
+                            value = if (variantsState.isNotEmpty()) {
+                                if (totalVarM % 1.0 == 0.0) totalVarM.toInt().toString() else totalVarM.toString()
+                            } else metersStr,
+                            onValueChange = { if (variantsState.isEmpty()) metersStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            readOnly = variantsState.isNotEmpty(),
+                            label = { Text(if (variantsState.isNotEmpty()) "Total (m)" else "Meters (m)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(0.95f).testTag("product_editor_meters")
+                        )
+                    } else {
+                        OutlinedTextField(
+                            value = stockStr,
+                            onValueChange = { stockStr = it.filter { ch -> ch.isDigit() } },
+                            label = { Text("Qty (pcs)") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(0.9f).testTag("product_editor_stock")
+                        )
+                    }
                 }
+                if (isFabricMeters) {
+                    val mPreview = if (variantsState.isNotEmpty()) {
+                        AtelierLogic.roundMeters(variantsState.sumOf { (it.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) })
+                    } else {
+                        (metersStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                    }
+                    val pcsStd = if (variantsState.isNotEmpty()) {
+                        variantsState.sumOf { AtelierLogic.stitchablePieces((it.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0), stdMeters) }
+                    } else {
+                        AtelierLogic.stitchablePieces(mPreview, stdMeters)
+                    }
+                    val pcsU48 = if (variantsState.isNotEmpty()) {
+                        variantsState.sumOf { AtelierLogic.stitchablePieces((it.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0), u48Meters) }
+                    } else {
+                        AtelierLogic.stitchablePieces(mPreview, u48Meters)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFF8FAFC),
+                        border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Color Variants (#1, #2, #3...)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                                    Text("Track separate meters for each color number", fontSize = 10.sp, color = Color(0xFF64748B))
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextNum = (variantsState.size + 1).toString()
+                                        val sw = AtelierConstants.FABRIC_SWATCHES[variantsState.size % AtelierConstants.FABRIC_SWATCHES.size]
+                                        val seedM = if (variantsState.isEmpty() && (metersStr.toDoubleOrNull() ?: 0.0) > 0.0) metersStr else "35"
+                                        variantsState = variantsState + EditableFabricVariant(
+                                            id = AtelierLogic.uid("fv"),
+                                            number = nextNum,
+                                            colorName = sw.name,
+                                            colorHex = sw.hex,
+                                            metersText = seedM
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp),
+                                    modifier = Modifier.height(48.dp).testTag("product_editor_add_variant_button")
+                                ) {
+                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text("Add Color", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (variantsState.isNotEmpty()) {
+                                variantsState.forEachIndexed { idx, vr ->
+                                    val dotCol = runCatching { Color(android.graphics.Color.parseColor(vr.colorHex)) }.getOrDefault(Color.White)
+                                    val vM = (vr.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                                    val vPcs = AtelierLogic.stitchablePieces(vM, stdMeters)
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                // Tappable color swatch cycles preset swatches
+                                                Surface(
+                                                    onClick = {
+                                                        val curIdx = AtelierConstants.FABRIC_SWATCHES.indexOfFirst { it.hex.equals(vr.colorHex, true) }
+                                                        val nextSw = AtelierConstants.FABRIC_SWATCHES[(curIdx + 1) % AtelierConstants.FABRIC_SWATCHES.size]
+                                                        variantsState = variantsState.mapIndexed { i, item ->
+                                                            if (i == idx) item.copy(colorHex = nextSw.hex, colorName = nextSw.name) else item
+                                                        }
+                                                    },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = Color(0xFFF1F5F9),
+                                                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                                                    modifier = Modifier.size(48.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(22.dp)
+                                                                .clip(CircleShape)
+                                                                .background(dotCol)
+                                                                .border(1.5.dp, Color(0xFF475569), CircleShape)
+                                                        )
+                                                    }
+                                                }
+                                                OutlinedTextField(
+                                                    value = vr.number,
+                                                    onValueChange = { nv ->
+                                                        variantsState = variantsState.mapIndexed { i, item ->
+                                                            if (i == idx) item.copy(number = nv.take(6)) else item
+                                                        }
+                                                    },
+                                                    label = { Text("No.", fontSize = 10.sp) },
+                                                    singleLine = true,
+                                                    modifier = Modifier.width(60.dp)
+                                                )
+                                                OutlinedTextField(
+                                                    value = vr.colorName,
+                                                    onValueChange = { nc ->
+                                                        variantsState = variantsState.mapIndexed { i, item ->
+                                                            if (i == idx) item.copy(colorName = nc) else item
+                                                        }
+                                                    },
+                                                    label = { Text("Color", fontSize = 10.sp) },
+                                                    singleLine = true,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                IconButton(
+                                                    onClick = { variantsState = variantsState.filterIndexed { i, _ -> i != idx } },
+                                                    modifier = Modifier.size(48.dp)
+                                                ) {
+                                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Remove variant", tint = CrimsonError, modifier = Modifier.size(18.dp))
+                                                }
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = vr.metersText,
+                                                    onValueChange = { nm ->
+                                                        val filtered = nm.filter { ch -> ch.isDigit() || ch == '.' }
+                                                        variantsState = variantsState.mapIndexed { i, item ->
+                                                            if (i == idx) item.copy(metersText = filtered) else item
+                                                        }
+                                                    },
+                                                    label = { Text("Meters (m)", fontSize = 10.sp) },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                    singleLine = true,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                Text(
+                                                    "~$vPcs pcs (${AtelierLogic.formatMeters(stdMeters)})",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = GoldDark
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Text(
+                                    "Optional: Tap \"Add Color\" to track #1, #2, #3... color rolls separately inside this cloth.",
+                                    fontSize = 10.5.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFECFDF5),
+                        border = BorderStroke(1.dp, EmeraldSuccess.copy(alpha = 0.45f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "${AtelierLogic.formatMeters(mPreview)} total → Can stitch ~$pcsStd pcs (${AtelierLogic.formatMeters(stdMeters)}/pc) · ~$pcsU48 pcs (<48\", ${AtelierLogic.formatMeters(u48Meters)}/pc). Auto-deducts on every bespoke order!",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = EmeraldSuccess,
+                            modifier = Modifier.padding(9.dp)
+                        )
+                    }
+                }
+                val valMult = if (isFabricMeters) {
+                    if (variantsState.isNotEmpty()) {
+                        AtelierLogic.roundMeters(variantsState.sumOf { (it.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) })
+                    } else (metersStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+                } else previewStock.toDouble()
                 Surface(
                     shape = RoundedCornerShape(10.dp),
                     color = Color(0xFFFAF8F3),
@@ -899,15 +1352,15 @@ fun ProductEditorDialog(
                     ) {
                         Column {
                             Text("TOTAL COST", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
-                            DirhamAmountText(amount = previewCost * previewStock, currency = "AED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyObsidian, fontFamily = JetBrainsMonoFamily)
+                            DirhamAmountText(amount = previewCost * valMult, currency = "AED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = NavyObsidian, fontFamily = JetBrainsMonoFamily)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("TOTAL SELLING", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
-                            DirhamAmountText(amount = previewPrice * previewStock, currency = "AED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GoldDark, fontFamily = JetBrainsMonoFamily)
+                            DirhamAmountText(amount = previewPrice * valMult, currency = "AED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GoldDark, fontFamily = JetBrainsMonoFamily)
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text("EST. PROFIT", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
-                            DirhamAmountText(amount = (previewPrice - previewCost) * previewStock, currency = "AED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EmeraldSuccess, fontFamily = JetBrainsMonoFamily)
+                            DirhamAmountText(amount = (previewPrice - previewCost) * valMult, currency = "AED", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = EmeraldSuccess, fontFamily = JetBrainsMonoFamily)
                         }
                     }
                 }
@@ -918,6 +1371,46 @@ fun ProductEditorDialog(
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
+                fun buildSavedItem(): ProductItem {
+                    val savedVariants = if (isFabricMeters) {
+                        variantsState.mapIndexed { idx, vr ->
+                            FabricVariant(
+                                id = vr.id.ifBlank { AtelierLogic.uid("fv") },
+                                number = vr.number.trim().removePrefix("#").ifBlank { (idx + 1).toString() },
+                                colorName = vr.colorName.trim().ifBlank { "Color ${idx + 1}" },
+                                colorHex = vr.colorHex.ifBlank { "#FFFFFF" },
+                                stockMeters = AtelierLogic.roundMeters((vr.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0))
+                            )
+                        }
+                    } else emptyList()
+                    val safeM = if (isFabricMeters) {
+                        if (savedVariants.isNotEmpty()) AtelierLogic.roundMeters(savedVariants.sumOf { it.stockMeters })
+                        else AtelierLogic.roundMeters((metersStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0))
+                    } else 0.0
+                    val safeStock = if (isFabricMeters) {
+                        if (savedVariants.isNotEmpty()) savedVariants.sumOf { AtelierLogic.stitchablePieces(it.stockMeters, stdMeters) }
+                        else AtelierLogic.stitchablePieces(safeM, stdMeters)
+                    } else (stockStr.toIntOrNull() ?: 0).coerceAtLeast(0)
+                    return ProductItem(
+                        id = initial?.id ?: AtelierLogic.uid("pr"),
+                        sku = sku.trim().ifBlank { "SKU-${System.currentTimeMillis() % 10000}" },
+                        barcode = barcode.trim().ifBlank { sku.trim().ifBlank { "629${System.currentTimeMillis() % 1000000}" } },
+                        name = name.trim(),
+                        categoryId = selectedCatId,
+                        kind = if (isFabricMeters) "fabric" else (initial?.kind?.takeIf { it != "fabric" } ?: "retail"),
+                        style = initial?.style,
+                        fabric = if (isFabricMeters) linkedFabric.trim().ifBlank { name.trim() } else initial?.fabric,
+                        price = (priceStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                        costPrice = (costStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                        stock = safeStock,
+                        imageKey = initial?.imageKey ?: if (isFabricMeters) "fabric_roll" else "accessories_bisht",
+                        description = description.trim(),
+                        imageBase64 = imageBase64,
+                        isFabricMeters = isFabricMeters,
+                        stockMeters = safeM,
+                        variants = savedVariants
+                    )
+                }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onDismiss,
@@ -927,23 +1420,7 @@ fun ProductEditorDialog(
                     Button(
                         onClick = {
                             if (name.isBlank()) return@Button
-                            val saved = ProductItem(
-                                id = initial?.id ?: AtelierLogic.uid("pr"),
-                                sku = sku.trim().ifBlank { "SKU-${System.currentTimeMillis() % 10000}" },
-                                barcode = barcode.trim().ifBlank { sku.trim().ifBlank { "629${System.currentTimeMillis() % 1000000}" } },
-                                name = name.trim(),
-                                categoryId = selectedCatId,
-                                kind = initial?.kind ?: "retail",
-                                style = initial?.style,
-                                fabric = initial?.fabric,
-                                price = (priceStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
-                                costPrice = (costStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
-                                stock = (stockStr.toIntOrNull() ?: 0).coerceAtLeast(0),
-                                imageKey = initial?.imageKey ?: "accessories_bisht",
-                                description = description.trim(),
-                                imageBase64 = imageBase64
-                            )
-                            onSave(saved)
+                            onSave(buildSavedItem())
                             onDismiss()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
@@ -957,22 +1434,7 @@ fun ProductEditorDialog(
                     OutlinedButton(
                         onClick = {
                             if (name.isBlank()) return@OutlinedButton
-                            val saved = ProductItem(
-                                id = initial?.id ?: AtelierLogic.uid("pr"),
-                                sku = sku.trim().ifBlank { "SKU-${System.currentTimeMillis() % 10000}" },
-                                barcode = barcode.trim().ifBlank { sku.trim().ifBlank { "629${System.currentTimeMillis() % 1000000}" } },
-                                name = name.trim(),
-                                categoryId = selectedCatId,
-                                kind = initial?.kind ?: "retail",
-                                style = initial?.style,
-                                fabric = initial?.fabric,
-                                price = (priceStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
-                                costPrice = (costStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
-                                stock = (stockStr.toIntOrNull() ?: 0).coerceAtLeast(0),
-                                imageKey = initial?.imageKey ?: "accessories_bisht",
-                                description = description.trim(),
-                                imageBase64 = imageBase64
-                            )
+                            val saved = buildSavedItem()
                             onSave(saved)
                             onDismiss()
                             onSaveAndPrintLabel(saved)
@@ -1021,3 +1483,11 @@ fun ProductEditorDialog(
         )
     }
 }
+
+private data class EditableFabricVariant(
+    val id: String,
+    val number: String,
+    val colorName: String,
+    val colorHex: String,
+    val metersText: String
+)

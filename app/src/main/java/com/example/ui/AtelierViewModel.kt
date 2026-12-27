@@ -102,7 +102,18 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             pendingFreshInstallRestore = !hadExistingMain
             val mainDb = repository.ensureSeeded()
             branchStore.cacheBranch("main", mainDb)
-            val registry = branchStore.loadRegistry(mainDb)
+            val deletedAtBoot = mainDb.settings.deletedBranchIds.map { it.trim() }.filter { it.isNotBlank() && it != "main" }.toSet()
+            val baseRegistry = branchStore.loadRegistry(mainDb).filterNot { it.id in deletedAtBoot }
+            val registry = baseRegistry.toMutableList().apply {
+                for (cb in mainDb.settings.cloudBranches) {
+                    if (cb.id.isBlank() || cb.id == "main" || cb.id in deletedAtBoot) continue
+                    val idx = indexOfFirst { it.id == cb.id }
+                    if (idx < 0) add(cb)
+                    else if (this[idx].webhookUrl.isBlank() && cb.webhookUrl.isNotBlank()) {
+                        this[idx] = this[idx].copy(webhookUrl = cb.webhookUrl)
+                    }
+                }
+            }.toList()
             val savedActive = branchStore.getActiveBranchId()
             val resolvedId = if (registry.any { it.id == savedActive }) savedActive else registry.first().id
             branchStore.setActiveBranchId(resolvedId)
@@ -274,7 +285,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         address: String,
         phone: String,
         trn: String,
-        webhookUrl: String
+        webhookUrl: String,
+        orderPrefix: String = "K-",
+        orderStart: Int = 1001,
+        posPrefix: String = "R-",
+        posStart: Int = 1
     ) {
         val cleanLabel = label.trim()
         val cleanShop = shopName.trim().ifBlank { cleanLabel }
@@ -287,6 +302,10 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         val curOwner = state.db.staff.find { it.role.equals("owner", ignoreCase = true) }
         val newId = "br_${System.currentTimeMillis().toString(36)}"
         val resolvedUrl = webhookUrl.trim().ifBlank { com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL }
+        val cleanOrderPrefix = orderPrefix.trim().replace(Regex("\\s+"), "").ifBlank { "K-" }
+        val cleanOrderStart = orderStart.coerceAtLeast(1)
+        val cleanPosPrefix = posPrefix.trim().replace(Regex("\\s+"), "").ifBlank { "R-" }
+        val cleanPosStart = posStart.coerceAtLeast(1)
         val newInfo = BranchInfo(
             id = newId,
             label = cleanLabel,
@@ -295,7 +314,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             phone = phone.trim(),
             trn = trn.trim(),
             webhookUrl = resolvedUrl,
-            createdAtIso = nowIso()
+            createdAtIso = nowIso(),
+            orderBillPrefix = cleanOrderPrefix,
+            orderStartNumber = cleanOrderStart,
+            posBillPrefix = cleanPosPrefix,
+            posStartNumber = cleanPosStart
         )
         val newDb = createEmptyBranchDatabase(
             branchId = newId,
@@ -306,7 +329,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             trn = trn.trim(),
             webhookUrl = resolvedUrl,
             ownerName = curOwner?.name ?: "Owner",
-            ownerPin = curOwner?.pin ?: "1234"
+            ownerPin = curOwner?.pin ?: "1234",
+            orderBillPrefix = cleanOrderPrefix,
+            orderStartNumber = cleanOrderStart,
+            posBillPrefix = cleanPosPrefix,
+            posStartNumber = cleanPosStart
         )
         val nextBranches = state.branches + newInfo
         viewModelScope.launch {
@@ -326,7 +353,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     toastMessage = "Created & syncing branch: $cleanLabel"
                 )
             }
-            // Immediately push new branch to Google Sheets BranchesIndex + StateBackup_<newId>
+            // Immediately push new branch to its own Sheet AND register in Master Registry (DEFAULT_WEBHOOK + main.settings.cloudBranches)
             val res = WebhookService.sendOrders(
                 webhookUrl = resolvedUrl,
                 event = "full_sync",
@@ -338,12 +365,106 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 shopAddress = newDb.settings.address,
                 shopPhone = newDb.settings.phone,
                 products = newDb.products,
-                categories = newDb.categories
+                categories = newDb.categories,
+                branchWebhookUrl = resolvedUrl
             )
-            if (res.ok) {
+            val regOk = syncRegistryToMaster(nextBranches, registerTarget = newInfo)
+            if (res.ok || regOk) {
                 _uiState.update { it.copy(cloudBranchStatus = "Cloud saved: $cleanLabel") }
             }
         }
+    }
+
+    private fun resolveMasterRegistryUrls(branches: List<BranchInfo>, activeDb: AtelierDatabase): List<String> {
+        val mainUrl = branches.find { it.id == "main" }?.webhookUrl?.trim().orEmpty()
+        val activeUrl = activeDb.settings.webhookUrl.trim()
+        return listOf(com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL, mainUrl, activeUrl)
+            .filter { it.startsWith("http://") || it.startsWith("https://") }
+            .distinct()
+    }
+
+    private suspend fun syncRegistryToMaster(
+        nextBranches: List<BranchInfo>,
+        registerTarget: BranchInfo? = null,
+        deleteBranchId: String? = null,
+        deleteTargetUrl: String? = null
+    ): Boolean {
+        val mainLocal = branchStore.loadBranch("main")
+        val nextDeleted = mainLocal.settings.deletedBranchIds
+            .map { it.trim() }
+            .filter { it.isNotBlank() && it != "main" }
+            .toMutableSet()
+        if (!deleteBranchId.isNullOrBlank() && deleteBranchId != "main") {
+            nextDeleted.add(deleteBranchId.trim())
+        }
+        if (registerTarget != null && registerTarget.id.isNotBlank()) {
+            nextDeleted.remove(registerTarget.id.trim())
+        }
+        val cleanDeletedList = nextDeleted.toList()
+        val cloudList = nextBranches.filter { it.id != "main" && it.id !in nextDeleted }
+        val updatedMain = mainLocal.copy(
+            settings = mainLocal.settings.copy(
+                cloudBranches = cloudList,
+                deletedBranchIds = cleanDeletedList
+            )
+        )
+        branchStore.saveBranch("main", updatedMain)
+        branchStore.cacheBranch("main", updatedMain)
+        if (_uiState.value.activeBranchId == "main") {
+            _uiState.update { it.copy(db = updatedMain) }
+        }
+        val mainUrl = updatedMain.settings.webhookUrl.trim()
+        val masterUrls = listOfNotNull(
+            com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL,
+            mainUrl.takeIf { it.isNotBlank() },
+            deleteTargetUrl?.trim()?.takeIf { it.isNotBlank() }
+        ).filter { it.startsWith("http://") || it.startsWith("https://") }
+            .distinct()
+        var anyOk = false
+        for (mUrl in masterUrls) {
+            if (registerTarget != null && (mUrl == com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL || mUrl == mainUrl)) {
+                val r = WebhookService.sendOrders(
+                    webhookUrl = mUrl,
+                    event = "register_branch",
+                    orders = emptyList(),
+                    shopName = registerTarget.shopName,
+                    branchId = registerTarget.id,
+                    branchLabel = registerTarget.label,
+                    shopAddress = registerTarget.address,
+                    shopPhone = registerTarget.phone,
+                    branchWebhookUrl = registerTarget.webhookUrl
+                )
+                if (r.ok) anyOk = true
+            }
+            if (deleteBranchId != null) {
+                val d = WebhookService.sendOrders(
+                    webhookUrl = mUrl,
+                    event = "delete_branch",
+                    orders = emptyList(),
+                    shopName = updatedMain.settings.name,
+                    branchId = deleteBranchId,
+                    branchLabel = deleteBranchId
+                )
+                if (d.ok) anyOk = true
+            }
+            if (mUrl == com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL || mUrl == mainUrl) {
+                val m = WebhookService.sendOrders(
+                    webhookUrl = mUrl,
+                    event = "full_sync",
+                    orders = updatedMain.orders,
+                    shopName = updatedMain.settings.name,
+                    dbJson = repository.exportJsonCompact(updatedMain),
+                    branchId = "main",
+                    branchLabel = updatedMain.settings.branchLabel.ifBlank { "Main Branch" },
+                    shopAddress = updatedMain.settings.address,
+                    shopPhone = updatedMain.settings.phone,
+                    products = updatedMain.products,
+                    categories = updatedMain.categories
+                )
+                if (m.ok) anyOk = true
+            }
+        }
+        return anyOk
     }
 
     fun updateBranchMeta(
@@ -353,13 +474,21 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         address: String,
         phone: String,
         trn: String,
-        webhookUrl: String
+        webhookUrl: String,
+        orderPrefix: String = "K-",
+        orderStart: Int = 1001,
+        posPrefix: String = "R-",
+        posStart: Int = 1
     ) {
         val state = _uiState.value
         val existing = state.branches.find { it.id == branchId } ?: return
         val cleanLabel = label.trim().ifBlank { existing.label }
         val cleanShop = shopName.trim().ifBlank { cleanLabel }
         val cleanUrl = webhookUrl.trim().ifBlank { existing.webhookUrl }
+        val cleanOrderPrefix = orderPrefix.trim().replace(Regex("\\s+"), "").ifBlank { existing.orderBillPrefix.ifBlank { "K-" } }
+        val cleanOrderStart = orderStart.coerceAtLeast(1)
+        val cleanPosPrefix = posPrefix.trim().replace(Regex("\\s+"), "").ifBlank { existing.posBillPrefix.ifBlank { "R-" } }
+        val cleanPosStart = posStart.coerceAtLeast(1)
         val nextBranches = state.branches.map { br ->
             if (br.id == branchId) br.copy(
                 label = cleanLabel,
@@ -367,7 +496,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 address = address.trim(),
                 phone = phone.trim(),
                 trn = trn.trim(),
-                webhookUrl = cleanUrl
+                webhookUrl = cleanUrl,
+                orderBillPrefix = cleanOrderPrefix,
+                orderStartNumber = cleanOrderStart,
+                posBillPrefix = cleanPosPrefix,
+                posStartNumber = cleanPosStart
             ) else br
         }
         viewModelScope.launch {
@@ -380,7 +513,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                         address = address.trim(),
                         phone = phone.trim(),
                         trn = trn.trim(),
-                        webhookUrl = cleanUrl
+                        webhookUrl = cleanUrl,
+                        orderBillPrefix = cleanOrderPrefix,
+                        nextOrderNumber = cleanOrderStart,
+                        posBillPrefix = cleanPosPrefix,
+                        nextRetailBillNumber = cleanPosStart
                     )
                 )
                 branchStore.saveBranch(branchId, updatedDb)
@@ -397,7 +534,8 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     shopAddress = updatedDb.settings.address,
                     shopPhone = updatedDb.settings.phone,
                     products = updatedDb.products,
-                    categories = updatedDb.categories
+                    categories = updatedDb.categories,
+                    branchWebhookUrl = cleanUrl
                 )
             } else {
                 val otherDb = branchStore.loadBranch(branchId)
@@ -408,7 +546,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                         address = address.trim(),
                         phone = phone.trim(),
                         trn = trn.trim(),
-                        webhookUrl = cleanUrl
+                        webhookUrl = cleanUrl,
+                        orderBillPrefix = cleanOrderPrefix,
+                        nextOrderNumber = cleanOrderStart,
+                        posBillPrefix = cleanPosPrefix,
+                        nextRetailBillNumber = cleanPosStart
                     )
                 )
                 branchStore.saveBranch(branchId, updatedOther)
@@ -425,9 +567,12 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     shopAddress = updatedOther.settings.address,
                     shopPhone = updatedOther.settings.phone,
                     products = updatedOther.products,
-                    categories = updatedOther.categories
+                    categories = updatedOther.categories,
+                    branchWebhookUrl = cleanUrl
                 )
             }
+            val updatedInfo = nextBranches.find { it.id == branchId }
+            syncRegistryToMaster(nextBranches, registerTarget = if (branchId != "main") updatedInfo else null)
         }
     }
 
@@ -441,13 +586,28 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             showToast("At least one branch is required.")
             return
         }
+        val deletedInfo = state.branches.find { it.id == branchId }
         val nextBranches = state.branches.filterNot { it.id == branchId }
         viewModelScope.launch {
+            // Immediately record tombstone in main DB so cloud pull can NEVER resurrect this branch
+            val mainLocal = branchStore.loadBranch("main")
+            val nextDeleted = (mainLocal.settings.deletedBranchIds + branchId)
+                .map { it.trim() }
+                .filter { it.isNotBlank() && it != "main" }
+                .distinct()
+            val updatedMain = mainLocal.copy(
+                settings = mainLocal.settings.copy(
+                    cloudBranches = nextBranches.filter { it.id != "main" },
+                    deletedBranchIds = nextDeleted
+                )
+            )
+            branchStore.saveBranch("main", updatedMain)
+            branchStore.cacheBranch("main", updatedMain)
             branchStore.deleteBranchData(branchId)
             branchStore.saveRegistry(nextBranches)
             if (state.activeBranchId == branchId) {
                 val fallback = nextBranches.first()
-                val loaded = branchStore.loadBranch(fallback.id)
+                val loaded = if (fallback.id == "main") updatedMain else branchStore.loadBranch(fallback.id)
                 branchStore.setActiveBranchId(fallback.id)
                 val summaries = branchStore.computeSummaries(nextBranches)
                 _uiState.update {
@@ -456,22 +616,17 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                         branches = nextBranches,
                         activeBranchId = fallback.id,
                         branchSummaries = summaries,
-                        toastMessage = "Branch deleted. Switched to ${fallback.label}."
+                        toastMessage = "Branch deleted permanently. Switched to ${fallback.label}."
                     )
                 }
             } else {
+                if (state.activeBranchId == "main") {
+                    _uiState.update { it.copy(db = updatedMain) }
+                }
                 val summaries = branchStore.computeSummaries(nextBranches)
-                _uiState.update { it.copy(branches = nextBranches, branchSummaries = summaries, toastMessage = "Branch deleted.") }
+                _uiState.update { it.copy(branches = nextBranches, branchSummaries = summaries, toastMessage = "Branch deleted permanently.") }
             }
-            val delUrl = state.db.settings.webhookUrl.trim().ifBlank { com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL }
-            WebhookService.sendOrders(
-                webhookUrl = delUrl,
-                event = "delete_branch",
-                orders = emptyList(),
-                shopName = state.db.settings.name,
-                branchId = branchId,
-                branchLabel = branchId
-            )
+            syncRegistryToMaster(nextBranches, deleteBranchId = branchId, deleteTargetUrl = deletedInfo?.webhookUrl)
         }
     }
 
@@ -480,30 +635,114 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         if (startState.isSyncingBranches) return
         val nowMs = System.currentTimeMillis()
         if (silent && !force && lastCloudSyncMs > 0L && (nowMs - lastCloudSyncMs) < 45_000L) return
-        val url = startState.db.settings.webhookUrl.trim().ifBlank { com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL }
-        if (!url.startsWith("http")) return
+        val masterUrls = resolveMasterRegistryUrls(startState.branches, startState.db)
+        if (masterUrls.isEmpty()) return
+        val primaryMasterUrl = masterUrls.first()
         viewModelScope.launch {
             _uiState.update { it.copy(isSyncingBranches = true) }
-            val listRes = WebhookService.listCloudBranches(url)
-            if (!listRes.ok) {
+            // Query ALL known registry URLs in parallel (DEFAULT_WEBHOOK, Main URL, active URL)
+            val listResults = coroutineScope {
+                masterUrls.map { u -> async { u to WebhookService.listCloudBranches(u) } }.awaitAll()
+            }
+            val okLists = listResults.filter { it.second.ok }
+            if (okLists.isEmpty()) {
+                val firstErr = listResults.firstOrNull()?.second?.message ?: "Cloud branch list failed."
                 _uiState.update {
                     it.copy(
                         isSyncingBranches = false,
-                        cloudBranchStatus = listRes.message,
-                        toastMessage = if (!silent) listRes.message else it.toastMessage
+                        cloudBranchStatus = firstErr,
+                        toastMessage = if (!silent) firstErr else it.toastMessage
                     )
                 }
                 return@launch
             }
             val localNow = _uiState.value
-            val merged = localNow.branches.toMutableList()
-            val cloudIds = listRes.branches.map { it.id }.toSet()
+            val discoveredMap = LinkedHashMap<String, BranchInfo>()
+            for ((srcUrl, res) in okLists) {
+                for (cb in res.branches) {
+                    val cleanCb = cb.copy(webhookUrl = cb.webhookUrl.ifBlank { srcUrl })
+                    val prev = discoveredMap[cb.id]
+                    if (prev == null) {
+                        discoveredMap[cb.id] = cleanCb
+                    } else {
+                        val preferCustomUrl = when {
+                            cleanCb.webhookUrl.isNotBlank() && cleanCb.webhookUrl != com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL -> cleanCb.webhookUrl
+                            prev.webhookUrl.isNotBlank() -> prev.webhookUrl
+                            else -> srcUrl
+                        }
+                        discoveredMap[cb.id] = prev.copy(
+                            label = cleanCb.label.ifBlank { prev.label },
+                            shopName = cleanCb.shopName.ifBlank { prev.shopName },
+                            address = cleanCb.address.ifBlank { prev.address },
+                            phone = cleanCb.phone.ifBlank { prev.phone },
+                            trn = cleanCb.trn.ifBlank { prev.trn },
+                            webhookUrl = preferCustomUrl
+                        )
+                    }
+                }
+            }
+
+            // Ensure 'main' is pulled first so we can merge main.settings.cloudBranches & deletedBranchIds tombstones!
+            val localMainBefore = branchStore.loadBranch("main")
+            val mainPullUrl = discoveredMap["main"]?.webhookUrl?.ifBlank { primaryMasterUrl } ?: primaryMasterUrl
+            val mainPull = WebhookService.pullFullState(mainPullUrl, "main")
+            var mainParsed: AtelierDatabase? = null
+            if (mainPull.ok && !mainPull.dbJson.isNullOrBlank()) {
+                mainParsed = repository.importJson(mainPull.dbJson)
+            }
+            val deletedSet = (
+                localMainBefore.settings.deletedBranchIds +
+                    (mainParsed?.settings?.deletedBranchIds ?: emptyList())
+                ).map { it.trim() }
+                .filter { it.isNotBlank() && it != "main" }
+                .toSet()
+
+            // Remove any deleted branches from discoveredMap BEFORE merging
+            deletedSet.forEach { discoveredMap.remove(it) }
+
+            mainParsed?.settings?.cloudBranches?.forEach { cb ->
+                if (cb.id.isBlank() || cb.id == "main" || cb.id in deletedSet) return@forEach
+                val cleanUrl = cb.webhookUrl.trim().ifBlank { primaryMasterUrl }
+                val prev = discoveredMap[cb.id]
+                if (prev == null) {
+                    discoveredMap[cb.id] = cb.copy(webhookUrl = cleanUrl)
+                } else {
+                    val customUrl = if (cleanUrl != com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL) cleanUrl else prev.webhookUrl.ifBlank { cleanUrl }
+                    discoveredMap[cb.id] = prev.copy(
+                        label = cb.label.ifBlank { prev.label },
+                        shopName = cb.shopName.ifBlank { prev.shopName },
+                        address = cb.address.ifBlank { prev.address },
+                        phone = cb.phone.ifBlank { prev.phone },
+                        trn = cb.trn.ifBlank { prev.trn },
+                        webhookUrl = customUrl,
+                        orderBillPrefix = cb.orderBillPrefix.ifBlank { prev.orderBillPrefix },
+                        orderStartNumber = if (cb.orderStartNumber > 0) cb.orderStartNumber else prev.orderStartNumber,
+                        posBillPrefix = cb.posBillPrefix.ifBlank { prev.posBillPrefix },
+                        posStartNumber = if (cb.posStartNumber > 0) cb.posStartNumber else prev.posStartNumber
+                    )
+                }
+            }
+
+            // Persist merged tombstones into local main so deletions stay permanent
+            val mergedDeletedList = deletedSet.toList()
+            var removedCount = 0
+            val allDiscovered = discoveredMap.values.filterNot { it.id in deletedSet }
+            val merged = localNow.branches.filterNot {
+                val drop = it.id in deletedSet
+                if (drop) removedCount++
+                drop
+            }.toMutableList()
+            for (delId in deletedSet) {
+                branchStore.deleteBranchData(delId)
+            }
+            val cloudIds = allDiscovered.map { it.id }.toSet()
             var addedCount = 0
             var updatedCount = 0
             val wasFreshInstall = pendingFreshInstallRestore
             val newIds = mutableSetOf<String>()
 
-            for (cb in listRes.branches) {
+            for (cb in allDiscovered) {
+                if (cb.id in deletedSet) continue
                 val existingIdx = merged.indexOfFirst { it.id == cb.id }
                 if (existingIdx < 0) {
                     merged.add(cb)
@@ -511,34 +750,52 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     addedCount++
                 } else {
                     val cur = merged[existingIdx]
+                    val nextUrl = when {
+                        cb.webhookUrl.isNotBlank() && cb.webhookUrl != com.example.data.AtelierConstants.DEFAULT_WEBHOOK_URL -> cb.webhookUrl
+                        cur.webhookUrl.isNotBlank() -> cur.webhookUrl
+                        else -> cb.webhookUrl.ifBlank { primaryMasterUrl }
+                    }
                     merged[existingIdx] = cur.copy(
                         label = cb.label.ifBlank { cur.label },
                         shopName = cb.shopName.ifBlank { cur.shopName },
                         address = cb.address.ifBlank { cur.address },
-                        phone = cb.phone.ifBlank { cur.phone }
+                        phone = cb.phone.ifBlank { cur.phone },
+                        trn = cb.trn.ifBlank { cur.trn },
+                        webhookUrl = nextUrl,
+                        orderBillPrefix = cb.orderBillPrefix.ifBlank { cur.orderBillPrefix },
+                        orderStartNumber = if (cb.orderStartNumber > 0) cb.orderStartNumber else cur.orderStartNumber,
+                        posBillPrefix = cb.posBillPrefix.ifBlank { cur.posBillPrefix },
+                        posStartNumber = if (cb.posStartNumber > 0) cb.posStartNumber else cur.posStartNumber
                     )
                 }
             }
 
-            // 1) Pull ALL cloud branches in parallel for fast multi-branch recovery
-            val pullResults = coroutineScope {
-                listRes.branches.map { cb ->
-                    async { cb to WebhookService.pullFullState(url, cb.id) }
+            // 1) Pull ALL non-main cloud branches in parallel from EACH branch's own webhookUrl!
+            val otherPulls = coroutineScope {
+                allDiscovered.filter { it.id != "main" }.map { cb ->
+                    val targetUrl = cb.webhookUrl.ifBlank { primaryMasterUrl }
+                    async { cb to WebhookService.pullFullState(targetUrl, cb.id) }
                 }.awaitAll()
             }
+            val mainCb = discoveredMap["main"]
+            val pullResults = buildList {
+                if (mainCb != null) add(mainCb to mainPull)
+                addAll(otherPulls)
+            }
 
-            var hasPendingLocalWrite = autoSyncJob?.isActive == true
+            val hasPendingLocalWrite = autoSyncJob?.isActive == true
             for ((cb, pull) in pullResults) {
-                if (!pull.ok) continue
+                if (!pull.ok || cb.id in deletedSet) continue
                 val isNewLocal = cb.id in newIds
                 val localBranch = branchStore.loadBranch(cb.id)
                 val localCount = localBranch.orders.size + localBranch.products.size
                 val localIsFreshEmpty = localBranch.orders.isEmpty() && localBranch.products.isEmpty()
                 val localSyncMs = parseIsoMs(localBranch.settings.lastWebhookSyncIso)
                 val cloudUpdatedMs = parseIsoMs(pull.updatedAt)
+                val branchWebhook = merged.find { it.id == cb.id }?.webhookUrl?.ifBlank { primaryMasterUrl } ?: cb.webhookUrl.ifBlank { primaryMasterUrl }
 
                 if (!pull.dbJson.isNullOrBlank()) {
-                    val parsed = repository.importJson(pull.dbJson)
+                    val parsed = if (cb.id == "main" && mainParsed != null) mainParsed else repository.importJson(pull.dbJson)
                     if (parsed != null) {
                         val cloudCount = parsed.orders.size + parsed.products.size
                         val isCloudNewer = cloudUpdatedMs > 0L && cloudUpdatedMs > localSyncMs && !(cb.id == localNow.activeBranchId && hasPendingLocalWrite)
@@ -552,7 +809,9 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                                 settings = parsed.settings.copy(
                                     branchId = cb.id,
                                     branchLabel = cb.label.ifBlank { parsed.settings.branchLabel },
-                                    webhookUrl = url,
+                                    webhookUrl = branchWebhook,
+                                    cloudBranches = if (cb.id == "main") merged.filter { it.id != "main" } else parsed.settings.cloudBranches,
+                                    deletedBranchIds = if (cb.id == "main") mergedDeletedList else parsed.settings.deletedBranchIds,
                                     lastWebhookSyncIso = pull.updatedAt?.takeIf { it.isNotBlank() } ?: nowIso()
                                 )
                             )
@@ -561,6 +820,17 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                                 _uiState.update { st -> st.copy(db = normalized, isLocked = if (wasFreshInstall) normalized.settings.pinLockEnabled else st.isLocked) }
                             }
                             updatedCount++
+                        } else if (cb.id == "main" && (localBranch.settings.deletedBranchIds.toSet() != deletedSet || localBranch.settings.cloudBranches.any { it.id in deletedSet })) {
+                            val patchedMain = localBranch.copy(
+                                settings = localBranch.settings.copy(
+                                    cloudBranches = merged.filter { it.id != "main" },
+                                    deletedBranchIds = mergedDeletedList
+                                )
+                            )
+                            branchStore.saveBranch("main", patchedMain)
+                            if (_uiState.value.activeBranchId == "main") {
+                                _uiState.update { st -> st.copy(db = patchedMain) }
+                            }
                         }
                     }
                 } else if (pull.fallbackItems.isNotEmpty() && (wasFreshInstall || isNewLocal || localBranch.products.isEmpty())) {
@@ -570,7 +840,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                         settings = localBranch.settings.copy(
                             branchId = cb.id,
                             branchLabel = cb.label.ifBlank { localBranch.settings.branchLabel },
-                            webhookUrl = url,
+                            webhookUrl = branchWebhook,
                             lastWebhookSyncIso = nowIso()
                         )
                     )
@@ -582,19 +852,20 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
 
-            if (wasFreshInstall && listRes.branches.isNotEmpty()) {
+            if (wasFreshInstall && allDiscovered.isNotEmpty()) {
                 pendingFreshInstallRestore = false
             }
 
-            // 2) Upload any local-only branch not yet registered in Google Sheets
-            val localOnly = localNow.branches.filter { it.id !in cloudIds }
+            // 2) Upload any local-only branch not yet registered in Google Sheets AND register in master registry
+            val localOnly = merged.filter { it.id !in cloudIds && it.id !in deletedSet }
             val pushedLocalCount = if (localOnly.isNotEmpty()) {
-                coroutineScope {
+                val uploaded = coroutineScope {
                     localOnly.map { lb ->
                         async {
                             val ldb = branchStore.loadBranch(lb.id)
-                            WebhookService.sendOrders(
-                                webhookUrl = url,
+                            val targetUrl = lb.webhookUrl.ifBlank { primaryMasterUrl }
+                            val ok = WebhookService.sendOrders(
+                                webhookUrl = targetUrl,
                                 event = "full_sync",
                                 orders = ldb.orders,
                                 shopName = ldb.settings.name,
@@ -604,27 +875,44 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                                 shopAddress = ldb.settings.address,
                                 shopPhone = ldb.settings.phone,
                                 products = ldb.products,
-                                categories = ldb.categories
+                                categories = ldb.categories,
+                                branchWebhookUrl = targetUrl
                             ).ok
+                            if (ok) lb else null
                         }
-                    }.awaitAll().count { it }
+                    }.awaitAll().filterNotNull()
                 }
+                if (uploaded.isNotEmpty()) {
+                    for (lb in uploaded) {
+                        syncRegistryToMaster(merged, registerTarget = if (lb.id != "main") lb else null)
+                    }
+                }
+                uploaded.size
             } else 0
 
             lastCloudSyncMs = System.currentTimeMillis()
+            val finalActiveId = if (_uiState.value.activeBranchId in deletedSet) {
+                val fallback = merged.firstOrNull()?.id ?: "main"
+                branchStore.setActiveBranchId(fallback)
+                fallback
+            } else _uiState.value.activeBranchId
+            val finalActiveDb = if (finalActiveId != _uiState.value.activeBranchId) branchStore.loadBranch(finalActiveId) else _uiState.value.db
             branchStore.saveRegistry(merged)
             val summaries = branchStore.computeSummaries(merged)
             val statusTxt = "Cloud synced · ${merged.size} branch(es)" +
                 (if (addedCount > 0) " (+$addedCount pulled)" else "") +
+                (if (removedCount > 0) " (-$removedCount deleted)" else "") +
                 (if (updatedCount > 0) " ($updatedCount updated)" else "") +
                 (if (pushedLocalCount > 0) " (+$pushedLocalCount uploaded)" else "")
             _uiState.update {
                 it.copy(
+                    db = finalActiveDb,
+                    activeBranchId = finalActiveId,
                     branches = merged,
                     branchSummaries = summaries,
                     isSyncingBranches = false,
                     cloudBranchStatus = statusTxt,
-                    toastMessage = if (!silent || addedCount > 0 || updatedCount > 0) statusTxt else it.toastMessage
+                    toastMessage = if (!silent || addedCount > 0 || updatedCount > 0 || removedCount > 0) statusTxt else it.toastMessage
                 )
             }
         }
@@ -838,17 +1126,31 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun saveOrder(order: BespokeOrder, openPrint: Boolean) {
-        val settings = _uiState.value.db.settings
+        var deductedMeters = 0.0
+        var savedOrderRef = order
         updateDb { prev ->
+            val (updatedOrder, updatedProducts, totalDeducted) = AtelierLogic.deductFabricForOrder(
+                order = order,
+                products = prev.products,
+                settings = prev.settings
+            )
+            deductedMeters = totalDeducted
+            savedOrderRef = updatedOrder
             prev.copy(
-                orders = listOf(order) + prev.orders,
+                orders = listOf(updatedOrder) + prev.orders,
+                products = updatedProducts,
                 settings = prev.settings.copy(nextOrderNumber = prev.settings.nextOrderNumber + 1)
             )
         }
+        val msg = if (deductedMeters > 0.0) {
+            "Order ${savedOrderRef.invoiceNo} saved! (-${AtelierLogic.formatMeters(deductedMeters)} fabric)"
+        } else {
+            "Order ${savedOrderRef.invoiceNo} saved!"
+        }
         _uiState.update {
             it.copy(
-                toastMessage = "Order ${order.invoiceNo} saved!",
-                printSlip = if (openPrint) PrintSlipState(order, "ALL") else it.printSlip
+                toastMessage = msg,
+                printSlip = if (openPrint) PrintSlipState(savedOrderRef, "ALL") else it.printSlip
             )
         }
     }
@@ -890,6 +1192,83 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         updateDb { prev ->
             prev.copy(products = prev.products.map {
                 if (it.id == productId) it.copy(stock = safe) else it
+            })
+        }
+    }
+
+    fun adjustProductMeters(productId: String, deltaMeters: Double) {
+        updateDb { prev ->
+            val std = if (prev.settings.fabricMetersStandard > 0.0) prev.settings.fabricMetersStandard else 3.5
+            prev.copy(products = prev.products.map { p ->
+                if (p.id == productId) {
+                    val nextM = AtelierLogic.roundMeters((p.stockMeters + deltaMeters).coerceAtLeast(0.0))
+                    p.copy(
+                        isFabricMeters = true,
+                        stockMeters = nextM,
+                        stock = AtelierLogic.stitchablePieces(nextM, std)
+                    )
+                } else p
+            })
+        }
+    }
+
+    fun setProductMeters(productId: String, newMeters: Double) {
+        val safeM = AtelierLogic.roundMeters(newMeters.coerceAtLeast(0.0))
+        updateDb { prev ->
+            val std = if (prev.settings.fabricMetersStandard > 0.0) prev.settings.fabricMetersStandard else 3.5
+            prev.copy(products = prev.products.map { p ->
+                if (p.id == productId) {
+                    p.copy(
+                        isFabricMeters = true,
+                        stockMeters = safeM,
+                        stock = AtelierLogic.stitchablePieces(safeM, std)
+                    )
+                } else p
+            })
+        }
+    }
+
+    fun adjustProductVariantMeters(productId: String, variantId: String, deltaMeters: Double) {
+        updateDb { prev ->
+            val std = if (prev.settings.fabricMetersStandard > 0.0) prev.settings.fabricMetersStandard else 3.5
+            prev.copy(products = prev.products.map { p ->
+                if (p.id == productId && p.variants.isNotEmpty()) {
+                    val nextVariants = p.variants.map { v ->
+                        if (v.id == variantId) {
+                            v.copy(stockMeters = AtelierLogic.roundMeters((v.stockMeters + deltaMeters).coerceAtLeast(0.0)))
+                        } else v
+                    }
+                    val totalM = AtelierLogic.roundMeters(nextVariants.sumOf { it.stockMeters.coerceAtLeast(0.0) })
+                    val updated = p.copy(
+                        isFabricMeters = true,
+                        kind = "fabric",
+                        variants = nextVariants,
+                        stockMeters = totalM
+                    )
+                    updated.copy(stock = AtelierLogic.stitchablePiecesForProduct(updated, std))
+                } else p
+            })
+        }
+    }
+
+    fun setProductVariantMeters(productId: String, variantId: String, newMeters: Double) {
+        val safeM = AtelierLogic.roundMeters(newMeters.coerceAtLeast(0.0))
+        updateDb { prev ->
+            val std = if (prev.settings.fabricMetersStandard > 0.0) prev.settings.fabricMetersStandard else 3.5
+            prev.copy(products = prev.products.map { p ->
+                if (p.id == productId && p.variants.isNotEmpty()) {
+                    val nextVariants = p.variants.map { v ->
+                        if (v.id == variantId) v.copy(stockMeters = safeM) else v
+                    }
+                    val totalM = AtelierLogic.roundMeters(nextVariants.sumOf { it.stockMeters.coerceAtLeast(0.0) })
+                    val updated = p.copy(
+                        isFabricMeters = true,
+                        kind = "fabric",
+                        variants = nextVariants,
+                        stockMeters = totalM
+                    )
+                    updated.copy(stock = AtelierLogic.stitchablePiecesForProduct(updated, std))
+                } else p
             })
         }
     }
@@ -1096,7 +1475,16 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun cancelOrder(orderId: String, reason: String) {
+        var restored = 0.0
         updateDb { prev ->
+            val target = prev.orders.find { it.id == orderId } ?: return@updateDb prev
+            val alreadyClosed = target.status == OrderStatuses.CANCELLED || target.status == OrderStatuses.REFUNDED
+            val (nextProducts, restoredM) = if (!alreadyClosed) {
+                AtelierLogic.restoreFabricForOrder(target, prev.products, prev.settings)
+            } else {
+                prev.products to 0.0
+            }
+            restored = restoredM
             prev.copy(
                 orders = prev.orders.map { o ->
                     if (o.id == orderId) {
@@ -1106,10 +1494,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                             refundedDateIso = nowIso().take(10)
                         )
                     } else o
-                }
+                },
+                products = nextProducts
             )
         }
-        showToast("Order cancelled.")
+        showToast(if (restored > 0.0) "Order cancelled (+${AtelierLogic.formatMeters(restored)} fabric restored)." else "Order cancelled.")
     }
 
     fun cancelRetailSale(saleId: String, reason: String) {
@@ -1147,8 +1536,21 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun deleteOrder(orderId: String) {
-        updateDb { prev -> prev.copy(orders = prev.orders.filterNot { it.id == orderId }) }
-        showToast("Order deleted.")
+        var restored = 0.0
+        updateDb { prev ->
+            val target = prev.orders.find { it.id == orderId }
+            val (nextProducts, restoredM) = if (target != null && target.status != OrderStatuses.CANCELLED && target.status != OrderStatuses.REFUNDED) {
+                AtelierLogic.restoreFabricForOrder(target, prev.products, prev.settings)
+            } else {
+                prev.products to 0.0
+            }
+            restored = restoredM
+            prev.copy(
+                orders = prev.orders.filterNot { it.id == orderId },
+                products = nextProducts
+            )
+        }
+        showToast(if (restored > 0.0) "Order deleted (+${AtelierLogic.formatMeters(restored)} fabric restored)." else "Order deleted.")
     }
 
     fun logCall(customerName: String, customerPhone: String, invoiceNo: String?, type: String, note: String) {
@@ -1194,7 +1596,42 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateSettings(transform: (ShopSettings) -> ShopSettings) {
-        updateDb { prev -> prev.copy(settings = transform(prev.settings)) }
+        var changedBranchSeq: ShopSettings? = null
+        val curBranchId = _uiState.value.activeBranchId
+        updateDb { prev ->
+            val nextSettings = transform(prev.settings)
+            if (
+                nextSettings.orderBillPrefix != prev.settings.orderBillPrefix ||
+                nextSettings.nextOrderNumber != prev.settings.nextOrderNumber ||
+                nextSettings.posBillPrefix != prev.settings.posBillPrefix ||
+                nextSettings.nextRetailBillNumber != prev.settings.nextRetailBillNumber
+            ) {
+                changedBranchSeq = nextSettings
+            }
+            val nextProducts = if (nextSettings.fabricMetersStandard != prev.settings.fabricMetersStandard) {
+                val std = if (nextSettings.fabricMetersStandard > 0.0) nextSettings.fabricMetersStandard else 3.5
+                prev.products.map { p ->
+                    if (AtelierLogic.isFabricRoll(p)) {
+                        p.copy(stock = AtelierLogic.stitchablePiecesForProduct(p, std))
+                    } else p
+                }
+            } else prev.products
+            prev.copy(settings = nextSettings, products = nextProducts)
+        }
+        changedBranchSeq?.let { ns ->
+            val nextBranches = _uiState.value.branches.map { br ->
+                if (br.id == curBranchId) br.copy(
+                    orderBillPrefix = ns.orderBillPrefix.trim().ifBlank { "K-" },
+                    orderStartNumber = ns.nextOrderNumber.coerceAtLeast(1),
+                    posBillPrefix = ns.posBillPrefix.trim().ifBlank { "R-" },
+                    posStartNumber = ns.nextRetailBillNumber.coerceAtLeast(1)
+                ) else br
+            }
+            viewModelScope.launch {
+                branchStore.saveRegistry(nextBranches)
+                _uiState.update { it.copy(branches = nextBranches) }
+            }
+        }
     }
 
     fun addFabricOption(name: String) {

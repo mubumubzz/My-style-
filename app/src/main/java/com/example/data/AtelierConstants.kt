@@ -59,9 +59,9 @@ object AtelierConstants {
     val KANDOORA_STYLES = listOf(
         KandooraStylePreset(
             "Emirati (UAE)", "Emirati", "إماراتي",
-            "Collarless Round (Emirati)", "Hidden Snap (Tich)", "Open Straight (Emirati)",
-            "Long Hanging (Emirati)", "EMIRATI_FRONT",
-            "Collarless round neck, signature hanging tarboosha, open straight sleeve.",
+            "Collarless Round (Emirati)", "Saada (سادة)", "Open Straight (Emirati)",
+            "None (Clean Placket)", "EMIRATI_FRONT",
+            "Collarless round neck, optional TH SADA / TH SP tarboosha, open straight sleeve.",
             R.drawable.img_kandoora_emirati_white
         ),
         KandooraStylePreset(

@@ -45,7 +45,8 @@ object WebhookService {
         shopAddress: String = "",
         shopPhone: String = "",
         products: List<ProductItem> = emptyList(),
-        categories: List<Category> = emptyList()
+        categories: List<Category> = emptyList(),
+        branchWebhookUrl: String = ""
     ): WebhookResult = withContext(Dispatchers.IO) {
         val url = webhookUrl.trim()
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
@@ -110,6 +111,9 @@ object WebhookService {
                 put("shopName", shopName)
                 put("shopAddress", shopAddress)
                 put("shopPhone", shopPhone)
+                if (branchWebhookUrl.isNotBlank()) {
+                    put("branchWebhookUrl", branchWebhookUrl.trim())
+                }
                 put("sentAt", nowIso())
                 put("orderCount", orders.size)
                 put("rows", rows)
@@ -278,7 +282,7 @@ object WebhookService {
                                 address = b.optString("address", ""),
                                 phone = b.optString("phone", ""),
                                 trn = b.optString("trn", ""),
-                                webhookUrl = url,
+                                webhookUrl = b.optString("webhookUrl", "").trim().ifBlank { url },
                                 createdAtIso = b.optString("updatedAt", nowIso())
                             )
                         )

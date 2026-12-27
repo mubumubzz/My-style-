@@ -762,8 +762,7 @@ object PdfPrintEngine {
         order.items.forEachIndexed { idx, item ->
             val s = item.spec
             val lineTotal = s.price * s.quantity
-            val showInvPocket = AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti" ||
-                (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))
+            val showInvPocket = AtelierLogic.shouldShowChestPocket(s)
             val rowH = if (showInvPocket) 62f else 48f
             if (idx % 2 == 1) {
                 c.drawRect(RectF(m, y - 4f, m + contentW, y + rowH - 4f), fillPaint(LIGHT_BG))
@@ -855,133 +854,155 @@ object PdfPrintEngine {
         logo: Bitmap?
     ) {
         c.drawColor(Color.WHITE)
-        val m = 36f
+        val m = 28f
         val contentW = A4_WIDTH - m * 2
         val totalQty = sale.items.sumOf { it.qty }
         val isClosed = sale.status.equals("Cancelled", true) || sale.status.equals("Refunded", true)
         val taxableNet = (sale.totalAmount - sale.vatAmount).coerceAtLeast(0.0)
 
-        // Header Band
-        c.drawRect(RectF(0f, 0f, A4_WIDTH.toFloat(), 116f), fillPaint(NAVY))
-        c.drawRect(RectF(0f, 112f, A4_WIDTH.toFloat(), 116f), fillPaint(GOLD))
+        // Compact Header Band
+        val hdrH = 84f
+        c.drawRect(RectF(0f, 0f, A4_WIDTH.toFloat(), hdrH), fillPaint(NAVY))
+        c.drawRect(RectF(0f, hdrH - 3.5f, A4_WIDTH.toFloat(), hdrH), fillPaint(GOLD))
 
         logo?.let {
-            c.drawRoundRect(RectF(m, 22f, m + 64f, 86f), 10f, 10f, fillPaint(Color.WHITE))
-            c.drawBitmap(it, null, RectF(m + 4f, 26f, m + 60f, 82f), null)
+            c.drawRoundRect(RectF(m, 16f, m + 50f, 66f), 8f, 8f, fillPaint(Color.WHITE))
+            c.drawBitmap(it, null, RectF(m + 3f, 19f, m + 47f, 63f), null)
         }
-        val textX = if (logo != null) m + 78f else m
-        c.drawText(settings.name, textX, 46f, paint(Color.WHITE, 20f, bold = true))
+        val textX = if (logo != null) m + 60f else m
+        c.drawText(settings.name, textX, 34f, paint(Color.WHITE, 16.5f, bold = true))
         if (settings.nameAr.isNotBlank()) {
-            c.drawText(settings.nameAr, textX, 64f, paint(GOLD, 11f))
+            c.drawText(settings.nameAr, textX, 49f, paint(GOLD, 9.5f))
         }
-        c.drawText("TRN: ${settings.trn}  ·  Tel: ${settings.phone}", textX, 82f, paint(Color.parseColor("#CBD5E1"), 9.5f))
-        c.drawText(settings.address.take(78), textX, 96f, paint(Color.parseColor("#94A3B8"), 8f))
+        c.drawText("TRN: ${settings.trn}  ·  Tel: ${settings.phone}", textX, 62f, paint(Color.parseColor("#CBD5E1"), 8.5f))
+        c.drawText(settings.address.take(82), textX, 74f, paint(Color.parseColor("#94A3B8"), 7.5f))
 
-        c.drawText("TAX INVOICE · POS (A4)", A4_WIDTH - m, 42f, paint(GOLD, 11f, bold = true).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText(sale.billNo, A4_WIDTH - m, 68f, paint(Color.WHITE, 20f, bold = true, mono = true).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText("Date: ${sale.dateIso.take(10)}", A4_WIDTH - m, 84f, paint(Color.parseColor("#CBD5E1"), 9f).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText("Status: ${sale.status.ifBlank { "Paid" }}", A4_WIDTH - m, 98f, paint(if (isClosed) Color.parseColor("#FCA5A5") else Color.parseColor("#86EFAC"), 9f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("TAX INVOICE · POS", A4_WIDTH - m, 30f, paint(GOLD, 9.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText(sale.billNo, A4_WIDTH - m, 50f, paint(Color.WHITE, 16.5f, bold = true, mono = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("Date: ${sale.dateIso.take(10)}", A4_WIDTH - m, 63f, paint(Color.parseColor("#CBD5E1"), 8f).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("Status: ${sale.status.ifBlank { "Paid" }}", A4_WIDTH - m, 75f, paint(if (isClosed) Color.parseColor("#FCA5A5") else Color.parseColor("#86EFAC"), 8f, bold = true).apply { textAlign = Paint.Align.RIGHT })
 
-        // Bill To / Invoice Details
-        var y = 136f
-        c.drawRoundRect(RectF(m, y, m + contentW, y + 66f), 10f, 10f, fillPaint(LIGHT_BG))
-        c.drawRoundRect(RectF(m, y, m + contentW, y + 66f), 10f, 10f, strokePaint(BORDER, 1f))
-        c.drawText("BILL TO", m + 14f, y + 18f, paint(GOLD_DARK, 8.5f, bold = true))
-        c.drawText(sale.customerName.ifBlank { "Walk-in Client" }, m + 14f, y + 36f, paint(NAVY, 14f, bold = true))
-        c.drawText(if (sale.customerPhone.isNotBlank()) "Mobile: ${sale.customerPhone}" else "Retail Counter Sale", m + 14f, y + 52f, paint(SLATE, 9.5f, mono = sale.customerPhone.isNotBlank()))
+        // Compact Bill To / Invoice Details
+        var y = hdrH + 12f
+        c.drawRoundRect(RectF(m, y, m + contentW, y + 48f), 8f, 8f, fillPaint(LIGHT_BG))
+        c.drawRoundRect(RectF(m, y, m + contentW, y + 48f), 8f, 8f, strokePaint(BORDER, 0.9f))
+        c.drawText("BILL TO", m + 12f, y + 14f, paint(GOLD_DARK, 7.5f, bold = true))
+        c.drawText(sale.customerName.ifBlank { "Walk-in Client" }, m + 12f, y + 29f, paint(NAVY, 12f, bold = true))
+        c.drawText(if (sale.customerPhone.isNotBlank()) "Mobile: ${sale.customerPhone}" else "Retail Counter Sale", m + 12f, y + 41f, paint(SLATE, 8.2f, mono = sale.customerPhone.isNotBlank()))
 
-        val rX = A4_WIDTH - m - 14f
-        c.drawText("PAYMENT & ITEMS", rX, y + 18f, paint(MUTED, 8.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText("$totalQty ITEM${if (totalQty == 1) "" else "S"} · ${sale.paymentMode}", rX, y + 36f, paint(NAVY, 11.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText("Cashier: ${sale.staffName.ifBlank { "Staff" }}", rX, y + 52f, paint(SLATE, 9.5f).apply { textAlign = Paint.Align.RIGHT })
+        val rX = A4_WIDTH - m - 12f
+        c.drawText("PAYMENT & ITEMS", rX, y + 14f, paint(MUTED, 7.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("$totalQty ITEM${if (totalQty == 1) "" else "S"} · ${sale.paymentMode}", rX, y + 29f, paint(NAVY, 10.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("Cashier: ${sale.staffName.ifBlank { "Staff" }}", rX, y + 41f, paint(SLATE, 8.2f).apply { textAlign = Paint.Align.RIGHT })
 
-        // Items Table
-        y += 86f
-        c.drawRoundRect(RectF(m, y, m + contentW, y + 26f), 6f, 6f, fillPaint(NAVY))
-        c.drawText("#", m + 10f, y + 17f, paint(Color.WHITE, 9f, bold = true))
-        c.drawText("ITEM DESCRIPTION", m + 32f, y + 17f, paint(Color.WHITE, 9f, bold = true))
-        c.drawText("SKU", m + 276f, y + 17f, paint(Color.WHITE, 9f, bold = true))
-        c.drawText("QTY", m + 346f, y + 17f, paint(Color.WHITE, 9f, bold = true))
-        c.drawText("UNIT", m + 390f, y + 17f, paint(Color.WHITE, 9f, bold = true))
-        c.drawText("AMOUNT", A4_WIDTH - m - 10f, y + 17f, paint(Color.WHITE, 9f, bold = true).apply { textAlign = Paint.Align.RIGHT })
-        y += 32f
+        // Pre-compute bottom section height so EVERY item always fits on ONE single A4 page
+        val hasDisc = sale.discountAmount > 0.0
+        val hasCashDetail = sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0
+        val boxH = 82f + (if (hasDisc) 14f else 0f) + (if (hasCashDetail) 28f else 0f)
+        val footerReserve = 96f // QR + small barcode + signatures + thank-you
+        val tableHeaderY = y + 58f
+        val tableHeaderH = 22f
+        val itemsTopY = tableHeaderY + tableHeaderH + 2f
+        val maxItemsBottomY = A4_HEIGHT - footerReserve - boxH - 22f
+        val availItemsH = (maxItemsBottomY - itemsTopY).coerceAtLeast(80f)
+        val itemCount = sale.items.size.coerceAtLeast(1)
+        val rowH = (availItemsH / itemCount).coerceIn(12f, 22f)
+        val rowFont = when {
+            rowH < 14f -> 7.2f
+            rowH < 17f -> 8.0f
+            else -> 9.0f
+        }
+        val rowTextOffset = rowH * 0.68f
 
+        // Items Table Header
+        c.drawRoundRect(RectF(m, tableHeaderY, m + contentW, tableHeaderY + tableHeaderH), 5f, 5f, fillPaint(NAVY))
+        c.drawText("#", m + 8f, tableHeaderY + 14.5f, paint(Color.WHITE, 8f, bold = true))
+        c.drawText("ITEM DESCRIPTION", m + 28f, tableHeaderY + 14.5f, paint(Color.WHITE, 8f, bold = true))
+        c.drawText("SKU", m + 284f, tableHeaderY + 14.5f, paint(Color.WHITE, 8f, bold = true))
+        c.drawText("QTY", m + 354f, tableHeaderY + 14.5f, paint(Color.WHITE, 8f, bold = true))
+        c.drawText("UNIT", m + 394f, tableHeaderY + 14.5f, paint(Color.WHITE, 8f, bold = true))
+        c.drawText("AMOUNT", A4_WIDTH - m - 8f, tableHeaderY + 14.5f, paint(Color.WHITE, 8f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+
+        y = itemsTopY
         sale.items.forEachIndexed { idx, line ->
             val lineTotal = line.price * line.qty
             if (idx % 2 == 1) {
-                c.drawRect(RectF(m, y - 4f, m + contentW, y + 26f), fillPaint(LIGHT_BG))
+                c.drawRect(RectF(m, y, m + contentW, y + rowH), fillPaint(LIGHT_BG))
             }
-            c.drawText("${idx + 1}", m + 10f, y + 14f, paint(NAVY, 9.5f, bold = true, mono = true))
-            c.drawText(line.name.take(38), m + 32f, y + 14f, paint(NAVY, 10f, bold = true))
-            c.drawText(line.sku.take(12), m + 276f, y + 14f, paint(MUTED, 8.5f, mono = true))
-            c.drawText("${line.qty}", m + 350f, y + 14f, paint(NAVY, 9.5f, bold = true, mono = true))
-            DirhamCanvasDrawer.drawAmount(c, line.price, m + 390f, y + 14f, paint(SLATE, 9f, mono = true), settings.currency)
-            DirhamCanvasDrawer.drawAmount(c, lineTotal, A4_WIDTH - m - 10f, y + 14f, paint(NAVY, 9.8f, bold = true, mono = true), settings.currency, alignRight = true)
-            y += 30f
-            c.drawLine(m, y - 2f, m + contentW, y - 2f, strokePaint(BORDER, 0.7f))
+            c.drawText("${idx + 1}", m + 8f, y + rowTextOffset, paint(NAVY, rowFont - 0.3f, bold = true, mono = true))
+            c.drawText(line.name.take(44), m + 28f, y + rowTextOffset, paint(NAVY, rowFont, bold = true))
+            c.drawText(line.sku.take(12), m + 284f, y + rowTextOffset, paint(MUTED, (rowFont - 1f).coerceAtLeast(6.5f), mono = true))
+            c.drawText("${line.qty}", m + 358f, y + rowTextOffset, paint(NAVY, rowFont - 0.2f, bold = true, mono = true))
+            DirhamCanvasDrawer.drawAmount(c, line.price, m + 394f, y + rowTextOffset, paint(SLATE, (rowFont - 0.5f).coerceAtLeast(6.8f), mono = true), settings.currency)
+            DirhamCanvasDrawer.drawAmount(c, lineTotal, A4_WIDTH - m - 8f, y + rowTextOffset, paint(NAVY, rowFont, bold = true, mono = true), settings.currency, alignRight = true)
+            y += rowH
+            c.drawLine(m, y, m + contentW, y, strokePaint(BORDER, 0.5f))
         }
 
-        // Totals Summary Box
-        y += 20f
-        val totX = A4_WIDTH - m - 246f
-        val totW = 246f
-        val hasDisc = sale.discountAmount > 0.0
-        val hasCashDetail = sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0
-        val boxH = 112f + (if (hasDisc) 18f else 0f) + (if (hasCashDetail) 34f else 0f)
-        c.drawRoundRect(RectF(totX, y, totX + totW, y + boxH), 10f, 10f, fillPaint(GOLD_BG))
-        c.drawRoundRect(RectF(totX, y, totX + totW, y + boxH), 10f, 10f, strokePaint(GOLD, 1f))
+        // Compact Totals Summary Box right below items (stays cleanly above footer)
+        val sumY = (y + 12f).coerceAtMost(A4_HEIGHT - footerReserve - boxH - 8f)
+        val totW = 228f
+        val totX = A4_WIDTH - m - totW
+        c.drawRoundRect(RectF(totX, sumY, totX + totW, sumY + boxH), 8f, 8f, fillPaint(GOLD_BG))
+        c.drawRoundRect(RectF(totX, sumY, totX + totW, sumY + boxH), 8f, 8f, strokePaint(GOLD, 0.9f))
 
-        var ty = y + 22f
-        drawCurrencyLine(c, "Subtotal", sale.subtotal, totX + 12f, totX + totW - 12f, ty, false, settings.currency)
-        ty += 18f
+        var ty = sumY + 16f
+        drawCurrencyLine(c, "Subtotal", sale.subtotal, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.6f)
+        ty += 14f
         if (hasDisc) {
             val dTag = AtelierLogic.formatDiscountTag(sale.discountType, sale.discountValue)
-            drawCurrencyLine(c, "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}", sale.discountAmount, totX + 12f, totX + totW - 12f, ty, false, settings.currency, prefix = "-", valueColor = EMERALD)
-            ty += 18f
+            drawCurrencyLine(c, "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}", sale.discountAmount, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.6f, prefix = "-", valueColor = EMERALD)
+            ty += 14f
         }
-        drawCurrencyLine(c, "Taxable Net (Excl. VAT)", taxableNet, totX + 12f, totX + totW - 12f, ty, false, settings.currency)
-        ty += 18f
-        drawCurrencyLine(c, "VAT Included (5%)", sale.vatAmount, totX + 12f, totX + totW - 12f, ty, false, settings.currency)
-        ty += 18f
-        c.drawLine(totX + 12f, ty - 7f, totX + totW - 12f, ty - 7f, strokePaint(GOLD, 1f))
-        drawCurrencyLine(c, if (isClosed) sale.status.uppercase() else "TOTAL PAID", sale.totalAmount, totX + 12f, totX + totW - 12f, ty + 7f, true, settings.currency, size = 12f, valueColor = if (isClosed) CRIMSON else NAVY)
+        drawCurrencyLine(c, "Taxable Net (Excl. VAT)", taxableNet, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
+        ty += 14f
+        drawCurrencyLine(c, "VAT Included (5%)", sale.vatAmount, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
+        ty += 15f
+        c.drawLine(totX + 10f, ty - 6f, totX + totW - 10f, ty - 6f, strokePaint(GOLD, 0.9f))
+        drawCurrencyLine(c, if (isClosed) sale.status.uppercase() else "TOTAL PAID", sale.totalAmount, totX + 10f, totX + totW - 10f, ty + 6f, true, settings.currency, size = 11f, valueColor = if (isClosed) CRIMSON else NAVY)
         if (hasCashDetail) {
-            ty += 24f
-            drawCurrencyLine(c, "Cash Tendered", sale.cashTendered, totX + 12f, totX + totW - 12f, ty, false, settings.currency, size = 9.2f)
-            ty += 16f
-            drawCurrencyLine(c, "Change Due", sale.changeDue, totX + 12f, totX + totW - 12f, ty, true, settings.currency, size = 9.5f, valueColor = EMERALD)
+            ty += 19f
+            drawCurrencyLine(c, "Cash Tendered", sale.cashTendered, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.2f)
+            ty += 13f
+            drawCurrencyLine(c, "Change Due", sale.changeDue, totX + 10f, totX + totW - 10f, ty, true, settings.currency, size = 8.5f, valueColor = EMERALD)
         }
 
+        // Left side notes + signatures beside totals box (saves vertical height!)
         if (isClosed && !sale.refundReason.isNullOrBlank()) {
-            c.drawText("REASON: ${sale.refundReason.take(56)}", m, y + 20f, paint(CRIMSON, 9.5f, bold = true))
+            c.drawText("REASON: ${sale.refundReason.take(52)}", m, sumY + 14f, paint(CRIMSON, 8.5f, bold = true))
         }
-        c.drawText("Payment Mode: ${sale.paymentMode}", m, y + boxH - 10f, paint(MUTED, 9f))
+        c.drawText("UAE Tax Invoice · 5% VAT Inclusive · Exchange within 7 days", m, sumY + 26f, paint(MUTED, 7.6f))
+        c.drawText("Payment Mode: ${sale.paymentMode}", m, sumY + 39f, paint(SLATE, 8.2f, bold = true))
 
-        // Signatures
-        val sigY = A4_HEIGHT - 172f
-        c.drawLine(m, sigY, m + 168f, sigY, strokePaint(BORDER, 1f))
-        c.drawText("Customer Signature", m, sigY + 13f, paint(MUTED, 8.2f, bold = true))
-        c.drawLine(A4_WIDTH - m - 168f, sigY, A4_WIDTH - m, sigY, strokePaint(BORDER, 1f))
-        c.drawText("Authorized Signatory", A4_WIDTH - m - 168f, sigY + 13f, paint(MUTED, 8.2f, bold = true))
+        val sigY = sumY + boxH - 12f
+        c.drawLine(m, sigY, m + 126f, sigY, strokePaint(BORDER, 0.8f))
+        c.drawText("Customer Signature", m, sigY + 10f, paint(MUTED, 7.2f, bold = true))
+        c.drawLine(m + 142f, sigY, m + 268f, sigY, strokePaint(BORDER, 0.8f))
+        c.drawText("Authorized Signatory", m + 142f, sigY + 10f, paint(MUTED, 7.2f, bold = true))
 
-        // QR & Barcode Footer
-        val footY = A4_HEIGHT - 140f
-        c.drawLine(m, footY - 12f, A4_WIDTH - m, footY - 12f, strokePaint(BORDER, 1f))
+        // Compact QR & Small Readable Barcode Footer (anchored just below totals)
+        val footY = (sumY + boxH + 14f).coerceAtMost(A4_HEIGHT - 84f)
+        c.drawLine(m, footY - 7f, A4_WIDTH - m, footY - 7f, strokePaint(BORDER, 0.7f))
 
-        val qrBmp = CodeGenerators.generateQrBitmap(buildPosQrPayload(sale, settings), 280)
-        c.drawRoundRect(RectF(m - 2f, footY - 2f, m + 94f, footY + 94f), 6f, 6f, fillPaint(Color.WHITE))
-        c.drawRoundRect(RectF(m - 2f, footY - 2f, m + 94f, footY + 94f), 6f, 6f, strokePaint(BORDER, 0.8f))
-        c.drawBitmap(qrBmp, null, RectF(m, footY, m + 92f, footY + 92f), null)
-        c.drawText("Scan QR for Bill Details", m, footY + 106f, paint(MUTED, 8f))
+        val qrSize = 56f
+        val qrBmp = CodeGenerators.generateQrBitmap(buildPosQrPayload(sale, settings), 220)
+        c.drawRoundRect(RectF(m - 1.5f, footY - 1.5f, m + qrSize + 1.5f, footY + qrSize + 1.5f), 5f, 5f, fillPaint(Color.WHITE))
+        c.drawRoundRect(RectF(m - 1.5f, footY - 1.5f, m + qrSize + 1.5f, footY + qrSize + 1.5f), 5f, 5f, strokePaint(BORDER, 0.7f))
+        c.drawBitmap(qrBmp, null, RectF(m, footY, m + qrSize, footY + qrSize), null)
+        c.drawText("Scan QR", m + qrSize / 2f, footY + qrSize + 9f, paint(MUTED, 6.8f).apply { textAlign = Paint.Align.CENTER })
 
-        val barCode = sale.billNo.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "R-501" }
-        val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 620, 150)
-        val barFrame = RectF(A4_WIDTH - m - 238f, footY + 8f, A4_WIDTH - m, footY + 78f)
+        // Compact, cleanly scannable bottom barcode (small & crisp)
+        val barCode = sale.billNo.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "POS-501" }
+        val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 460, 100)
+        val barW = 148f
+        val barH = 38f
+        val barFrame = RectF(A4_WIDTH - m - barW, footY + 4f, A4_WIDTH - m, footY + 4f + barH)
         c.drawRect(barFrame, fillPaint(Color.WHITE))
-        c.drawRect(barFrame, strokePaint(BORDER, 0.8f))
-        c.drawBitmap(barBmp, null, RectF(barFrame.left + 8f, barFrame.top + 6f, barFrame.right - 8f, barFrame.bottom - 6f), null)
-        c.drawText(sale.billNo, barFrame.centerX(), footY + 92f, paint(NAVY, 11f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
-        c.drawText("Thank you for shopping at ${settings.name}", A4_WIDTH / 2f, A4_HEIGHT - 18f, paint(MUTED, 8.5f).apply { textAlign = Paint.Align.CENTER })
+        c.drawRect(barFrame, strokePaint(BORDER, 0.7f))
+        c.drawBitmap(barBmp, null, RectF(barFrame.left + 6f, barFrame.top + 4f, barFrame.right - 6f, barFrame.bottom - 4f), crispBarcodePaint())
+        c.drawText(sale.billNo, barFrame.centerX(), barFrame.bottom + 11f, paint(NAVY, 8.2f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+
+        c.drawText("Thank you for shopping at ${settings.name}", A4_WIDTH / 2f, footY + qrSize + 10f, paint(MUTED, 7.6f).apply { textAlign = Paint.Align.CENTER })
     }
 
     /**
@@ -1085,11 +1106,10 @@ object PdfPrintEngine {
         )
         y += 148f
 
-        // Piece Summary + Pocket Drawing Strip (covers ALL items, not just the first)
+        // Piece Summary + Pocket Drawing Strip (only for Saudi, Kuwaiti, Jallabiya, Qatari)
         val pocketItems = order.items.filter { it ->
-            AtelierLogic.getStyleSkillCategory(it.spec.style) == "kuwaiti" ||
-                (it.spec.chestPocketModel.isNotBlank() && !it.spec.chestPocketModel.equals("None", ignoreCase = true)) ||
-                it.spec.pocketSketchStrokes.isNotEmpty()
+            AtelierLogic.shouldShowChestPocket(it.spec) ||
+                (AtelierLogic.supportsChestPocket(it.spec.style) && it.spec.pocketSketchStrokes.isNotEmpty())
         }
         val showDelPocket = pocketItems.isNotEmpty()
         val delRows = order.items.size.coerceAtLeast(1).coerceAtMost(3)
@@ -1102,9 +1122,7 @@ object PdfPrintEngine {
             val sp = it.spec
             val lineY = y + 36f + idx * 36f
             val line = "${idx + 1}. ${sp.style} (${sp.fabricColorName}) × ${sp.quantity} — ${sp.fabric}"
-            val hasP = AtelierLogic.getStyleSkillCategory(sp.style) == "kuwaiti" ||
-                (sp.chestPocketModel.isNotBlank() && !sp.chestPocketModel.equals("None", ignoreCase = true)) ||
-                sp.pocketSketchStrokes.isNotEmpty()
+            val hasP = AtelierLogic.shouldShowChestPocket(sp)
             c.drawText(line.take(if (showDelPocket) 44 else 66), m + 34f, lineY, paint(NAVY, 10f, bold = true))
             if (hasP) {
                 val pOpt = AtelierConstants.chestPocketOptionForValue(sp.chestPocketModel)
@@ -1113,7 +1131,7 @@ object PdfPrintEngine {
             }
         }
         if (showDelPocket) {
-            val drawPockets = pocketItems.take(2)
+            val drawPockets = pocketItems.filter { AtelierLogic.shouldShowChestPocket(it.spec) }.take(2)
             drawPockets.forEachIndexed { pIdx, pItem ->
                 val pOpt = AtelierConstants.chestPocketOptionForValue(pItem.spec.chestPocketModel)
                 val pNo = AtelierConstants.chestPocketModelNumber(pItem.spec.chestPocketModel)
@@ -1124,7 +1142,7 @@ object PdfPrintEngine {
                 PocketVectorDrawing.drawOnAndroidCanvas(c, pOpt.shape, pLeft + 7f, y + 13f, 58f, 56f, darkBg = false)
                 c.drawText("MODEL $pNo", pLeft + boxW / 2f, y + 81f, paint(NAVY, 7.2f, bold = true).apply { textAlign = Paint.Align.CENTER })
             }
-            val sketchSpec = pocketItems.firstOrNull { it.spec.pocketSketchStrokes.isNotEmpty() }?.spec
+            val sketchSpec = pocketItems.firstOrNull { AtelierLogic.supportsChestPocket(it.spec.style) && it.spec.pocketSketchStrokes.isNotEmpty() }?.spec
             if (sketchSpec != null) {
                 val sLeft = rightEdge - drawPockets.size * 82f - 88f
                 if (sLeft > m + 200f) {
@@ -1179,117 +1197,124 @@ object PdfPrintEngine {
 
         c.drawColor(Color.WHITE)
 
-        // Header Band
-        c.drawRect(RectF(0f, 0f, A3_WIDTH.toFloat(), 132f), fillPaint(NAVY))
-        c.drawRect(RectF(0f, 126f, A3_WIDTH.toFloat(), 132f), fillPaint(GOLD))
+        // Header Band (compact so specs, chart, notes, drawings & footer all fit cleanly on 1 A3 page)
+        c.drawRect(RectF(0f, 0f, A3_WIDTH.toFloat(), 106f), fillPaint(NAVY))
+        c.drawRect(RectF(0f, 100f, A3_WIDTH.toFloat(), 106f), fillPaint(GOLD))
 
         logo?.let {
-            c.drawRoundRect(RectF(margin, 24f, margin + 76f, 100f), 12f, 12f, fillPaint(Color.WHITE))
-            c.drawBitmap(it, null, RectF(margin + 4f, 28f, margin + 72f, 96f), null)
+            c.drawRoundRect(RectF(margin, 16f, margin + 68f, 84f), 10f, 10f, fillPaint(Color.WHITE))
+            c.drawBitmap(it, null, RectF(margin + 4f, 20f, margin + 64f, 80f), null)
         }
-        val hx = if (logo != null) margin + 94f else margin
-        c.drawText("TAILOR WORKSHOP KOT · A3", hx, 46f, paint(GOLD, 13f, bold = true))
-        c.drawText("${order.invoiceNo}  ·  ${order.customerName}", hx, 80f, paint(Color.WHITE, 26f, bold = true))
-        c.drawText("Due: ${order.deliveryDate}  ·  Stage: ${s.itemStatus}  ·  Piece $pieceIndex of $pieceCount", hx, 106f, paint(Color.parseColor("#CBD5E1"), 13f))
+        val hx = if (logo != null) margin + 84f else margin
+        c.drawText("TAILOR WORKSHOP KOT · A3", hx, 36f, paint(GOLD, 12f, bold = true))
+        c.drawText("${order.invoiceNo}  ·  ${order.customerName}", hx, 66f, paint(Color.WHITE, 24f, bold = true))
+        c.drawText("Due: ${order.deliveryDate}  ·  Stage: ${s.itemStatus}  ·  Piece $pieceIndex of $pieceCount", hx, 88f, paint(Color.parseColor("#CBD5E1"), 12f))
 
-        // Huge Piece Qty Badge
-        val qtyBadge = RectF(A3_WIDTH - margin - 130f, 30f, A3_WIDTH - margin, 98f)
-        c.drawRoundRect(qtyBadge, 14f, 14f, fillPaint(GOLD))
-        c.drawText("${s.quantity} PCS", qtyBadge.centerX(), qtyBadge.centerY() + 10f, paint(NAVY, 28f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        // Piece Qty Badge
+        val qtyBadge = RectF(A3_WIDTH - margin - 122f, 22f, A3_WIDTH - margin, 82f)
+        c.drawRoundRect(qtyBadge, 12f, 12f, fillPaint(GOLD))
+        c.drawText("${s.quantity} PCS", qtyBadge.centerX(), qtyBadge.centerY() + 9f, paint(NAVY, 25f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
-        var y = 156f
+        var y = 122f
 
-        // Breadcrumb pill box
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 62f), 12f, 12f, fillPaint(Color.WHITE))
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 62f), 12f, 12f, strokePaint(NAVY, 2.5f))
-        c.drawText(breadcrumb, margin + 22f, y + 40f, paint(NAVY, 24f, bold = true, mono = true))
-        c.drawText(if (order.isUrgent) "URGENT" else s.style.uppercase(), A3_WIDTH - margin - 22f, y + 40f, paint(if (order.isUrgent) CRIMSON else GOLD_DARK, 18f, bold = true).apply { textAlign = Paint.Align.RIGHT })
-        y += 84f
+        // Breadcrumb pill box (e.g. AR · SADA · TH SP or AR · PRESS · TH SADA)
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 50f), 10f, 10f, fillPaint(Color.WHITE))
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 50f), 10f, 10f, strokePaint(NAVY, 2.4f))
+        c.drawText(breadcrumb, margin + 20f, y + 33f, paint(NAVY, 22f, bold = true, mono = true))
+        c.drawText(if (order.isUrgent) "URGENT" else s.style.uppercase(), A3_WIDTH - margin - 20f, y + 32f, paint(if (order.isUrgent) CRIMSON else GOLD_DARK, 16f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        y += 62f
 
         // Fabric & Assigned Tailor Card
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 96f), 12f, 12f, fillPaint(GOLD_BG))
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 96f), 12f, 12f, strokePaint(GOLD, 1.5f))
-        c.drawText("FABRIC & COLOR", margin + 20f, y + 24f, paint(GOLD_DARK, 11f, bold = true))
-        c.drawText("${s.fabric} — ${s.fabricColorName} (#${s.fabricColorNumber})", margin + 20f, y + 54f, paint(NAVY, 20f, bold = true))
-        c.drawText("Meters: ${s.fabricMeters}  ·  Source: ${s.fabricSource}  ·  Inner Cloth: ${s.innerCloth}", margin + 20f, y + 78f, paint(SLATE, 13f))
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 76f), 10f, 10f, fillPaint(GOLD_BG))
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 76f), 10f, 10f, strokePaint(GOLD, 1.5f))
+        c.drawText("FABRIC & COLOR", margin + 18f, y + 20f, paint(GOLD_DARK, 10f, bold = true))
+        c.drawText("${s.fabric} — ${s.fabricColorName}${if (s.fabricColorNumber.isNotBlank()) " (#${s.fabricColorNumber})" else ""}".take(48), margin + 18f, y + 44f, paint(NAVY, 17.5f, bold = true))
+        c.drawText("Meters: ${s.fabricMeters}  ·  Source: ${s.fabricSource}  ·  Inner Cloth: ${s.innerCloth}", margin + 18f, y + 64f, paint(SLATE, 11.5f))
 
-        c.drawText("MASTER TAILOR", A3_WIDTH - margin - 20f, y + 24f, paint(GOLD_DARK, 11f, bold = true).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText(s.assignedTailor.ifBlank { "Unassigned" }.substringBefore(" ("), A3_WIDTH - margin - 20f, y + 54f, paint(NAVY, 20f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("MASTER TAILOR", A3_WIDTH - margin - 18f, y + 20f, paint(GOLD_DARK, 10f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText(s.assignedTailor.ifBlank { "Unassigned" }.substringBefore(" ("), A3_WIDTH - margin - 18f, y + 44f, paint(NAVY, 17.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
         if (showTailorWages) {
-            c.drawText("Rate: ${settings.currency} ${"%.0f".format(s.tailorPieceRate)}/pc", A3_WIDTH - margin - 20f, y + 78f, paint(SLATE, 13f).apply { textAlign = Paint.Align.RIGHT })
+            c.drawText("Rate: ${settings.currency} ${"%.0f".format(s.tailorPieceRate)}/pc", A3_WIDTH - margin - 18f, y + 64f, paint(SLATE, 11.5f).apply { textAlign = Paint.Align.RIGHT })
         }
-        y += 116f
+        y += 88f
 
         // Cut conversion warning banner if needed
         if (conv.needed) {
-            c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 48f), 10f, 10f, fillPaint(CRIMSON_BG))
-            c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 48f), 10f, 10f, strokePaint(CRIMSON, 1.5f))
-            c.drawText("⚠ CUT CONVERSION: ${conv.summaryText}", margin + 20f, y + 30f, paint(CRIMSON, 14f, bold = true))
-            y += 66f
+            c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 40f), 9f, 9f, fillPaint(CRIMSON_BG))
+            c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 40f), 9f, 9f, strokePaint(CRIMSON, 1.5f))
+            c.drawText("⚠ CUT CONVERSION: ${conv.summaryText}", margin + 18f, y + 25f, paint(CRIMSON, 13f, bold = true))
+            y += 50f
         }
 
-        // Spec Grid (2 columns)
-        val specs = listOf(
-            "Style" to s.style,
-            "Finish" to s.finishStyle,
-            "Size System" to s.measurementSystem,
-            "Fit Profile" to s.fit,
-            "Collar Model" to s.collarType,
-            "Collar Shape" to s.collarShape,
-            "Placket / Button" to s.placketType,
-            "Button Type" to s.emiratiButtonType,
-            "Chest Pocket" to "Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}",
-            "Sleeve / Cuff" to s.sleeveCuffType,
-            "Tarboosha" to "${s.tarbooshaType} ${s.tarbooshaModelNumber}".trim(),
-            "Stitching" to s.stitchingType,
-            "Pen Pocket" to s.penPocket,
-            "Mobile Pocket" to s.mobilePocket,
-            "Pleat Type" to s.pleatType,
-            "Extras" to listOfNotNull(
+        // Spec Grid (2 columns) — COMPLETELY omit Chest Pocket on Emirati/Arabic or when None!
+        val thCodeSpec = AtelierLogic.kotTarbooshaCode(s)
+        val tarbooshaDisplay = when {
+            thCodeSpec.isNotEmpty() -> "$thCodeSpec${if (s.tarbooshaModelNumber.isNotBlank()) " #${s.tarbooshaModelNumber}" else ""}"
+            s.tarbooshaModelNumber.isNotBlank() -> "Model #${s.tarbooshaModelNumber}"
+            else -> ""
+        }
+        val specs = buildList {
+            add("Style" to s.style)
+            add("Finish" to s.finishStyle)
+            add("Size System" to s.measurementSystem)
+            add("Fit Profile" to s.fit)
+            if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") {
+                add("Collar Model" to s.collarType)
+                add("Collar Shape" to s.collarShape)
+                add("Sleeve / Cuff" to s.sleeveCuffType)
+            }
+            add("Opening / Button" to AtelierLogic.kotOpeningCode(s))
+            if (AtelierLogic.shouldShowChestPocket(s)) {
+                add("Chest Pocket" to "Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}")
+            }
+            if (tarbooshaDisplay.isNotEmpty()) {
+                add("Tarboosha" to tarbooshaDisplay)
+            }
+            add("Stitching" to s.stitchingType)
+            add("Pen Pocket" to s.penPocket)
+            add("Mobile Pocket" to s.mobilePocket)
+            add("Pleat Type" to s.pleatType)
+            add("Extras" to listOfNotNull(
                 if (s.outStitch) "Out Stitch" else null,
                 if (s.handCuff) "Hand Cuff" else null,
                 if (s.handKuwaiti) "Hand Kuwaiti" else null,
                 if (s.includeKuwaitiTag) "& Kuwaiti" else null
-            ).joinToString(" · ").ifBlank { "Standard" }
-        )
+            ).joinToString(" · ").ifBlank { "Standard" })
+        }
 
         val colW = (contentW - 18f) / 2f
-        val rowH = 38f
+        val rowH = 31f
         val rowsCount = (specs.size + 1) / 2
-        val specBoxH = 34f + rowsCount * rowH + 14f
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + specBoxH), 12f, 12f, fillPaint(LIGHT_BG))
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + specBoxH), 12f, 12f, strokePaint(BORDER, 1.5f))
-        c.drawText("TAILORING SPECIFICATIONS", margin + 20f, y + 24f, paint(GOLD_DARK, 12f, bold = true))
+        val specBoxH = 28f + rowsCount * rowH + 10f
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + specBoxH), 10f, 10f, fillPaint(LIGHT_BG))
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + specBoxH), 10f, 10f, strokePaint(BORDER, 1.5f))
+        c.drawText("TAILORING SPECIFICATIONS", margin + 18f, y + 20f, paint(GOLD_DARK, 10.5f, bold = true))
 
         specs.forEachIndexed { idx, (label, value) ->
             val col = idx % 2
             val row = idx / 2
-            val sx = margin + 20f + col * (colW + 18f)
-            val sy = y + 48f + row * rowH
-            c.drawText(label.uppercase(), sx, sy, paint(MUTED, 9.5f, bold = true))
-            c.drawText(value.take(36), sx, sy + 18f, paint(NAVY, 13.5f, bold = true))
+            val sx = margin + 18f + col * (colW + 18f)
+            val sy = y + 39f + row * rowH
+            c.drawText(label.uppercase(), sx, sy, paint(MUTED, 8.5f, bold = true))
+            c.drawText(value.take(36), sx, sy + 15f, paint(NAVY, 12.5f, bold = true))
         }
-        y += specBoxH + 22f
+        y += specBoxH + 16f
 
-        // MASTER TAILOR MEASUREMENT CHART (Exact Shop Format)
-        // Row 1: Length  |  Hand Len  |  Open / Righal (fraction)  |  N <Neck>
-        // Row 2: Body    |  Hip       |  Bottom
-        // Row 3: SADA / PRESS / CHAIN  ·  TH SP / TH SADA
-        c.drawText("TAILOR MEASUREMENT SHEET (INCHES)", margin, y + 16f, paint(GOLD_DARK, 13f, bold = true))
-        y += 26f
+        // MASTER TAILOR MEASUREMENT CHART (Exact Shop Format with ¼, ½, ¾ fractions)
+        c.drawText("TAILOR MEASUREMENT SHEET (INCHES)", margin, y + 14f, paint(GOLD_DARK, 12f, bold = true))
+        y += 22f
         val pdfCutLen = if (conv.needed && conv.cutLength != null) {
-            val cl = conv.cutLength
-            if (cl % 1.0 == 0.0) cl.toInt().toString() else "%.2f".format(cl).trimEnd('0').trimEnd('.')
+            AtelierLogic.formatFractionDouble(conv.cutLength)
         } else {
-            m.length
+            AtelierLogic.formatFraction(m.length)
         }
         val isConverted = conv.needed && conv.cutLength != null
-        val kotBoxH = 266f
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + kotBoxH), 14f, 14f, fillPaint(Color.WHITE))
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + kotBoxH), 14f, 14f, strokePaint(NAVY, 2.5f))
+        val kotBoxH = 238f
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + kotBoxH), 12f, 12f, fillPaint(Color.WHITE))
+        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + kotBoxH), 12f, 12f, strokePaint(NAVY, 2.5f))
 
         // Row 1 (4 columns)
-        val r1H = 108f
+        val r1H = 96f
         val r1ColW = contentW / 4f
         c.drawLine(margin, y + r1H, A3_WIDTH - margin, y + r1H, strokePaint(BORDER, 1.5f))
         for (colIdx in 1..3) {
@@ -1302,32 +1327,32 @@ object PdfPrintEngine {
         if (isConverted) {
             c.drawRect(RectF(margin + 2f, y + 2f, margin + r1ColW - 1f, y + r1H - 1f), fillPaint(CRIMSON_BG))
         }
-        c.drawText(if (isConverted) "CUT LENGTH (${conv.deltaLabel})" else "LENGTH", c1Cx, y + 24f, paint(if (isConverted) CRIMSON else MUTED, if (isConverted) 9.5f else 11.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
-        c.drawText(pdfCutLen.ifBlank { "—" }, c1Cx, y + (if (isConverted) 72f else 78f), paint(if (isConverted) CRIMSON else NAVY, 38f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText(if (isConverted) "CUT LEN (${conv.deltaLabel})" else "LENGTH", c1Cx, y + 21f, paint(if (isConverted) CRIMSON else MUTED, if (isConverted) 9f else 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText(pdfCutLen.ifBlank { "—" }, c1Cx, y + (if (isConverted) 65f else 71f), paint(if (isConverted) CRIMSON else NAVY, 35f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
         if (isConverted) {
-            c.drawText("ORIG: ${m.length}\"", c1Cx, y + 96f, paint(SLATE, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+            c.drawText("ORIG: ${AtelierLogic.formatFraction(m.length)}\"", c1Cx, y + 86f, paint(SLATE, 10f, bold = true).apply { textAlign = Paint.Align.CENTER })
         }
 
         // Col 2: Hand Length
         val c2Cx = margin + r1ColW * 1.5f
-        c.drawText("HAND LENGTH", c2Cx, y + 24f, paint(MUTED, 11.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
-        c.drawText(m.sleeve.ifBlank { "—" }, c2Cx, y + 78f, paint(NAVY, 38f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText("HAND LENGTH", c2Cx, y + 21f, paint(MUTED, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText(AtelierLogic.formatFraction(m.sleeve).ifBlank { "—" }, c2Cx, y + 71f, paint(NAVY, 35f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
         // Col 3: Open / Righal stacked fraction with crisp horizontal line
         val c3Cx = margin + r1ColW * 2.5f
-        c.drawText("OPEN / RIGHAL", c3Cx, y + 20f, paint(MUTED, 10f, bold = true).apply { textAlign = Paint.Align.CENTER })
-        c.drawText(m.cuff.ifBlank { "—" }, c3Cx, y + 53f, paint(NAVY, 26f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
-        c.drawLine(c3Cx - 48f, y + 61f, c3Cx + 48f, y + 61f, strokePaint(NAVY, 2.8f))
-        c.drawText(m.armhole.ifBlank { "—" }, c3Cx, y + 92f, paint(NAVY, 26f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText("OPEN / RIGHAL", c3Cx, y + 18f, paint(MUTED, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText(AtelierLogic.formatFraction(m.cuff).ifBlank { "—" }, c3Cx, y + 48f, paint(NAVY, 24f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawLine(c3Cx - 44f, y + 55f, c3Cx + 44f, y + 55f, strokePaint(NAVY, 2.5f))
+        c.drawText(AtelierLogic.formatFraction(m.armhole).ifBlank { "—" }, c3Cx, y + 83f, paint(NAVY, 24f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
         // Col 4: N + Neck
         val c4Cx = margin + r1ColW * 3.5f
-        c.drawText("NECK", c4Cx, y + 24f, paint(MUTED, 11.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
-        c.drawText("N  ${m.neck.ifBlank { "—" }}", c4Cx, y + 78f, paint(NAVY, 34f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText("NECK", c4Cx, y + 21f, paint(MUTED, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText("N  ${AtelierLogic.formatFraction(m.neck).ifBlank { "—" }}", c4Cx, y + 71f, paint(NAVY, 31f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
         // Row 2 (3 columns): Body | Hip | Bottom
         val r2Y = y + r1H
-        val r2H = 92f
+        val r2H = 84f
         val r2ColW = contentW / 3f
         c.drawLine(margin, r2Y + r2H, A3_WIDTH - margin, r2Y + r2H, strokePaint(BORDER, 1.5f))
         for (colIdx in 1..2) {
@@ -1337,57 +1362,60 @@ object PdfPrintEngine {
         val row2Items = listOf("BODY" to m.chest, "HIP" to m.hip, "BOTTOM" to m.bottomFlare)
         row2Items.forEachIndexed { idx, (lbl, v) ->
             val rcx = margin + r2ColW * (idx + 0.5f)
-            c.drawText(lbl, rcx, r2Y + 24f, paint(MUTED, 12f, bold = true).apply { textAlign = Paint.Align.CENTER })
-            c.drawText(v.ifBlank { "—" }, rcx, r2Y + 70f, paint(NAVY, 38f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+            c.drawText(lbl, rcx, r2Y + 21f, paint(MUTED, 11f, bold = true).apply { textAlign = Paint.Align.CENTER })
+            c.drawText(AtelierLogic.formatFraction(v).ifBlank { "—" }, rcx, r2Y + 64f, paint(NAVY, 35f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
         }
 
         // Row 3: Style Code Strip (SADA / PRESS / CHAIN  ·  TH SP / TH SADA)
         val r3Y = r2Y + r2H
         val r3H = kotBoxH - r1H - r2H
-        c.drawRoundRect(RectF(margin + 2f, r3Y + 2f, A3_WIDTH - margin - 2f, r3Y + r3H - 2f), 12f, 12f, fillPaint(GOLD_BG))
-        c.drawRect(RectF(margin + 2f, r3Y + 2f, A3_WIDTH - margin - 2f, r3Y + 18f), fillPaint(GOLD_BG))
+        c.drawRoundRect(RectF(margin + 2f, r3Y + 2f, A3_WIDTH - margin - 2f, r3Y + r3H - 2f), 10f, 10f, fillPaint(GOLD_BG))
+        c.drawRect(RectF(margin + 2f, r3Y + 2f, A3_WIDTH - margin - 2f, r3Y + 14f), fillPaint(GOLD_BG))
         val openCode = AtelierLogic.kotOpeningCode(s)
         val thCode = AtelierLogic.kotTarbooshaCode(s)
         val codeLine = listOf(openCode, thCode).filter { it.isNotEmpty() }.joinToString("     ·     ")
-        c.drawText(codeLine, A3_WIDTH / 2f, r3Y + r3H * 0.65f, paint(NAVY, 26f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText(codeLine, A3_WIDTH / 2f, r3Y + r3H * 0.66f, paint(NAVY, 24f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
-        y += kotBoxH + 10f
-        // Compact extra reference line if secondary measurements are present
+        y += kotBoxH + 8f
+        // Compact extra reference line with fractions
         val extras = listOfNotNull(
-            m.shoulder.takeIf { it.isNotBlank() }?.let { "Shoulder: $it" },
-            m.neckTotal.takeIf { it.isNotBlank() }?.let { "Neck Total: $it" },
-            m.seat.takeIf { it.isNotBlank() }?.let { "Seat: $it" },
-            m.bodyFull.takeIf { it.isNotBlank() }?.let { "Body Full: $it" }
+            m.shoulder.takeIf { it.isNotBlank() }?.let { "Shoulder: ${AtelierLogic.formatFraction(it)}" },
+            m.neckTotal.takeIf { it.isNotBlank() }?.let { "Neck Total: ${AtelierLogic.formatFraction(it)}" },
+            m.seat.takeIf { it.isNotBlank() }?.let { "Seat: ${AtelierLogic.formatFraction(it)}" },
+            m.bodyFull.takeIf { it.isNotBlank() }?.let { "Body Full: ${AtelierLogic.formatFraction(it)}" }
         )
         if (extras.isNotEmpty()) {
             c.drawText("EXTRA REF: ${extras.joinToString("  ·  ")}", margin, y + 12f, paint(MUTED, 11f, bold = true))
-            y += 22f
+            y += 20f
         } else {
-            y += 8f
+            y += 6f
         }
 
-        // Notes / Pockets / Work Tags
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 104f), 12f, 12f, fillPaint(LIGHT_BG))
-        c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + 104f), 12f, 12f, strokePaint(BORDER, 1.5f))
-        c.drawText("POCKETS: ${s.pockets.joinToString(" · ").ifBlank { "Standard" }}".take(92), margin + 18f, y + 26f, paint(NAVY, 12f, bold = true))
-        c.drawText("WORK TAGS: ${(s.emiratiWorks + s.workTags).joinToString(" · ").ifBlank { "None" }}".take(92), margin + 18f, y + 50f, paint(GOLD_DARK, 12f, bold = true))
-        c.drawText("NOTE: ${s.notes.ifBlank { "No special notes." }}".take(96), margin + 18f, y + 76f, paint(SLATE, 13f))
-        if (s.tarbooshaNote.isNotBlank()) {
-            c.drawText("TARBOOSHA NOTE: ${s.tarbooshaNote.take(86)}", margin + 18f, y + 96f, paint(SLATE, 11.5f))
+        // Notes / Pockets / Work Tags (always cleanly above footY!)
+        val footY = A3_HEIGHT - 122f
+        val notesH = if (s.tarbooshaNote.isNotBlank()) 90f else 74f
+        if (y + notesH <= footY - 18f) {
+            c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + notesH), 10f, 10f, fillPaint(LIGHT_BG))
+            c.drawRoundRect(RectF(margin, y, A3_WIDTH - margin, y + notesH), 10f, 10f, strokePaint(BORDER, 1.5f))
+            c.drawText("POCKETS: ${s.pockets.joinToString(" · ").ifBlank { "Standard" }}".take(92), margin + 16f, y + 22f, paint(NAVY, 11.5f, bold = true))
+            c.drawText("WORK TAGS: ${(s.emiratiWorks + s.workTags).joinToString(" · ").ifBlank { "None" }}".take(92), margin + 16f, y + 42f, paint(GOLD_DARK, 11.5f, bold = true))
+            c.drawText("NOTE: ${s.notes.ifBlank { "No special notes." }}".take(96), margin + 16f, y + 63f, paint(SLATE, 12f))
+            if (s.tarbooshaNote.isNotBlank()) {
+                c.drawText("TARBOOSHA NOTE: ${s.tarbooshaNote.take(86)}", margin + 16f, y + 81f, paint(SLATE, 11f))
+            }
+            y += notesH + 12f
         }
-        y += 120f
 
-        // Drawings Band: Selected Chest Pocket Diagram + Extra Pocket Sketch + Collar Sketch
-        val footY = A3_HEIGHT - 134f
-        val availDrawH = (footY - 24f - y).coerceAtLeast(0f)
-        if (availDrawH >= 110f) {
-            val cardH = minOf(178f, availDrawH)
-            val isKw = AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti"
-            val showPocketDiagram = isKw || (s.chestPocketModel.isNotBlank() && !s.chestPocketModel.equals("None", ignoreCase = true))
+        // Drawings Band: Selected Chest Pocket Diagram (ONLY for Saudi/Kuwaiti/Jallabiya/Qatari!) + Extra Sketches
+        val availDrawH = (footY - 20f - y).coerceAtLeast(0f)
+        val showPocketDiagram = AtelierLogic.shouldShowChestPocket(s)
+        val showExtraPocketSketch = AtelierLogic.supportsChestPocket(s.style) && s.pocketSketchStrokes.isNotEmpty()
+        val activeBoxes = (if (showPocketDiagram) 1 else 0) +
+            (if (showExtraPocketSketch) 1 else 0) +
+            (if (s.sketchStrokes.isNotEmpty()) 1 else 0)
+        if (availDrawH >= 100f && activeBoxes > 0) {
+            val cardH = minOf(190f, availDrawH)
             var dx = margin
-            val activeBoxes = (if (showPocketDiagram) 1 else 0) +
-                (if (s.pocketSketchStrokes.isNotEmpty()) 1 else 0) +
-                (if (s.sketchStrokes.isNotEmpty()) 1 else 0)
             val boxCols = activeBoxes.coerceIn(1, 3)
             val boxW = (contentW - 12f * (boxCols - 1)) / boxCols
 
@@ -1409,7 +1437,7 @@ object PdfPrintEngine {
                 dx += boxW + 12f
             }
 
-            if (s.pocketSketchStrokes.isNotEmpty() && dx + boxW <= A3_WIDTH - margin + 2f) {
+            if (showExtraPocketSketch && dx + boxW <= A3_WIDTH - margin + 2f) {
                 c.drawText("EXTRA POCKET SKETCH", dx + boxW / 2f, y + 14f, paint(GOLD_DARK, 9.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
                 PocketVectorDrawing.drawSketchStrokesOnAndroidCanvas(
                     c, s.pocketSketchStrokes, isPocketGuide = true,
@@ -1434,16 +1462,16 @@ object PdfPrintEngine {
         }
 
         // Footer with QR & Barcode
-        c.drawLine(margin, footY - 14f, A3_WIDTH - margin, footY - 14f, strokePaint(BORDER, 1.5f))
+        c.drawLine(margin, footY - 12f, A3_WIDTH - margin, footY - 12f, strokePaint(BORDER, 1.5f))
         val qrBmp = CodeGenerators.generateQrBitmap(buildOrderQrPayload(order, settings), 300)
-        c.drawBitmap(qrBmp, null, RectF(margin, footY, margin + 96f, footY + 96f), null)
-        c.drawText("Order QR", margin + 48f, footY + 112f, paint(MUTED, 10f).apply { textAlign = Paint.Align.CENTER })
+        c.drawBitmap(qrBmp, null, RectF(margin, footY, margin + 88f, footY + 88f), null)
+        c.drawText("Order QR", margin + 44f, footY + 104f, paint(MUTED, 10f).apply { textAlign = Paint.Align.CENTER })
 
         val codeStr = s.barcode.ifBlank { "${order.invoiceNo}-P$pieceIndex" }.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "K-1001" }
         val barBmp = CodeGenerators.generateBarcode128Bitmap(codeStr, 960, 220, thicknessLevel = 2)
-        c.drawBitmap(barBmp, null, RectF(A3_WIDTH - margin - 290f, footY + 8f, A3_WIDTH - margin, footY + 82f), crispBarcodePaint())
-        c.drawText(codeStr, A3_WIDTH - margin - 140f, footY + 100f, paint(NAVY, 13f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
-        c.drawText("A3 Master Cutting & Stitching Sheet · ${settings.name}", A3_WIDTH / 2f, footY + 60f, paint(MUTED, 11f).apply { textAlign = Paint.Align.CENTER })
+        c.drawBitmap(barBmp, null, RectF(A3_WIDTH - margin - 260f, footY + 10f, A3_WIDTH - margin, footY + 76f), crispBarcodePaint())
+        c.drawText(codeStr, A3_WIDTH - margin - 130f, footY + 94f, paint(NAVY, 12.5f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText("A3 Master Cutting & Stitching Sheet · ${settings.name}", A3_WIDTH / 2f, footY + 56f, paint(MUTED, 10.5f).apply { textAlign = Paint.Align.CENTER })
     }
 
     private fun drawEmptyKotA3(c: Canvas, order: BespokeOrder, settings: ShopSettings) {

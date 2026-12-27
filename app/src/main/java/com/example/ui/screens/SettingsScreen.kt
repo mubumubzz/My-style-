@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,6 +81,7 @@ import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.CrimsonError
 import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldLight
+import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
 import com.example.util.HtmlExportEngine
 import com.example.util.LogoHelper
@@ -141,6 +144,10 @@ fun SettingsScreen(
     var shopTrn by remember(db.settings.trn) { mutableStateOf(db.settings.trn) }
     var shopPhone by remember(db.settings.phone) { mutableStateOf(db.settings.phone) }
     var shopAddress by remember(db.settings.address) { mutableStateOf(db.settings.address) }
+    var orderBillPrefix by remember(db.settings.branchId, db.settings.orderBillPrefix) { mutableStateOf(db.settings.orderBillPrefix) }
+    var nextOrderNumStr by remember(db.settings.branchId, db.settings.nextOrderNumber) { mutableStateOf(db.settings.nextOrderNumber.coerceAtLeast(1).toString()) }
+    var posBillPrefix by remember(db.settings.branchId, db.settings.posBillPrefix) { mutableStateOf(db.settings.posBillPrefix) }
+    var nextPosNumStr by remember(db.settings.branchId, db.settings.nextRetailBillNumber) { mutableStateOf(db.settings.nextRetailBillNumber.coerceAtLeast(1).toString()) }
 
     var showAddTailor by remember { mutableStateOf(false) }
     var newTailorName by remember { mutableStateOf("") }
@@ -532,6 +539,127 @@ fun SettingsScreen(
 
         item {
             AtelierCard {
+                Text("Bill Numbering · ${db.settings.branchLabel.ifBlank { "This Branch" }}", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                val prefixPresets = listOf("A-", "B-", "C-", "D-", "K-", "M-", "P-", "R-", "S-")
+                Text(
+                    "Select a first letter chip or type your own prefix, and enter the starting/next bill number.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Order Prefix (tap letter or type)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    prefixPresets.forEach { preset ->
+                        SelectChip(
+                            label = preset,
+                            selected = orderBillPrefix.trim().equals(preset, ignoreCase = true),
+                            onClick = { orderBillPrefix = preset },
+                            modifier = Modifier.testTag("settings_order_prefix_chip_${preset.trimEnd('-').lowercase()}")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = orderBillPrefix,
+                        onValueChange = { orderBillPrefix = it.uppercase().replace(Regex("\\s+"), "") },
+                        label = { Text("Order Prefix") },
+                        placeholder = { Text("A-, K-, M-") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("settings_order_prefix")
+                    )
+                    OutlinedTextField(
+                        value = nextOrderNumStr,
+                        onValueChange = { nextOrderNumStr = it.filter(Char::isDigit) },
+                        label = { Text("Next Order #") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("settings_order_next")
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Text("POS Prefix (tap letter or type)", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
+                Spacer(modifier = Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    prefixPresets.forEach { preset ->
+                        SelectChip(
+                            label = preset,
+                            selected = posBillPrefix.trim().equals(preset, ignoreCase = true),
+                            onClick = { posBillPrefix = preset },
+                            modifier = Modifier.testTag("settings_pos_prefix_chip_${preset.trimEnd('-').lowercase()}")
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = posBillPrefix,
+                        onValueChange = { posBillPrefix = it.uppercase().replace(Regex("\\s+"), "") },
+                        label = { Text("POS Prefix") },
+                        placeholder = { Text("R-, P-, A-") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("settings_pos_prefix")
+                    )
+                    OutlinedTextField(
+                        value = nextPosNumStr,
+                        onValueChange = { nextPosNumStr = it.filter(Char::isDigit) },
+                        label = { Text("Next POS #") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("settings_pos_next")
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                val nextOrdPreview = AtelierLogic.formatBillNo(orderBillPrefix, nextOrderNumStr.toIntOrNull() ?: 1, "K-")
+                val nextPosPreview = AtelierLogic.formatBillNo(posBillPrefix, nextPosNumStr.toIntOrNull() ?: 1, "R-")
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFAF8F3),
+                    border = BorderStroke(1.dp, Color(0xFFD9D1C0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        "Next Order: #$nextOrdPreview    ·    Next POS: #$nextPosPreview",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NavyObsidian,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                GoldPrimaryButton(
+                    text = "Save Bill Numbers",
+                    onClick = {
+                        val oPref = orderBillPrefix.trim().replace(Regex("\\s+"), "").ifBlank { "K-" }
+                        val oNum = (nextOrderNumStr.toIntOrNull() ?: 1).coerceAtLeast(1)
+                        val pPref = posBillPrefix.trim().replace(Regex("\\s+"), "").ifBlank { "R-" }
+                        val pNum = (nextPosNumStr.toIntOrNull() ?: 1).coerceAtLeast(1)
+                        onUpdateSettings {
+                            it.copy(
+                                orderBillPrefix = oPref,
+                                nextOrderNumber = oNum,
+                                posBillPrefix = pPref,
+                                nextRetailBillNumber = pNum
+                            )
+                        }
+                        onShowToast("Saved! Order: #$oPref$oNum · POS: #$pPref$pNum")
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("save_bill_numbers_button")
+                )
+            }
+        }
+
+        item {
+            AtelierCard {
                 Text("Tailor Piece-Rate Pricing (${db.settings.currency})", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(8.dp))
                 val p = db.settings.tailorPricing
@@ -673,6 +801,76 @@ fun SettingsScreen(
                                 onUpdateSettings { it.copy(deliveryLeadDays = next) }
                             },
                             modifier = Modifier.size(48.dp).testTag("settings_lead_days_plus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Fabric / pc · 48\"+ (m)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Default: 3.5 m deducted per adult piece", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val next = AtelierLogic.roundMeters((db.settings.fabricMetersStandard - 0.5).coerceIn(1.0, 10.0))
+                                onUpdateSettings { it.copy(fabricMetersStandard = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_fabric_std_minus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("−", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                        Text(
+                            AtelierLogic.formatMeters(db.settings.fabricMetersStandard),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val next = AtelierLogic.roundMeters((db.settings.fabricMetersStandard + 0.5).coerceIn(1.0, 10.0))
+                                onUpdateSettings { it.copy(fabricMetersStandard = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_fabric_std_plus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Fabric / pc · Under 48\" (m)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text("Default: 3.0 m deducted per small piece", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                val next = AtelierLogic.roundMeters((db.settings.fabricMetersUnder48 - 0.5).coerceIn(1.0, 10.0))
+                                onUpdateSettings { it.copy(fabricMetersUnder48 = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_fabric_u48_minus"),
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("−", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+                        Text(
+                            AtelierLogic.formatMeters(db.settings.fabricMetersUnder48),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val next = AtelierLogic.roundMeters((db.settings.fabricMetersUnder48 + 0.5).coerceIn(1.0, 10.0))
+                                onUpdateSettings { it.copy(fabricMetersUnder48 = next) }
+                            },
+                            modifier = Modifier.size(48.dp).testTag("settings_fabric_u48_plus"),
                             contentPadding = PaddingValues(0.dp)
                         ) { Text("+", fontWeight = FontWeight.Bold, fontSize = 18.sp) }
                     }

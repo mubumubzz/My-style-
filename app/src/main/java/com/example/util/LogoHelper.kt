@@ -169,7 +169,8 @@ fun ShopLogoImage(
     settings: ShopSettings,
     contentDescription: String,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Fit
+    contentScale: ContentScale = ContentScale.Fit,
+    useFullDefaultLogo: Boolean = false
 ) {
     val customBitmap = remember(settings.logoBase64) {
         LogoHelper.decodeLogoBitmap(settings.logoBase64)
@@ -183,7 +184,9 @@ fun ShopLogoImage(
         )
     } else {
         Image(
-            painter = painterResource(R.drawable.img_my_style_icon),
+            painter = painterResource(
+                if (useFullDefaultLogo) R.drawable.img_my_style_logo else R.drawable.img_my_style_icon
+            ),
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = modifier
