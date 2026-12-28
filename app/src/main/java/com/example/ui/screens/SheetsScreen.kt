@@ -59,6 +59,7 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
 import com.example.ui.theme.CrimsonError
 import com.example.util.HtmlExportEngine
+import com.example.util.tr
 import com.example.util.PdfReportType
 import com.example.util.PdfReportsEngine
 
@@ -84,12 +85,15 @@ fun SheetsScreen(
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)
     ) {
         item {
-            SectionHeader("Google Sheets & Webhook Sync", "Push orders & measurements directly to Sheets")
+            SectionHeader(
+                tr("Google Sheets & Webhook Sync", "مزامنة جوجل شيتس"),
+                tr("Push orders & measurements directly to Sheets", "إرسال الطلبات والمقاسات مباشرة إلى جوجل شيتس")
+            )
         }
 
         item {
             AtelierCard {
-                Text("Apps Script Webhook URL", style = MaterialTheme.typography.titleMedium)
+                Text(tr("Apps Script Webhook URL", "رابط Webhook لجوجل شيتس"), style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(6.dp))
                 OutlinedTextField(
                     value = webhookUrl,

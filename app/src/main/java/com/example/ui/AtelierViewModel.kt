@@ -3,6 +3,7 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AtelierCloudMerge
 import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
 import com.example.data.AtelierRepository
@@ -207,7 +208,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     private fun scheduleAutoFullSync(targetBranchId: String) {
         autoSyncJob?.cancel()
         autoSyncJob = viewModelScope.launch {
-            delay(4000)
+            delay(1000)
             val state = _uiState.value
             if (state.activeBranchId != targetBranchId) return@launch
             val snapshot = state.db
@@ -238,6 +239,36 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     )
                 )
             }
+        }
+    }
+
+    /** Flush any pending debounced auto-sync right away (e.g. when app goes to background). */
+    fun flushPendingSync() {
+        val job = autoSyncJob
+        if (job?.isActive != true) return
+        val brId = _uiState.value.activeBranchId
+        job.cancel()
+        autoSyncJob = viewModelScope.launch {
+            val state = _uiState.value
+            if (state.activeBranchId != brId) return@launch
+            val snapshot = state.db
+            val url = snapshot.settings.webhookUrl.trim()
+            if (!snapshot.settings.autoWebhookBackup || url.isBlank()) return@launch
+            branchStore.saveBranch(brId, snapshot)
+            val json = repository.exportJsonCompact(snapshot)
+            WebhookService.sendOrders(
+                webhookUrl = url,
+                event = "full_sync",
+                orders = snapshot.orders,
+                shopName = snapshot.settings.name,
+                dbJson = json,
+                branchId = brId,
+                branchLabel = snapshot.settings.branchLabel.ifBlank { brId },
+                shopAddress = snapshot.settings.address,
+                shopPhone = snapshot.settings.phone,
+                products = snapshot.products,
+                categories = snapshot.categories
+            )
         }
     }
 
@@ -634,7 +665,7 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         val startState = _uiState.value
         if (startState.isSyncingBranches) return
         val nowMs = System.currentTimeMillis()
-        if (silent && !force && lastCloudSyncMs > 0L && (nowMs - lastCloudSyncMs) < 45_000L) return
+        if (silent && !force && lastCloudSyncMs > 0L && (nowMs - lastCloudSyncMs) < 8_000L) return
         val masterUrls = resolveMasterRegistryUrls(startState.branches, startState.db)
         if (masterUrls.isEmpty()) return
         val primaryMasterUrl = masterUrls.first()
@@ -784,71 +815,111 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             }
 
             val hasPendingLocalWrite = autoSyncJob?.isActive == true
+            val pushBackTargets = mutableListOf<Triple<BranchInfo, AtelierDatabase, String>>()
             for ((cb, pull) in pullResults) {
                 if (!pull.ok || cb.id in deletedSet) continue
                 val isNewLocal = cb.id in newIds
-                val localBranch = branchStore.loadBranch(cb.id)
-                val localCount = localBranch.orders.size + localBranch.products.size
-                val localIsFreshEmpty = localBranch.orders.isEmpty() && localBranch.products.isEmpty()
-                val localSyncMs = parseIsoMs(localBranch.settings.lastWebhookSyncIso)
-                val cloudUpdatedMs = parseIsoMs(pull.updatedAt)
+                val localBranch = if (cb.id == _uiState.value.activeBranchId) _uiState.value.db else branchStore.loadBranch(cb.id)
                 val branchWebhook = merged.find { it.id == cb.id }?.webhookUrl?.ifBlank { primaryMasterUrl } ?: cb.webhookUrl.ifBlank { primaryMasterUrl }
 
                 if (!pull.dbJson.isNullOrBlank()) {
                     val parsed = if (cb.id == "main" && mainParsed != null) mainParsed else repository.importJson(pull.dbJson)
                     if (parsed != null) {
-                        val cloudCount = parsed.orders.size + parsed.products.size
-                        val isCloudNewer = cloudUpdatedMs > 0L && cloudUpdatedMs > localSyncMs && !(cb.id == localNow.activeBranchId && hasPendingLocalWrite)
-                        val shouldOverwrite = wasFreshInstall ||
-                            isNewLocal ||
-                            (localIsFreshEmpty && cloudCount > 0) ||
-                            isCloudNewer ||
-                            (cloudUpdatedMs == 0L && cloudCount > localCount)
-                        if (shouldOverwrite) {
-                            val normalized = parsed.copy(
-                                settings = parsed.settings.copy(
-                                    branchId = cb.id,
-                                    branchLabel = cb.label.ifBlank { parsed.settings.branchLabel },
-                                    webhookUrl = branchWebhook,
-                                    cloudBranches = if (cb.id == "main") merged.filter { it.id != "main" } else parsed.settings.cloudBranches,
-                                    deletedBranchIds = if (cb.id == "main") mergedDeletedList else parsed.settings.deletedBranchIds,
-                                    lastWebhookSyncIso = pull.updatedAt?.takeIf { it.isNotBlank() } ?: nowIso()
-                                )
+                        val replaceWithCloud = wasFreshInstall || isNewLocal
+                        val mergeRes = AtelierCloudMerge.merge(
+                            local = localBranch,
+                            cloud = parsed,
+                            branchId = cb.id,
+                            branchLabel = cb.label.ifBlank { parsed.settings.branchLabel },
+                            branchWebhook = branchWebhook,
+                            cloudUpdatedAt = pull.updatedAt,
+                            fallbackItems = pull.fallbackItems,
+                            replaceWithCloud = replaceWithCloud
+                        )
+                        val normalized = mergeRes.merged.copy(
+                            settings = mergeRes.merged.settings.copy(
+                                cloudBranches = if (cb.id == "main") merged.filter { it.id != "main" } else mergeRes.merged.settings.cloudBranches,
+                                deletedBranchIds = if (cb.id == "main") mergedDeletedList else mergeRes.merged.settings.deletedBranchIds
                             )
+                        )
+                        val mainMetaChanged = cb.id == "main" && (
+                            localBranch.settings.deletedBranchIds.toSet() != deletedSet ||
+                                localBranch.settings.cloudBranches.any { it.id in deletedSet }
+                            )
+                        if (mergeRes.changedLocally || mainMetaChanged) {
                             branchStore.saveBranch(cb.id, normalized)
                             if (cb.id == _uiState.value.activeBranchId) {
-                                _uiState.update { st -> st.copy(db = normalized, isLocked = if (wasFreshInstall) normalized.settings.pinLockEnabled else st.isLocked) }
+                                _uiState.update { st ->
+                                    st.copy(
+                                        db = normalized,
+                                        isLocked = if (wasFreshInstall) normalized.settings.pinLockEnabled else st.isLocked
+                                    )
+                                }
                             }
-                            updatedCount++
-                        } else if (cb.id == "main" && (localBranch.settings.deletedBranchIds.toSet() != deletedSet || localBranch.settings.cloudBranches.any { it.id in deletedSet })) {
-                            val patchedMain = localBranch.copy(
-                                settings = localBranch.settings.copy(
-                                    cloudBranches = merged.filter { it.id != "main" },
-                                    deletedBranchIds = mergedDeletedList
-                                )
-                            )
-                            branchStore.saveBranch("main", patchedMain)
-                            if (_uiState.value.activeBranchId == "main") {
-                                _uiState.update { st -> st.copy(db = patchedMain) }
-                            }
+                            if (mergeRes.changedLocally) updatedCount++
+                        }
+                        if (mergeRes.needsPushBack && !(cb.id == localNow.activeBranchId && hasPendingLocalWrite)) {
+                            pushBackTargets.add(Triple(cb.copy(webhookUrl = branchWebhook), normalized, branchWebhook))
                         }
                     }
-                } else if (pull.fallbackItems.isNotEmpty() && (wasFreshInstall || isNewLocal || localBranch.products.isEmpty())) {
-                    // Fallback recovery directly from Google Sheets Items_<branchId> tab!
-                    val recovered = localBranch.copy(
-                        products = pull.fallbackItems,
-                        settings = localBranch.settings.copy(
-                            branchId = cb.id,
-                            branchLabel = cb.label.ifBlank { localBranch.settings.branchLabel },
-                            webhookUrl = branchWebhook,
-                            lastWebhookSyncIso = nowIso()
-                        )
-                    )
-                    branchStore.saveBranch(cb.id, recovered)
-                    if (cb.id == _uiState.value.activeBranchId) {
-                        _uiState.update { st -> st.copy(db = recovered) }
+                } else if (pull.fallbackItems.isNotEmpty()) {
+                    // Merge any items recovered directly from Google Sheets Items_<branchId> tab!
+                    val existingSkus = localBranch.products.map { it.sku.trim().lowercase() }.toMutableSet()
+                    val delProdSet = localBranch.settings.deletedProductIds.toSet()
+                    val extraItems = pull.fallbackItems.filter { fb ->
+                        fb.id !in delProdSet &&
+                            localBranch.products.none { it.id == fb.id } &&
+                            (fb.sku.isBlank() || fb.sku.trim().lowercase() !in existingSkus)
                     }
-                    updatedCount++
+                    if (extraItems.isNotEmpty()) {
+                        val recovered = localBranch.copy(
+                            products = localBranch.products + extraItems,
+                            settings = localBranch.settings.copy(
+                                branchId = cb.id,
+                                branchLabel = cb.label.ifBlank { localBranch.settings.branchLabel },
+                                webhookUrl = branchWebhook,
+                                lastWebhookSyncIso = nowIso()
+                            )
+                        )
+                        branchStore.saveBranch(cb.id, recovered)
+                        if (cb.id == _uiState.value.activeBranchId) {
+                            _uiState.update { st -> st.copy(db = recovered) }
+                        }
+                        updatedCount++
+                    }
+                }
+            }
+
+            // Push back merged databases that contained local-only items/orders so other phones receive them automatically!
+            if (pushBackTargets.isNotEmpty()) {
+                coroutineScope {
+                    pushBackTargets.map { (cb, mergedDb, targetUrl) ->
+                        async {
+                            val ok = WebhookService.sendOrders(
+                                webhookUrl = targetUrl,
+                                event = "full_sync",
+                                orders = mergedDb.orders,
+                                shopName = mergedDb.settings.name,
+                                dbJson = repository.exportJsonCompact(mergedDb),
+                                branchId = cb.id,
+                                branchLabel = cb.label.ifBlank { mergedDb.settings.branchLabel },
+                                shopAddress = mergedDb.settings.address,
+                                shopPhone = mergedDb.settings.phone,
+                                products = mergedDb.products,
+                                categories = mergedDb.categories,
+                                branchWebhookUrl = targetUrl
+                            ).ok
+                            if (ok) {
+                                val stamped = mergedDb.copy(
+                                    settings = mergedDb.settings.copy(lastWebhookSyncIso = nowIso())
+                                )
+                                branchStore.saveBranch(cb.id, stamped)
+                                if (cb.id == _uiState.value.activeBranchId && autoSyncJob?.isActive != true) {
+                                    _uiState.update { st -> st.copy(db = stamped) }
+                                }
+                            }
+                        }
+                    }.awaitAll()
                 }
             }
 
@@ -964,17 +1035,18 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addProductToBranch(branchId: String, product: ProductItem) {
+        val stampedProduct = product.copy(updatedAtIso = nowIso())
         val state = _uiState.value
         val targetInfo = state.branches.find { it.id == branchId }
         val brLabel = targetInfo?.label ?: branchId
         if (branchId == state.activeBranchId) {
-            updateDb { prev -> prev.copy(products = listOf(product) + prev.products) }
+            updateDb { prev -> prev.copy(products = listOf(stampedProduct) + prev.products) }
             refreshBranchSummaries()
             showToast("Added ${product.name} to $brLabel")
             return
         }
         viewModelScope.launch {
-            val updatedOther = branchStore.addProductToBranch(branchId, product)
+            val updatedOther = branchStore.addProductToBranch(branchId, stampedProduct)
             val summaries = branchStore.computeSummaries(_uiState.value.branches)
             _uiState.update {
                 it.copy(
@@ -1134,10 +1206,11 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 products = prev.products,
                 settings = prev.settings
             )
+            val stampedOrder = updatedOrder.copy(updatedAtIso = nowIso())
             deductedMeters = totalDeducted
-            savedOrderRef = updatedOrder
+            savedOrderRef = stampedOrder
             prev.copy(
-                orders = listOf(updatedOrder) + prev.orders,
+                orders = listOf(stampedOrder) + prev.orders,
                 products = updatedProducts,
                 settings = prev.settings.copy(nextOrderNumber = prev.settings.nextOrderNumber + 1)
             )
@@ -1175,23 +1248,26 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addProduct(product: ProductItem) {
-        updateDb { prev -> prev.copy(products = listOf(product) + prev.products) }
+        val stamped = product.copy(updatedAtIso = nowIso())
+        updateDb { prev -> prev.copy(products = listOf(stamped) + prev.products) }
         showToast("Product added to catalog.")
     }
 
     fun updateProductStock(productId: String, delta: Int) {
+        val ts = nowIso()
         updateDb { prev ->
             prev.copy(products = prev.products.map {
-                if (it.id == productId) it.copy(stock = (it.stock + delta).coerceAtLeast(0)) else it
+                if (it.id == productId) it.copy(stock = (it.stock + delta).coerceAtLeast(0), updatedAtIso = ts) else it
             })
         }
     }
 
     fun setProductStock(productId: String, newStock: Int) {
         val safe = newStock.coerceAtLeast(0)
+        val ts = nowIso()
         updateDb { prev ->
             prev.copy(products = prev.products.map {
-                if (it.id == productId) it.copy(stock = safe) else it
+                if (it.id == productId) it.copy(stock = safe, updatedAtIso = ts) else it
             })
         }
     }
@@ -1274,9 +1350,10 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun updateProduct(product: ProductItem) {
+        val stamped = product.copy(updatedAtIso = nowIso())
         updateDb { prev ->
             prev.copy(products = prev.products.map {
-                if (it.id == product.id) product else it
+                if (it.id == stamped.id) stamped else it
             })
         }
         showToast("Updated ${product.name}.")
@@ -1547,7 +1624,10 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             restored = restoredM
             prev.copy(
                 orders = prev.orders.filterNot { it.id == orderId },
-                products = nextProducts
+                products = nextProducts,
+                settings = prev.settings.copy(
+                    deletedOrderIds = (prev.settings.deletedOrderIds + orderId).distinct()
+                )
             )
         }
         showToast(if (restored > 0.0) "Order deleted (+${AtelierLogic.formatMeters(restored)} fabric restored)." else "Order deleted.")
@@ -1753,8 +1833,18 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                 val parsed = repository.importJson(res.dbJson)
                 if (parsed != null) {
                     suppressAutoSync = true
-                    val merged = parsed.copy(
-                        settings = parsed.settings.copy(
+                    val mergeRes = AtelierCloudMerge.merge(
+                        local = _uiState.value.db,
+                        cloud = parsed,
+                        branchId = brId,
+                        branchLabel = brLabel,
+                        branchWebhook = url.trim(),
+                        cloudUpdatedAt = res.updatedAt,
+                        fallbackItems = res.fallbackItems,
+                        replaceWithCloud = false
+                    )
+                    val merged = mergeRes.merged.copy(
+                        settings = mergeRes.merged.settings.copy(
                             webhookUrl = url.trim(),
                             branchId = brId,
                             branchLabel = brLabel,
@@ -1762,11 +1852,20 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                             lastWebhookStatus = res.message
                         )
                     )
-                    updateDb(triggerSync = false) { merged }
+                    updateDb(triggerSync = mergeRes.needsPushBack) { merged }
                     suppressAutoSync = false
                     _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = "Synced [$brLabel] from Google Sheet!") }
                     return@launch
                 }
+            } else if (res.ok && res.fallbackItems.isNotEmpty()) {
+                val cur = _uiState.value.db
+                val existingSkus = cur.products.map { it.sku.trim().lowercase() }.toSet()
+                val extra = res.fallbackItems.filter { it.sku.isBlank() || it.sku.trim().lowercase() !in existingSkus }
+                if (extra.isNotEmpty()) {
+                    updateDb(triggerSync = true) { prev -> prev.copy(products = prev.products + extra) }
+                }
+                _uiState.update { it.copy(isSyncingWebhook = false, toastMessage = "Merged ${extra.size} item(s) from Google Sheet.") }
+                return@launch
             }
             updateDb(triggerSync = false) { prev ->
                 prev.copy(

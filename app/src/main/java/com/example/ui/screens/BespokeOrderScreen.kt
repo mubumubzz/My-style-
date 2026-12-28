@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.util.tr
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -327,7 +329,7 @@ fun BespokeOrderScreen(
             ) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "New Order",
+                        tr("New Order", "طلب جديد"),
                         style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp),
                         color = MaterialTheme.colorScheme.onBackground
                     )

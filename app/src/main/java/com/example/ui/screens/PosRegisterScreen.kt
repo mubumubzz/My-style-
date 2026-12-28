@@ -105,6 +105,7 @@ import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
 import com.example.util.PdfPrintEngine
+import com.example.util.tr
 import com.example.util.ProductPhotoImage
 import com.example.util.RealBarcode128Image
 import com.example.util.RealQrCodeImage
@@ -304,17 +305,17 @@ fun PosRegisterScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = when (posView) {
-                            "BILLS" -> "Retail Bills (${db.retailSales.size})"
-                            "STOCK" -> "Stock & Valuation (${db.products.size})"
-                            else -> "POS Register"
+                            "BILLS" -> "${tr("Retail Bills", "فواتير البيع")} (${db.retailSales.size})"
+                            "STOCK" -> "${tr("Stock & Valuation", "المخزون والتقييم")} (${db.products.size})"
+                            else -> tr("POS Register", "نقطة البيع")
                         },
                         style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp)
                     )
                     Text(
                         text = when (posView) {
-                            "BILLS" -> "Completed ready-to-wear & accessory bills"
-                            "STOCK" -> "Cost, selling price, pieces & total valuation · Scan barcode for QR info"
-                            else -> "Ready-made Kandoora, Ghutra, Shemagh, Agal, Bisht & Oud"
+                            "BILLS" -> tr("Completed ready-to-wear & accessory bills", "فواتير الجاهز والإكسسوارات المكتملة")
+                            "STOCK" -> tr("Cost, selling price, pieces & total valuation · Scan barcode for QR info", "التكلفة وسعر البيع والكمية والتقييم · امسح الباركود")
+                            else -> tr("Ready-made Kandoora, Ghutra, Shemagh, Agal, Bisht & Oud", "كندورة جاهزة وغترة وشماغ وعقال وبشت وعود")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant

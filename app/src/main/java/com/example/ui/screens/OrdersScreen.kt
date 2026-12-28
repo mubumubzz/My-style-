@@ -60,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import com.example.util.ContactsHelper
+import com.example.util.tr
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -205,11 +206,11 @@ fun OrdersScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Orders & Delivery (${db.orders.size})",
+                    "${tr("Orders & Delivery", "الطلبات والتسليم")} (${db.orders.size})",
                     style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp)
                 )
                 Text(
-                    "Track bespoke Kandoora orders, balance settlements, VIP clients & 7+ day pickups",
+                    tr("Track bespoke Kandoora orders, balance settlements, VIP clients & 7+ day pickups", "تتبع طلبات التفصيل والرصيد المتبقي والتنبيهات"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

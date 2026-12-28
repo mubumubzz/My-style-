@@ -250,8 +250,8 @@ object AtelierLogic {
         val t = "${spec.tarbooshaType} ${spec.tarbooshaNote}".lowercase()
         return when {
             t.isBlank() || t.contains("none") || t.contains("clean") || t.contains("بدون") -> ""
-            t.contains("th sp") || t.contains("mutar") || t.contains("muthar") || t.contains("special") || t.contains("long") || t.contains("മുത്തറ") || t.contains("مطرح") -> "TH SP"
-            t.contains("th sada") || t.contains("tabooth") || t.contains("thabooth") || t.contains("sada") || t.contains("short") || t.contains("സാദ") || t.contains("താബൂത്ത") || t.contains("سادة") -> "TH SADA"
+            t.contains("th sp") || t.contains("mutar") || t.contains("muthar") || t.contains("special") || t.contains("long") || t.contains("مطرح") -> "TH SP"
+            t.contains("th sada") || t.contains("tabooth") || t.contains("thabooth") || t.contains("sada") || t.contains("short") || t.contains("سادة") -> "TH SADA"
             else -> ""
         }
     }

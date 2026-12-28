@@ -1056,9 +1056,9 @@ object PdfPrintEngine {
         // Big 1: CUSTOMER NAME & PHONE
         c.drawRoundRect(RectF(m + 20f, y, A4_WIDTH - m - 20f, y + 116f), 14f, 14f, fillPaint(LIGHT_BG))
         c.drawRoundRect(RectF(m + 20f, y, A4_WIDTH - m - 20f, y + 116f), 14f, 14f, strokePaint(BORDER, 1.5f))
-        c.drawText("CUSTOMER NAME  /  പേര്", m + 38f, y + 24f, paint(GOLD_DARK, 10f, bold = true))
+        c.drawText("CUSTOMER NAME  /  الاسم", m + 38f, y + 24f, paint(GOLD_DARK, 10f, bold = true))
         c.drawText(order.customerName.take(30), m + 38f, y + 58f, paint(NAVY, 26f, bold = true))
-        c.drawText("PHONE  /  ഫോൺ നമ്പർ", m + 38f, y + 82f, paint(MUTED, 9.5f, bold = true))
+        c.drawText("PHONE  /  رقم الهاتف", m + 38f, y + 82f, paint(MUTED, 9.5f, bold = true))
         c.drawText(order.customerPhone, m + 38f, y + 104f, paint(NAVY, 19f, bold = true, mono = true))
         y += 136f
 
@@ -1067,14 +1067,14 @@ object PdfPrintEngine {
         val leftCard = RectF(m + 20f, y, m + 20f + halfW, y + 128f)
         c.drawRoundRect(leftCard, 14f, 14f, fillPaint(GOLD_BG))
         c.drawRoundRect(leftCard, 14f, 14f, strokePaint(GOLD, 2.5f))
-        c.drawText("PIECES / എത്ര പീസ്", leftCard.centerX(), leftCard.top + 28f, paint(GOLD_DARK, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText("PIECES / عدد القطع", leftCard.centerX(), leftCard.top + 28f, paint(GOLD_DARK, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
         c.drawText("$totalPcs", leftCard.centerX(), leftCard.top + 86f, paint(NAVY, 52f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
         c.drawText(if (totalPcs == 1) "GARMENT PIECE" else "GARMENT PIECES", leftCard.centerX(), leftCard.top + 110f, paint(SLATE, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
 
         val rightCard = RectF(leftCard.right + 16f, y, A4_WIDTH - m - 20f, y + 128f)
         c.drawRoundRect(rightCard, 14f, 14f, fillPaint(if (isPaid) EMERALD_BG else CRIMSON_BG))
         c.drawRoundRect(rightCard, 14f, 14f, strokePaint(if (isPaid) EMERALD else CRIMSON, 2.5f))
-        c.drawText("BALANCE AMOUNT / ബാലൻസ്", rightCard.centerX(), rightCard.top + 28f, paint(if (isPaid) EMERALD else CRIMSON, 10f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        c.drawText("BALANCE AMOUNT / المتبقي", rightCard.centerX(), rightCard.top + 28f, paint(if (isPaid) EMERALD else CRIMSON, 10f, bold = true).apply { textAlign = Paint.Align.CENTER })
         if (isPaid) {
             c.drawText(
                 "PAID",

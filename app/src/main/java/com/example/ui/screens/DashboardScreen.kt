@@ -74,6 +74,7 @@ import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.NavyObsidian
 import com.example.util.PdfReportType
+import com.example.util.tr
 import com.example.util.PdfReportsEngine
 import com.example.util.ProductPhotoImage
 import androidx.compose.ui.layout.ContentScale
@@ -156,13 +157,13 @@ fun DashboardScreen(
         // Header (Matches Screenshot 8)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Sales & Atelier Dashboard", style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp))
-                Text("Bespoke Kandoora performance, cash register, UAE 5% VAT & expenses", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                Text(tr("Sales & Atelier Dashboard", "لوحة المبيعات والتقارير"), style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp))
+                Text(tr("Bespoke Kandoora performance, cash register, UAE 5% VAT & expenses", "أداء التفصيل والصندوق والضريبة 5% والمصروفات"), style = MaterialTheme.typography.bodySmall, color = MutedSlate)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { showCashDialog = true }, shape = RoundedCornerShape(12.dp)) {
                         Icon(Icons.Default.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Cash Drawer")
+                        Text(tr("Cash Drawer", "درج النقد"))
                     }
                     Button(
                         onClick = { showExpenseDialog = true },

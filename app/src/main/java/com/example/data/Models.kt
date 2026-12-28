@@ -201,7 +201,10 @@ data class ShopSettings(
     val fabricMetersStandard: Double = 3.5,
     val fabricMetersUnder48: Double = 3.0,
     val cloudBranches: List<BranchInfo> = emptyList(),
-    val deletedBranchIds: List<String> = emptyList()
+    val deletedBranchIds: List<String> = emptyList(),
+    val deletedOrderIds: List<String> = emptyList(),
+    val deletedProductIds: List<String> = emptyList(),
+    val appLanguage: String = "en"
 )
 
 @JsonClass(generateAdapter = true)
@@ -259,7 +262,8 @@ data class ProductItem(
     val imageBase64: String = "",
     val isFabricMeters: Boolean = false,
     val stockMeters: Double = 0.0,
-    val variants: List<FabricVariant> = emptyList()
+    val variants: List<FabricVariant> = emptyList(),
+    val updatedAtIso: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -298,7 +302,8 @@ data class BespokeOrder(
     val isUrgent: Boolean = false,
     val notes: String = "",
     val lastReminderSentIso: String = "",
-    val reminderCount: Int = 0
+    val reminderCount: Int = 0,
+    val updatedAtIso: String = ""
 )
 
 @JsonClass(generateAdapter = true)

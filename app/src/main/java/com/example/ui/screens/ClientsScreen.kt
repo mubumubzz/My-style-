@@ -65,6 +65,7 @@ import com.example.ui.components.StatusPill
 import com.example.ui.components.dialPhone
 import com.example.ui.components.openWhatsApp
 import com.example.util.ContactsHelper
+import com.example.util.tr
 import com.example.util.PdfPrintEngine
 import com.example.util.RealBarcode128Image
 import com.example.util.RealQrCodeImage
@@ -194,11 +195,11 @@ fun ClientsScreen(
         item {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    "Clients (${allCustomers.size})",
+                    "${tr("Clients", "العملاء")} (${allCustomers.size})",
                     style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp)
                 )
                 Text(
-                    "Client directory, order readiness, saved measurements & quick repeat orders",
+                    tr("Client directory, order readiness, saved measurements & quick repeat orders", "سجل العملاء وحالة الطلبات والمقاسات المحفوظة وإعادة الطلب"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

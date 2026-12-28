@@ -84,6 +84,8 @@ import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
 import com.example.util.HtmlExportEngine
+import com.example.util.isArabicLang
+import com.example.util.tr
 import com.example.util.LogoHelper
 import com.example.util.ShopLogoImage
 
@@ -175,7 +177,10 @@ fun SettingsScreen(
         contentPadding = PaddingValues(top = 6.dp, bottom = 24.dp)
     ) {
         item {
-            SectionHeader("Settings & Atelier Setup", "HTML download, appearance, shop profile, tailors & backup")
+            SectionHeader(
+                tr("Settings & Atelier Setup", "الإعدادات وتهيئة المحل"),
+                tr("HTML download, language, appearance, shop profile, tailors & backup", "تنزيل HTML واللغة والمظهر وملف المحل والخياطين والنسخ الاحتياطي")
+            )
         }
 
         if (isOwner) {
@@ -296,15 +301,36 @@ fun SettingsScreen(
 
         item {
             AtelierCard {
-                Text("Appearance & Security", style = MaterialTheme.typography.titleMedium)
+                val isAr = isArabicLang(db.settings.appLanguage)
+                Text(tr("Language, Appearance & Security", "اللغة والمظهر والأمان"), style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(tr("Language / اللغة", "اللغة / Language"), style = MaterialTheme.typography.bodyMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SelectChip(
+                            label = "EN",
+                            selected = !isAr,
+                            onClick = { onUpdateSettings { it.copy(appLanguage = "en") } }
+                        )
+                        SelectChip(
+                            label = "AR · عربي",
+                            selected = isAr,
+                            onClick = { onUpdateSettings { it.copy(appLanguage = "ar") } }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Dark Mode (Obsidian & Gold)", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Dark Mode (Obsidian & Gold)", "الوضع الداكن"), style = MaterialTheme.typography.bodyMedium)
                     Switch(checked = db.settings.darkMode, onCheckedChange = { d -> onUpdateSettings { it.copy(darkMode = d) } })
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Require Staff PIN on launch", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Require Staff PIN on launch", "طلب رمز PIN عند التشغيل"), style = MaterialTheme.typography.bodyMedium)
                         Text("Demo PINs: 1234 Owner · 2222 Mgr · 3333 Shop Staff · 4444 Raheem · 5555 Saleem", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(checked = db.settings.pinLockEnabled, onCheckedChange = { p -> onUpdateSettings { it.copy(pinLockEnabled = p) } })
@@ -316,7 +342,7 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Lock Screen / Switch User")
+                    Text(tr("Lock Screen / Switch User", "قفل الشاشة / تبديل المستخدم"))
                 }
             }
         }

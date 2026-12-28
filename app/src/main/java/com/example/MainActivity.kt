@@ -21,11 +21,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Assignment
@@ -55,12 +58,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,6 +79,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,6 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AtelierLogic
 import com.example.data.AtelierWorkspace
+import com.example.data.OrderStatuses
 import com.example.ui.AtelierViewModel
 import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.BranchManagerDialog
@@ -96,38 +108,76 @@ import com.example.ui.theme.BurnishedGold
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.MyStyleTheme
 import com.example.ui.theme.NavyObsidian
+import com.example.util.AtelierI18n
+import com.example.util.LocalAppLanguage
 import com.example.util.ShopLogoImage
+import com.example.util.isArabicLang
+import com.example.util.normalizeAppLanguage
 
 private data class DockEntry(
+    val id: String,
     val workspace: AtelierWorkspace,
     val label: String,
     val icon: ImageVector
 )
 
 private val ALL_DOCK_ENTRIES = listOf(
-    DockEntry(AtelierWorkspace.BESPOKE, "Bespoke", Icons.Default.PersonAddAlt1),
-    DockEntry(AtelierWorkspace.CLIENTS, "Clients", Icons.Default.Group),
-    DockEntry(AtelierWorkspace.POS, "POS", Icons.Default.LocalMall),
-    DockEntry(AtelierWorkspace.ORDERS, "Orders", Icons.Default.Assignment),
-    DockEntry(AtelierWorkspace.KOT, "KOT", Icons.Default.ContentCut),
-    DockEntry(AtelierWorkspace.SHEETS, "Sheets", Icons.Default.Description),
-    DockEntry(AtelierWorkspace.DASHBOARD, "Dashboard", Icons.Default.BarChart),
-    DockEntry(AtelierWorkspace.SETTINGS, "Settings", Icons.Default.Settings)
+    DockEntry("bespoke", AtelierWorkspace.BESPOKE, "Bespoke", Icons.Default.PersonAddAlt1),
+    DockEntry("clients", AtelierWorkspace.CLIENTS, "Clients", Icons.Default.Group),
+    DockEntry("pos", AtelierWorkspace.POS, "POS", Icons.Default.LocalMall),
+    DockEntry("orders", AtelierWorkspace.ORDERS, "Orders", Icons.Default.Assignment),
+    DockEntry("kot", AtelierWorkspace.KOT, "KOT", Icons.Default.ContentCut),
+    DockEntry("sheets", AtelierWorkspace.SHEETS, "Sheets", Icons.Default.Description),
+    DockEntry("dashboard", AtelierWorkspace.DASHBOARD, "Dashboard", Icons.Default.BarChart),
+    DockEntry("settings", AtelierWorkspace.SETTINGS, "Settings", Icons.Default.Settings)
 )
 
 private val BOTTOM_DOCK_ENTRIES = listOf(
-    DockEntry(AtelierWorkspace.BESPOKE, "Bespoke", Icons.Default.PersonAddAlt1),
-    DockEntry(AtelierWorkspace.CLIENTS, "Clients", Icons.Default.Group),
-    DockEntry(AtelierWorkspace.POS, "POS", Icons.Default.LocalMall),
-    DockEntry(AtelierWorkspace.ORDERS, "Orders", Icons.Default.Assignment),
-    DockEntry(AtelierWorkspace.KOT, "KOT", Icons.Default.ContentCut)
+    DockEntry("bespoke", AtelierWorkspace.BESPOKE, "Bespoke", Icons.Default.PersonAddAlt1),
+    DockEntry("clients", AtelierWorkspace.CLIENTS, "Clients", Icons.Default.Group),
+    DockEntry("pos", AtelierWorkspace.POS, "POS", Icons.Default.LocalMall),
+    DockEntry("orders", AtelierWorkspace.ORDERS, "Orders", Icons.Default.Assignment),
+    DockEntry("kot", AtelierWorkspace.KOT, "KOT", Icons.Default.ContentCut)
 )
 
 private val HEADER_DOCK_ENTRIES = listOf(
-    DockEntry(AtelierWorkspace.SHEETS, "Sheets", Icons.Default.Description),
-    DockEntry(AtelierWorkspace.DASHBOARD, "Dashboard", Icons.Default.BarChart),
-    DockEntry(AtelierWorkspace.SETTINGS, "Settings", Icons.Default.Settings)
+    DockEntry("sheets", AtelierWorkspace.SHEETS, "Sheets", Icons.Default.Description),
+    DockEntry("dashboard", AtelierWorkspace.DASHBOARD, "Dashboard", Icons.Default.BarChart),
+    DockEntry("settings", AtelierWorkspace.SETTINGS, "Settings", Icons.Default.Settings)
 )
+
+@Composable
+private fun DockCountBadge(
+    count: Int,
+    ringColor: Color,
+    testTag: String,
+    description: String,
+    modifier: Modifier = Modifier
+) {
+    val label = if (count > 99) "99+" else count.toString()
+    Box(
+        modifier = modifier
+            .widthIn(min = 17.dp)
+            .height(17.dp)
+            .background(ringColor, CircleShape)
+            .padding(1.5.dp)
+            .background(Color(0xFFDC2626), CircleShape)
+            .padding(horizontal = 4.dp)
+            .semantics { contentDescription = description }
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            lineHeight = 10.sp,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -152,6 +202,26 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
         }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> vm.syncAllBranchesFromCloud(silent = true, force = false)
+                Lifecycle.Event.ON_PAUSE -> vm.flushPendingSync()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000L)
+            vm.syncAllBranchesFromCloud(silent = true, force = false)
+        }
+    }
+
     val activeStaff = vm.activeStaff
     val isTailorUser = AtelierLogic.isTailorUser(activeStaff)
     val canViewFinancials = AtelierLogic.canViewFinancials(activeStaff)
@@ -160,6 +230,38 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
     } else {
         null
     }
+    val dockBadgeCounts = remember(state.db.orders, lockedTailorName) {
+        val finishedStatuses = setOf("ready for dispatch", "ready", "delivered", "cancelled", "refunded")
+        var uncutPieces = 0
+        var pendingOrderPieces = 0
+        state.db.orders.forEach { order ->
+            val orderStatus = order.status.trim().lowercase()
+            if (orderStatus in finishedStatuses) return@forEach
+            val anyItemMovedPastCutting = order.items.any { item ->
+                val itemSt = item.spec.itemStatus.trim().lowercase()
+                itemSt.isNotEmpty() && itemSt != "in cutting"
+            }
+            val countUncutForOrder = orderStatus == "in cutting" || anyItemMovedPastCutting
+            order.items.forEach { item ->
+                val matchesTailor = lockedTailorName.isNullOrBlank() ||
+                    item.spec.assignedTailor.equals(lockedTailorName, ignoreCase = true)
+                if (!matchesTailor) return@forEach
+                val qty = item.spec.quantity.coerceAtLeast(1)
+                val rawItemSt = item.spec.itemStatus.trim().lowercase()
+                val effItemSt = rawItemSt.ifEmpty { orderStatus }
+                if (countUncutForOrder && effItemSt == "in cutting") {
+                    uncutPieces += qty
+                }
+                if (rawItemSt != "ready" && rawItemSt != "ready for dispatch" && rawItemSt != "delivered") {
+                    val done = AtelierLogic.effectiveCompletedQty(item.spec)
+                    pendingOrderPieces += (qty - done).coerceAtLeast(0)
+                }
+            }
+        }
+        uncutPieces to pendingOrderPieces
+    }
+    val uncutPieceCount = dockBadgeCounts.first
+    val pendingOrderPieceCount = dockBadgeCounts.second
     val effectiveWorkspace = when {
         isTailorUser -> AtelierWorkspace.KOT
         !AtelierLogic.canAccessWorkspace(activeStaff, state.workspace) -> AtelierWorkspace.BESPOKE
@@ -328,7 +430,10 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
     }
 
     val isDark = state.db.settings.darkMode
+    val appLang = normalizeAppLanguage(state.db.settings.appLanguage)
+    val isAr = isArabicLang(appLang)
 
+    CompositionLocalProvider(LocalAppLanguage provides appLang) {
     MyStyleTheme(darkTheme = isDark) {
         if (state.isLoading) {
             Box(
@@ -428,8 +533,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                         ) {
                                             Text(
                                                 text = when {
-                                                    isTailorUser -> "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
-                                                    canViewFinancials -> "${AtelierLogic.roleBadgeLabel(activeStaff?.role ?: "owner")} · ${state.db.settings.branchLabel}"
+                                                    isTailorUser -> if (isAr) "خياط: ${activeStaffName.substringBefore(" (")} · المعينة فقط" else "Tailor: ${activeStaffName.substringBefore(" (")} · Assigned Only"
+                                                    canViewFinancials -> "${AtelierI18n.roleLabel(activeStaff?.role ?: "owner", appLang)} · ${state.db.settings.branchLabel}"
                                                     else -> "${state.db.settings.branchLabel} · $activeStaffName"
                                                 },
                                                 style = MaterialTheme.typography.labelSmall,
@@ -459,7 +564,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                                     ) {
                                                         Icon(Icons.Default.Store, contentDescription = "Switch branch", tint = GoldLight, modifier = Modifier.size(11.dp))
                                                         Text(
-                                                            "${state.branches.size.coerceAtLeast(1)} Br",
+                                                            if (isAr) "${state.branches.size.coerceAtLeast(1)} فرع" else "${state.branches.size.coerceAtLeast(1)} Br",
                                                             fontSize = 9.5.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             color = GoldLight,
@@ -557,6 +662,32 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                         }
                                     }
                                     IconButton(
+                                        onClick = {
+                                            val nextLang = if (isAr) "en" else "ar"
+                                            vm.updateSettings { it.copy(appLanguage = nextLang) }
+                                        },
+                                        modifier = Modifier.testTag("header_lang_toggle_button")
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isAr) NavyObsidian else if (isDark) Color(0xFF1E293B) else Color.White,
+                                            border = BorderStroke(1.2.dp, if (isAr) BurnishedGold else MaterialTheme.colorScheme.outline)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.size(36.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = if (isAr) "EN" else "AR",
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    color = if (isAr) GoldLight else if (isDark) Color(0xFFE2E8F0) else NavyObsidian,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
+                                    }
+                                    IconButton(
                                         onClick = { vm.updateSettings { it.copy(darkMode = !it.darkMode) } },
                                         modifier = Modifier.testTag("toggle_theme_topbar_button")
                                     ) {
@@ -615,7 +746,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                                 )
                                                 Spacer(modifier = Modifier.width(5.dp))
                                                 Text(
-                                                    text = entry.label,
+                                                    text = AtelierI18n.tabLabel(entry.id, appLang),
                                                     fontSize = 12.sp,
                                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                                                     color = if (selected) Color.White else if (isDark) Color(0xFFE2E8F0) else Color(0xFF334155),
@@ -664,16 +795,29 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                         ) {
                                             Row(
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                Icon(
-                                                    Icons.Default.ContentCut,
-                                                    contentDescription = "My Jobs",
-                                                    tint = GoldLight,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        Icons.Default.ContentCut,
+                                                        contentDescription = "My Jobs",
+                                                        tint = GoldLight,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    if (uncutPieceCount > 0) {
+                                                        DockCountBadge(
+                                                            count = uncutPieceCount,
+                                                            ringColor = NavyObsidian,
+                                                            testTag = "dock_badge_tailor_kot",
+                                                            description = "$uncutPieceCount uncut pieces",
+                                                            modifier = Modifier
+                                                                .align(Alignment.TopEnd)
+                                                                .offset(x = 10.dp, y = (-7).dp)
+                                                        )
+                                                    }
+                                                }
                                                 Text(
-                                                    text = "My Jobs (KOT)",
+                                                    text = AtelierI18n.tabLabel("my_jobs_kot", appLang),
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = Color.White,
@@ -701,7 +845,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                                     modifier = Modifier.size(18.dp)
                                                 )
                                                 Text(
-                                                    text = "Switch User",
+                                                    text = AtelierI18n.tabLabel("switch_user", appLang),
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Medium,
                                                     color = if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
@@ -712,25 +856,56 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     } else {
                                         BOTTOM_DOCK_ENTRIES.forEach { entry ->
                                             val selected = effectiveWorkspace == entry.workspace
+                                            val badgeCount = when (entry.id) {
+                                                "orders" -> pendingOrderPieceCount
+                                                "kot" -> uncutPieceCount
+                                                else -> 0
+                                            }
+                                            val badgeDesc = if (entry.id == "orders") {
+                                                "$badgeCount pending pieces"
+                                            } else {
+                                                "$badgeCount uncut pieces"
+                                            }
+                                            val badgeRing = if (selected) {
+                                                NavyObsidian
+                                            } else if (isDark) {
+                                                Color(0xFF111B2E)
+                                            } else {
+                                                Color.White
+                                            }
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .clip(RoundedCornerShape(14.dp))
                                                     .background(if (selected) NavyObsidian else Color.Transparent)
                                                     .clickable { vm.navigate(entry.workspace) }
-                                                    .padding(vertical = 8.dp),
+                                                    .padding(vertical = 8.dp)
+                                                    .testTag("dock_tab_${entry.id}"),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                                    Icon(
-                                                        entry.icon,
-                                                        contentDescription = entry.label,
-                                                        tint = if (selected) GoldLight else if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
-                                                        modifier = Modifier.size(20.dp)
-                                                    )
+                                                    Box(contentAlignment = Alignment.Center) {
+                                                        Icon(
+                                                            entry.icon,
+                                                            contentDescription = entry.label,
+                                                            tint = if (selected) GoldLight else if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
+                                                            modifier = Modifier.size(20.dp)
+                                                        )
+                                                        if (badgeCount > 0) {
+                                                            DockCountBadge(
+                                                                count = badgeCount,
+                                                                ringColor = badgeRing,
+                                                                testTag = "dock_badge_${entry.id}",
+                                                                description = badgeDesc,
+                                                                modifier = Modifier
+                                                                    .align(Alignment.TopEnd)
+                                                                    .offset(x = 11.dp, y = (-6).dp)
+                                                            )
+                                                        }
+                                                    }
                                                     Spacer(modifier = Modifier.height(3.dp))
                                                     Text(
-                                                        text = entry.label,
+                                                        text = AtelierI18n.tabLabel(entry.id, appLang),
                                                         fontSize = 11.sp,
                                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                                         color = if (selected) Color.White else if (isDark) Color(0xFF94A3B8) else Color(0xFF334155),
@@ -759,24 +934,64 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                 NavigationRailItem(
                                     selected = true,
                                     onClick = { vm.navigate(AtelierWorkspace.KOT) },
-                                    icon = { Icon(Icons.Default.ContentCut, contentDescription = "My Jobs") },
-                                    label = { Text("My Jobs") }
+                                    icon = {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Default.ContentCut, contentDescription = "My Jobs")
+                                            if (uncutPieceCount > 0) {
+                                                DockCountBadge(
+                                                    count = uncutPieceCount,
+                                                    ringColor = MaterialTheme.colorScheme.surface,
+                                                    testTag = "rail_badge_tailor_kot",
+                                                    description = "$uncutPieceCount uncut pieces",
+                                                    modifier = Modifier
+                                                        .align(Alignment.TopEnd)
+                                                        .offset(x = 10.dp, y = (-6).dp)
+                                                )
+                                            }
+                                        }
+                                    },
+                                    label = { Text(AtelierI18n.tabLabel("my_jobs", appLang)) }
                                 )
                                 NavigationRailItem(
                                     selected = false,
                                     onClick = { vm.setLocked(true) },
                                     icon = { Icon(Icons.Default.Lock, contentDescription = "Switch User") },
-                                    label = { Text("Switch") }
+                                    label = { Text(AtelierI18n.tabLabel("switch", appLang)) }
                                 )
                             } else {
                                 val railEntries = if (canViewFinancials) ALL_DOCK_ENTRIES else BOTTOM_DOCK_ENTRIES
                                 railEntries.forEach { entry ->
                                     val selected = effectiveWorkspace == entry.workspace
+                                    val badgeCount = when (entry.id) {
+                                        "orders" -> pendingOrderPieceCount
+                                        "kot" -> uncutPieceCount
+                                        else -> 0
+                                    }
+                                    val badgeDesc = if (entry.id == "orders") {
+                                        "$badgeCount pending pieces"
+                                    } else {
+                                        "$badgeCount uncut pieces"
+                                    }
                                     NavigationRailItem(
                                         selected = selected,
                                         onClick = { vm.navigate(entry.workspace) },
-                                        icon = { Icon(entry.icon, contentDescription = entry.label) },
-                                        label = { Text(entry.label) }
+                                        icon = {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(entry.icon, contentDescription = entry.label)
+                                                if (badgeCount > 0) {
+                                                    DockCountBadge(
+                                                        count = badgeCount,
+                                                        ringColor = MaterialTheme.colorScheme.surface,
+                                                        testTag = "rail_badge_${entry.id}",
+                                                        description = badgeDesc,
+                                                        modifier = Modifier
+                                                            .align(Alignment.TopEnd)
+                                                            .offset(x = 10.dp, y = (-6).dp)
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        label = { Text(AtelierI18n.tabLabel(entry.id, appLang)) }
                                     )
                                 }
                             }
@@ -996,5 +1211,6 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                 )
             }
         }
+    }
     }
 }

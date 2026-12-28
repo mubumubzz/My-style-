@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.util.tr
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -152,14 +154,20 @@ fun KotScreen(
         item {
             Column {
                 Text(
-                    if (isTailorLocked) "My Assigned Jobs (${tickets.size})" else "Cutting & Master KOT (${tickets.size})",
+                    if (isTailorLocked) "${tr("My Assigned Jobs", "مهامي المعينة")} (${tickets.size})" else "${tr("Cutting & Master KOT", "أوامر القص والخياطة")} (${tickets.size})",
                     style = MaterialTheme.typography.displaySmall.copy(fontSize = 24.sp)
                 )
                 Text(
                     if (isTailorLocked) {
-                        "Private Tailor View · Only pieces assigned to ${lockedTailorName!!.substringBefore(" (")} are visible"
+                        tr(
+                            "Private Tailor View · Only pieces assigned to ${lockedTailorName!!.substringBefore(" (")} are visible",
+                            "عرض الخياط الخاص · القطع المعينة لـ ${lockedTailorName!!.substringBefore(" (")} فقط"
+                        )
                     } else {
-                        "Live workshop tickets showing Kandoora collar, placket, cuff, tarboosha & 12-point chart"
+                        tr(
+                            "Live workshop tickets showing Kandoora collar, placket, cuff, tarboosha & 12-point chart",
+                            "تذاكر الورشة المباشرة مع تفاصيل الياقة والجيب والطربوش والمقاسات"
+                        )
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isTailorLocked) GoldDark else MutedSlate

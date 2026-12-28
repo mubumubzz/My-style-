@@ -87,9 +87,12 @@
   body.dark .icon-btn.active{background:var(--navy);color:var(--gold-light);border-color:var(--gold)}
   .icon-btn.scan-btn{background:var(--navy);color:var(--gold-light);border-color:var(--gold)}
   .icon-btn.scan-btn:hover{filter:brightness(1.12)}
+  .icon-btn.lang-btn{font-size:11px;font-weight:800;letter-spacing:.3px;min-width:34px}
+  .icon-btn.lang-btn.ar-on{background:var(--navy);color:var(--gold-light);border-color:var(--gold)}
   @media(max-width:480px){
     .top-actions{gap:4px}
     .icon-btn{width:32px;height:32px;border-radius:9px}
+    .icon-btn.lang-btn{font-size:10px;min-width:30px}
     .brand-icon{width:34px;height:34px}
     .brand-title{font-size:13.5px}
   }
@@ -367,6 +370,7 @@
   }
   body.dark .dock{background:rgba(17,27,46,.95);border-color:#2D3B52}
   .dock button{
+    position:relative;
     flex:1; min-width:0; min-height:54px; border:none; background:transparent;
     border-radius:15px; padding:6px 4px; cursor:pointer;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
@@ -377,6 +381,17 @@
   .dock button.active svg{color:var(--gold-light)}
   body.dark .dock button.active{background:var(--gold);color:#0F172A}
   body.dark .dock button.active svg{color:#0F172A}
+  .dock-ico-wrap{position:relative;display:inline-flex;align-items:center;justify-content:center;line-height:0}
+  .dock-badge{
+    position:absolute;top:-6px;right:-11px;min-width:17px;height:17px;padding:0 4px;
+    border-radius:999px;background:#DC2626;color:#fff;font-size:10px;font-weight:800;
+    line-height:14px;display:inline-flex;align-items:center;justify-content:center;
+    border:1.5px solid #fff;box-shadow:0 2px 6px rgba(220,38,38,.35);
+    pointer-events:none;font-variant-numeric:tabular-nums;
+  }
+  .dock button.active .dock-badge{border-color:#0F172A;box-shadow:0 2px 6px rgba(220,38,38,.45)}
+  body.dark .dock-badge{border-color:#111B2E;box-shadow:0 2px 6px rgba(220,38,38,.45)}
+  body.dark .dock button.active .dock-badge{border-color:var(--gold);box-shadow:0 2px 6px rgba(220,38,38,.45)}
 
   /* Sketch Pads */
   .sketch-wrap{border:1px solid #D9D1C0;border-radius:12px;background:#FFFEFB;overflow:hidden;position:relative}
@@ -669,14 +684,20 @@
     { value:'None (بدون)', label:'None', ar:'بدون' }
   ];
   var KOT_OPENINGS = [
-    { value:'Sada', label:'SADA', sub:'സാദ' },
-    { value:'Press Button (طقطق)', label:'PRESS', sub:'പ്രസ്' },
-    { value:'Chain / Zip (سحاب)', label:'CHAIN', sub:'ചെയിൻ' }
+    { value:'Sada', label:'SADA', sub:'سادة' },
+    { value:'Press Button (طقطق)', label:'PRESS', sub:'طقطق' },
+    { value:'Chain / Zip (سحاب)', label:'CHAIN', sub:'سحاب' }
   ];
   var KOT_TARBOOSHAS = [
     { value:'TH SADA (Tarboosha Sada / Tabootha)', label:'TH SADA', sub:'Tabooth' },
     { value:'TH SP (Tarboosha Mutarak)', label:'TH SP', sub:'Muthar' },
     { value:'None (Clean Placket)', label:'None', sub:'No TH' }
+  ];
+  var MOBILE_POCKETS = [
+    { value:'2 Side (جهتين)', label:'2 Side', ar:'جهتين' },
+    { value:'1 Side - Right (يمين)', label:'Right', ar:'يمين' },
+    { value:'1 Side - Left (يسار)', label:'Left', ar:'يسار' },
+    { value:'None (بدون)', label:'None', ar:'بدون' }
   ];
   var SWATCHES = [
     { name:'Pure White', hex:'#FFFFFF' }, { name:'Warm Cream', hex:'#EFE6D2' },
@@ -795,7 +816,7 @@
         trn:'100365353000003', phone:'050 449 4169',
         address:'New Al Falah Village 2 B Block, Near Starbucks, Shop No. V2 G7, Abu Dhabi - U.A.E',
         orderBillPrefix:'K-', nextOrderNumber:1005, posBillPrefix:'POS-', nextRetailBillNumber:503, vatRate:0.05, currency:'AED',
-        darkMode:false, pinLockEnabled:false, reminderIntervalDays:7, logoBase64:'',
+        darkMode:false, pinLockEnabled:false, reminderIntervalDays:7, logoBase64:'', appLanguage:'en',
         hiddenCollarModels:[], customCollarModels:[], renamedCollarLabels:{},
         hiddenPlacketModels:[], customPlacketModels:[], renamedPlacketLabels:{},
         tailorPricing:{ arabicOver48:22, arabicUnder48:16, kuwaitiOver48:18, kuwaitiUnder48:14, bathExtra:4, outStitchExtra:3, handCuffExtra:4 },
@@ -877,7 +898,7 @@
         posBillPrefix: String(posBillPrefix||'POS-').replace(/\s+/g,'') || 'POS-',
         nextRetailBillNumber: Math.max(1, parseInt(posStartNumber, 10) || 1),
         vatRate:0.05, currency:'AED',
-        darkMode:false, pinLockEnabled:false, reminderIntervalDays:7, logoBase64:'',
+        darkMode:false, pinLockEnabled:false, reminderIntervalDays:7, logoBase64:'', appLanguage:'en',
         hiddenCollarModels:[], customCollarModels:[], renamedCollarLabels:{},
         hiddenPlacketModels:[], customPlacketModels:[], renamedPlacketLabels:{},
         tailorPricing:{ arabicOver48:22, arabicUnder48:16, kuwaitiOver48:18, kuwaitiUnder48:14, bathExtra:4, outStitchExtra:3, handCuffExtra:4 },
@@ -923,6 +944,9 @@
     if (!Number.isFinite(Number(m.settings.nextRetailBillNumber)) || Number(m.settings.nextRetailBillNumber) < 1) m.settings.nextRetailBillNumber = 1;
     if (!Array.isArray(m.settings.cloudBranches)) m.settings.cloudBranches = [];
     if (!Array.isArray(m.settings.deletedBranchIds)) m.settings.deletedBranchIds = [];
+    if (!Array.isArray(m.settings.deletedOrderIds)) m.settings.deletedOrderIds = [];
+    if (!Array.isArray(m.settings.deletedProductIds)) m.settings.deletedProductIds = [];
+    m.settings.appLanguage = (String(m.settings.appLanguage||'en').toLowerCase() === 'ar') ? 'ar' : 'en';
     if (Array.isArray(m.products)) {
       m.products.forEach(function(p){
         if (!p) return;
@@ -1629,6 +1653,7 @@
       placketType: sp.placketType || 'Saada (سادة)',
       emiratiButtonType: sp.emiratiButtonType || 'Saada Button (زر سادة)',
       tarbooshaType: sp.tarbooshaType || 'None (Clean Placket)',
+      mobilePocket: sp.mobilePocket || '1 Side - Right (يمين)',
       chestPocketModel: supportsChestPocket(st) ? (sp.chestPocketModel || '') : 'None (Clean Chest)',
       fabric: sp.fabric || FABRICS[0],
       fabricColorName: sp.fabricColorName || 'Pure White',
@@ -1737,8 +1762,8 @@
   function kotTarbooshaCode(sp){
     var t = String((sp.tarbooshaType||'')+' '+(sp.tarbooshaNote||'')).toLowerCase();
     if (!t.trim() || t.indexOf('none')!==-1 || t.indexOf('clean')!==-1 || t.indexOf('بدون')!==-1) return '';
-    if (t.indexOf('th sp')!==-1 || t.indexOf('mutar')!==-1 || t.indexOf('muthar')!==-1 || t.indexOf('special')!==-1 || t.indexOf('long')!==-1 || t.indexOf('മുത്തറ')!==-1 || t.indexOf('مطرح')!==-1) return 'TH SP';
-    if (t.indexOf('th sada')!==-1 || t.indexOf('tabooth')!==-1 || t.indexOf('thabooth')!==-1 || t.indexOf('sada')!==-1 || t.indexOf('short')!==-1 || t.indexOf('സാദ')!==-1 || t.indexOf('താബൂത്ത')!==-1 || t.indexOf('سادة')!==-1) return 'TH SADA';
+    if (t.indexOf('th sp')!==-1 || t.indexOf('mutar')!==-1 || t.indexOf('muthar')!==-1 || t.indexOf('special')!==-1 || t.indexOf('long')!==-1 || t.indexOf('مطرح')!==-1) return 'TH SP';
+    if (t.indexOf('th sada')!==-1 || t.indexOf('tabooth')!==-1 || t.indexOf('thabooth')!==-1 || t.indexOf('sada')!==-1 || t.indexOf('short')!==-1 || t.indexOf('سادة')!==-1) return 'TH SADA';
     return '';
   }
   function buildKotBreadcrumb(sp){
@@ -1867,7 +1892,10 @@
     if (!skipSync && !suppressAutoSync && db.settings.autoWebhookBackup && (db.settings.webhookUrl||'').trim()) {
       clearTimeout(autoSyncTimer);
       var targetBr = activeBranchId;
-      autoSyncTimer = setTimeout(function(){ if (activeBranchId === targetBr) pushWebhook('full_sync', db.orders, true); }, 4000);
+      autoSyncTimer = setTimeout(function(){
+        autoSyncTimer = null;
+        if (activeBranchId === targetBr) pushWebhook('full_sync', db.orders, true);
+      }, 1000);
     }
   }
 
@@ -1943,6 +1971,164 @@
     });
   }
 
+  function orderProgressScore(o){
+    if (!o) return 0;
+    var st = String(o.status||'');
+    var sScore = (st==='Cancelled'||st==='Refunded') ? 6000 : (st==='Delivered' ? 5000 : (st==='Ready for Dispatch' ? 4000 : (st==='In Stitching' ? 3000 : (st==='Cutting Done' ? 2000 : 1000))));
+    var completed = (o.items||[]).reduce(function(acc, it){ return acc + (Number(it && it.spec && it.spec.completedQty)||0); }, 0);
+    var pay = Math.round((Number(o.balancePaid)||0)*100) + Math.round((Number(o.advancePaid)||0)*100);
+    return sScore * 1000000 + completed * 10000 + pay;
+  }
+
+  function mergeBranchDatabases(local, cloud, cid, brLabel, branchUrl, cloudUpdatedAt, fallbackItems, replaceWithCloud){
+    if (replaceWithCloud) {
+      var factoryR = cid==='main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(cid, brLabel||cid, (cloud.settings&&cloud.settings.name)||cid, (cloud.settings&&cloud.settings.address)||'', (cloud.settings&&cloud.settings.phone)||'', (cloud.settings&&cloud.settings.trn)||'', branchUrl); };
+      var normR = normalizeLoadedDb(cloud, factoryR, cid, brLabel||cid);
+      normR.settings.webhookUrl = branchUrl;
+      if (local && local.settings) {
+        normR.settings.darkMode = !!local.settings.darkMode;
+        normR.settings.appLanguage = local.settings.appLanguage || normR.settings.appLanguage || 'en';
+      }
+      normR.settings.lastWebhookSyncIso = cloudUpdatedAt || new Date().toISOString();
+      return { merged: normR, changedLocally: true, needsPushBack: false };
+    }
+    var cloudMs = parseIsoMsSafe(cloudUpdatedAt);
+    var localSyncMs = parseIsoMsSafe(local && local.settings && local.settings.lastWebhookSyncIso);
+    var preferCloudOnTie = cloudMs > 0 && cloudMs >= localSyncMs;
+    var ls = (local && local.settings) || {};
+    var cs = (cloud && cloud.settings) || {};
+    var delOrderMap = {}, delProdMap = {}, delBrMap = {};
+    (ls.deletedOrderIds||[]).concat(cs.deletedOrderIds||[]).forEach(function(id){ if(id) delOrderMap[String(id)] = true; });
+    (ls.deletedProductIds||[]).concat(cs.deletedProductIds||[]).forEach(function(id){ if(id) delProdMap[String(id)] = true; });
+    (ls.deletedBranchIds||[]).concat(cs.deletedBranchIds||[]).forEach(function(id){ var c=cleanBranchId(id); if(c && c!=='main') delBrMap[c] = true; });
+
+    var changedLocally = false, needsPushBack = false;
+    function prodKey(p){ return String((p&&p.id)||('sku:'+String((p&&p.sku)||'').toLowerCase())); }
+    var lpMap = {}, cpMap = {}, allProdKeys = [], seenPK = {};
+    (local.products||[]).forEach(function(p){ if(!p) return; if(delProdMap[p.id]){ changedLocally=true; needsPushBack=true; return; } var k=prodKey(p); lpMap[k]=p; if(!seenPK[k]){seenPK[k]=1; allProdKeys.push(k);} });
+    (cloud.products||[]).forEach(function(p){ if(!p) return; if(delProdMap[p.id]){ needsPushBack=true; return; } var k=prodKey(p); cpMap[k]=p; if(!seenPK[k]){seenPK[k]=1; allProdKeys.unshift(k);} });
+    var mergedProds = [], seenSkus = {};
+    allProdKeys.forEach(function(k){
+      var lp = lpMap[k], cp = cpMap[k], winner = null;
+      if (!lp && cp) { winner = cp; changedLocally = true; }
+      else if (lp && !cp) {
+        var skuLow = String(lp.sku||'').trim().toLowerCase();
+        var isSheetDup = skuLow && String(lp.id||'').indexOf('sheet_')===0 && (cloud.products||[]).some(function(x){ return x && !delProdMap[x.id] && String(x.sku||'').trim().toLowerCase()===skuLow; });
+        if (isSheetDup) { changedLocally = true; return; }
+        winner = lp; needsPushBack = true;
+      } else if (lp && cp) {
+        var lm = parseIsoMsSafe(lp.updatedAtIso), cm = parseIsoMsSafe(cp.updatedAtIso);
+        var pickCloud = cm > lm ? true : (lm > cm ? false : preferCloudOnTie);
+        var base = Object.assign({}, pickCloud ? cp : lp);
+        var other = pickCloud ? lp : cp;
+        if (!base.imageBase64 && other.imageBase64) base.imageBase64 = other.imageBase64;
+        winner = base;
+        if (JSON.stringify(winner) !== JSON.stringify(lp)) changedLocally = true;
+        if (JSON.stringify(winner) !== JSON.stringify(cp)) needsPushBack = true;
+      }
+      if (winner) {
+        mergedProds.push(winner);
+        if (winner.sku) seenSkus[String(winner.sku).trim().toLowerCase()] = true;
+      }
+    });
+    if (Array.isArray(fallbackItems)) {
+      fallbackItems.forEach(function(it, idx){
+        if (!it || !it.name) return;
+        var sku = String(it.sku || ('SKU-'+(idx+1))).trim();
+        var fid = 'sheet_'+cid+'_'+sku;
+        var skuLow = sku.toLowerCase();
+        if (delProdMap[fid] || (skuLow && seenSkus[skuLow])) return;
+        if (mergedProds.some(function(x){ return x.id === fid; })) return;
+        mergedProds.push({ id:fid, name:it.name, sku:sku, barcode:it.barcode||sku, categoryId:'cat_retail', kind:it.kind||'retail', style:it.style||'', fabric:it.fabric||'', costPrice:Number(it.costPrice)||0, price:Number(it.price)||0, stock:Number(it.stock)||0, description:it.description||'', imageBase64:'', updatedAtIso:'' });
+        if (skuLow) seenSkus[skuLow] = true;
+        changedLocally = true; needsPushBack = true;
+      });
+    }
+
+    var loMap = {}, coMap = {}, allOKeys = [], seenOK = {};
+    (local.orders||[]).forEach(function(o){ if(!o) return; if(delOrderMap[o.id]){ changedLocally=true; needsPushBack=true; return; } loMap[o.id]=o; if(!seenOK[o.id]){seenOK[o.id]=1; allOKeys.push(o.id);} });
+    (cloud.orders||[]).forEach(function(o){ if(!o) return; if(delOrderMap[o.id]){ needsPushBack=true; return; } coMap[o.id]=o; if(!seenOK[o.id]){seenOK[o.id]=1; allOKeys.unshift(o.id);} });
+    var mergedOrders = [];
+    allOKeys.forEach(function(oid){
+      var lo = loMap[oid], co = coMap[oid];
+      if (!lo && co) { mergedOrders.push(co); changedLocally = true; }
+      else if (lo && !co) { mergedOrders.push(lo); needsPushBack = true; }
+      else if (lo && co) {
+        var lm = parseIsoMsSafe(lo.updatedAtIso), cm = parseIsoMsSafe(co.updatedAtIso);
+        var pickCloud;
+        if (cm > lm) pickCloud = true;
+        else if (lm > cm) pickCloud = false;
+        else {
+          var lsc = orderProgressScore(lo), csc = orderProgressScore(co);
+          pickCloud = csc !== lsc ? (csc > lsc) : preferCloudOnTie;
+        }
+        var w = pickCloud ? co : lo;
+        if (JSON.stringify(w) !== JSON.stringify(lo)) changedLocally = true;
+        if (JSON.stringify(w) !== JSON.stringify(co)) needsPushBack = true;
+        mergedOrders.push(w);
+      }
+    });
+    mergedOrders.sort(function(a,b){ return parseIsoMsSafe(b.createdAtIso) - parseIsoMsSafe(a.createdAtIso); });
+
+    function mergeById(localArr, cloudArr){
+      var lm = {}, cm = {}, keys = [], seen = {};
+      (localArr||[]).forEach(function(x){ if(!x||!x.id) return; lm[x.id]=x; if(!seen[x.id]){seen[x.id]=1; keys.push(x.id);} });
+      (cloudArr||[]).forEach(function(x){ if(!x||!x.id) return; cm[x.id]=x; if(!seen[x.id]){seen[x.id]=1; keys.unshift(x.id);} });
+      var out = [];
+      keys.forEach(function(k){
+        var lv = lm[k], cv = cm[k];
+        if (!lv && cv) { out.push(cv); changedLocally = true; }
+        else if (lv && !cv) { out.push(lv); needsPushBack = true; }
+        else if (lv && cv) {
+          var w = preferCloudOnTie ? cv : lv;
+          if (JSON.stringify(w) !== JSON.stringify(lv)) changedLocally = true;
+          if (JSON.stringify(w) !== JSON.stringify(cv)) needsPushBack = true;
+          out.push(w);
+        }
+      });
+      return out;
+    }
+
+    var mergedBase = Object.assign({}, preferCloudOnTie ? cloud : local);
+    var winS = Object.assign({}, preferCloudOnTie ? cs : ls);
+    var otherS = preferCloudOnTie ? ls : cs;
+    winS.branchId = cid;
+    winS.branchLabel = brLabel || winS.branchLabel || cid;
+    winS.webhookUrl = branchUrl || winS.webhookUrl;
+    winS.darkMode = !!ls.darkMode;
+    winS.appLanguage = ls.appLanguage || winS.appLanguage || 'en';
+    if (!winS.logoBase64 && otherS.logoBase64) winS.logoBase64 = otherS.logoBase64;
+    winS.nextOrderNumber = Math.max(Number(ls.nextOrderNumber)||1, Number(cs.nextOrderNumber)||1);
+    winS.nextRetailBillNumber = Math.max(Number(ls.nextRetailBillNumber)||1, Number(cs.nextRetailBillNumber)||1);
+    winS.deletedOrderIds = Object.keys(delOrderMap);
+    winS.deletedProductIds = Object.keys(delProdMap);
+    winS.deletedBranchIds = Object.keys(delBrMap);
+    if (winS.nextOrderNumber !== (Number(ls.nextOrderNumber)||1) || winS.nextRetailBillNumber !== (Number(ls.nextRetailBillNumber)||1)) changedLocally = true;
+    if (winS.nextOrderNumber !== (Number(cs.nextOrderNumber)||1) || winS.nextRetailBillNumber !== (Number(cs.nextRetailBillNumber)||1) || winS.deletedOrderIds.length > (cs.deletedOrderIds||[]).length || winS.deletedProductIds.length > (cs.deletedProductIds||[]).length) needsPushBack = true;
+    winS.lastWebhookSyncIso = (preferCloudOnTie && cloudUpdatedAt) ? cloudUpdatedAt : (ls.lastWebhookSyncIso || cloudUpdatedAt || new Date().toISOString());
+
+    mergedBase.settings = winS;
+    mergedBase.products = mergedProds;
+    mergedBase.orders = mergedOrders;
+    mergedBase.retailSales = mergeById(local.retailSales, cloud.retailSales);
+    mergedBase.expenses = mergeById(local.expenses, cloud.expenses);
+    mergedBase.callLogs = mergeById(local.callLogs, cloud.callLogs);
+    mergedBase.cashSessions = mergeById(local.cashSessions, cloud.cashSessions);
+    mergedBase.categories = mergeById(local.categories, cloud.categories);
+    mergedBase.staff = mergeById(local.staff, cloud.staff);
+    mergedBase.tailors = mergeById(local.tailors, cloud.tailors);
+    var factoryM = cid==='main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(cid, brLabel||cid, winS.name||cid, winS.address||'', winS.phone||'', winS.trn||'', branchUrl); };
+    var normalized = normalizeLoadedDb(mergedBase, factoryM, cid, brLabel||cid);
+    return { merged: normalized, changedLocally: changedLocally, needsPushBack: needsPushBack };
+  }
+
+  function isUserEditingForm(){
+    var ae = document.activeElement;
+    if (!ae) return false;
+    var tag = String(ae.tagName||'').toUpperCase();
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+  }
+
   window.pullFromSheet = function(){
     var el = document.getElementById('wUrl');
     if (el) db.settings.webhookUrl = el.value.trim();
@@ -1954,20 +2140,39 @@
     syncState = 'busy'; renderHeader();
     toast('Pulling ['+brLbl+'] data from Google Sheet...');
     fetch(getUrl, { method:'GET' }).then(function(r){ return r.json(); }).then(function(res){
-      if (!res || !res.ok || !res.hasState || !res.dbJson) {
+      if (!res || !res.ok) {
+        syncState = 'err';
+        db.settings.lastWebhookStatus = 'No backup found yet for ['+brLbl+']. Push Full Sync first & redeploy Apps Script.';
+        save(true); render(); toast(db.settings.lastWebhookStatus); return;
+      }
+      if (!res.hasState || !res.dbJson) {
+        if (Array.isArray(res.itemRows) && res.itemRows.length) {
+          var existingSkus = {}; (db.products||[]).forEach(function(p){ if(p&&p.sku) existingSkus[String(p.sku).trim().toLowerCase()]=true; });
+          var extra = 0;
+          res.itemRows.forEach(function(it, idx){
+            var sku = String(it.sku||('SKU-'+(idx+1))).trim();
+            if (!it.name || existingSkus[sku.toLowerCase()]) return;
+            db.products.push({ id:'sheet_'+brId+'_'+sku, name:it.name, sku:sku, barcode:it.barcode||sku, categoryId:'cat_retail', kind:it.kind||'retail', style:it.style||'', fabric:it.fabric||'', costPrice:Number(it.costPrice)||0, price:Number(it.price)||0, stock:Number(it.stock)||0, description:it.description||'', imageBase64:'', updatedAtIso:'' });
+            existingSkus[sku.toLowerCase()] = true; extra++;
+          });
+          syncState = 'ok';
+          db.settings.lastWebhookSyncIso = new Date().toISOString();
+          db.settings.lastWebhookStatus = 'Merged '+extra+' item(s) from Google Sheet.';
+          save(extra === 0); render(); toast(db.settings.lastWebhookStatus); return;
+        }
         syncState = 'err';
         db.settings.lastWebhookStatus = 'No backup found yet for ['+brLbl+']. Push Full Sync first & redeploy Apps Script.';
         save(true); render(); toast(db.settings.lastWebhookStatus); return;
       }
       var parsed = JSON.parse(res.dbJson);
       suppressAutoSync = true;
-      var factory = brId === 'main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(brId, brLbl, db.settings.name, db.settings.address, db.settings.phone, db.settings.trn, url); };
-      var next = normalizeLoadedDb(parsed, factory, brId, brLbl);
-      next.settings.webhookUrl = url;
-      next.settings.lastWebhookSyncIso = new Date().toISOString();
-      next.settings.lastWebhookStatus = 'Pulled ['+brLbl+'] from Sheet at ' + new Date().toLocaleTimeString();
-      db = next; save(true);
+      var mRes = mergeBranchDatabases(db, parsed, brId, brLbl, url, res.updatedAt, res.itemRows, false);
+      mRes.merged.settings.webhookUrl = url;
+      mRes.merged.settings.lastWebhookSyncIso = new Date().toISOString();
+      mRes.merged.settings.lastWebhookStatus = 'Synced ['+brLbl+'] from Sheet at ' + new Date().toLocaleTimeString();
+      db = mRes.merged; save(true);
       suppressAutoSync = false; syncState = 'ok';
+      if (mRes.needsPushBack) pushWebhook('full_sync', db.orders, true);
       toast('Synced ['+brLbl+'] from Google Sheet!'); render();
     }).catch(function(e){
       syncState = 'err';
@@ -2419,39 +2624,65 @@
     scan: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/></svg>'
   };
   var BOTTOM_TABS = [
-    { id:'bespoke', label:'Bespoke' }, { id:'clients', label:'Clients' },
-    { id:'pos', label:'POS' }, { id:'orders', label:'Orders' }, { id:'kot', label:'KOT' }
+    { id:'bespoke', label:'Bespoke', ar:'تفصيل' }, { id:'clients', label:'Clients', ar:'العملاء' },
+    { id:'pos', label:'POS', ar:'نقطة البيع' }, { id:'orders', label:'Orders', ar:'الطلبات' }, { id:'kot', label:'KOT', ar:'أمر الخياطة' }
   ];
+
+  function currentAppLang(){ return (db && db.settings && String(db.settings.appLanguage||'en').toLowerCase()==='ar') ? 'ar' : 'en'; }
+  function isArLang(){ return currentAppLang() === 'ar'; }
+  function tr(en, ar){ return isArLang() ? ar : en; }
+  function roleBadgeLabelLocalized(role){
+    var r = String(role||'').toLowerCase();
+    if (!isArLang()) return roleBadgeLabel(role);
+    if (r==='owner') return 'المالك';
+    if (r==='manager') return 'المدير';
+    if (r==='tailor') return 'خياط';
+    return 'موظف';
+  }
+  window.setAppLanguage = function(lang){
+    db.settings.appLanguage = (String(lang||'en').toLowerCase()==='ar') ? 'ar' : 'en';
+    save();
+    applyTheme();
+    render();
+  };
+  window.toggleAppLanguage = function(){
+    window.setAppLanguage(isArLang() ? 'en' : 'ar');
+  };
 
   function isOwnerUser(){ var u = activeUser(); return u && String(u.role||'').toLowerCase() === 'owner'; }
 
   function renderHeader(){
     var u = activeUser();
+    var ar = isArLang();
     document.getElementById('hdrLogoBox').innerHTML = logoMarkup(30);
     document.getElementById('hdrShop').textContent = db.settings.name || 'MY STYLE Gents Garments';
     var dot = syncState==='busy'?'<span class="sync-dot sync-busy"></span>':(syncState==='err'?'<span class="sync-dot sync-err"></span>':(syncState==='ok'?'<span class="sync-dot sync-ok"></span>':''));
     var brLbl = db.settings.branchLabel || 'Main Branch';
-    var brBtn = isOwnerUser() ? '<button type="button" class="br-pill" onclick="event.stopPropagation();openBranchManagerModal(\'list\')" title="Switch or manage branches">'+branches.length+' Br ▾</button>' : '';
-    document.getElementById('hdrRole').innerHTML = dot + esc(isTailorUser() ? ('Tailor: '+shortTailor(u.name)+' · '+brLbl) : (roleBadgeLabel(u.role)+' · '+brLbl)) + brBtn;
-    var acts = '<button class="icon-btn scan-btn" title="Scan QR Code / Barcode" aria-label="Scan QR Code" onclick="openBarcodeScanner(\'auto\')">'+ICONS.scan+'</button>';
+    var brBtn = isOwnerUser() ? '<button type="button" class="br-pill" onclick="event.stopPropagation();openBranchManagerModal(\'list\')" title="'+tr('Switch or manage branches','تبديل أو إدارة الفروع')+'">'+(ar?(branches.length+' فرع ▾'):(branches.length+' Br ▾'))+'</button>' : '';
+    document.getElementById('hdrRole').innerHTML = dot + esc(isTailorUser() ? ((ar?'خياط: ':'Tailor: ')+shortTailor(u.name)+' · '+brLbl) : (roleBadgeLabelLocalized(u.role)+' · '+brLbl)) + brBtn;
+    var acts = '<button class="icon-btn scan-btn" title="'+tr('Scan QR Code / Barcode','مسح الباركود أو QR')+'" aria-label="Scan QR Code" onclick="openBarcodeScanner(\'auto\')">'+ICONS.scan+'</button>';
     if (isOwnerOrManager()) {
-      acts += '<button class="icon-btn '+(activeTab==='sheets'?'active':'')+'" title="Sheets & Sync" onclick="goTab(\'sheets\')">'+ICONS.sheets+'</button>';
-      acts += '<button class="icon-btn '+(activeTab==='dashboard'?'active':'')+'" title="Dashboard" onclick="goTab(\'dashboard\')">'+ICONS.dashboard+'</button>';
-      acts += '<button class="icon-btn '+(activeTab==='settings'?'active':'')+'" title="Settings" onclick="goTab(\'settings\')">'+ICONS.settings+'</button>';
+      acts += '<button class="icon-btn '+(activeTab==='sheets'?'active':'')+'" title="'+tr('Sheets & Sync','الشيتات والمزامنة')+'" onclick="goTab(\'sheets\')">'+ICONS.sheets+'</button>';
+      acts += '<button class="icon-btn '+(activeTab==='dashboard'?'active':'')+'" title="'+tr('Dashboard','التقارير')+'" onclick="goTab(\'dashboard\')">'+ICONS.dashboard+'</button>';
+      acts += '<button class="icon-btn '+(activeTab==='settings'?'active':'')+'" title="'+tr('Settings','الإعدادات')+'" onclick="goTab(\'settings\')">'+ICONS.settings+'</button>';
     }
-    acts += '<button class="icon-btn" title="Switch User" onclick="lockScreen()">'+ICONS.lock+'</button>';
+    acts += '<button class="icon-btn" title="'+tr('Switch User','تبديل المستخدم')+'" onclick="lockScreen()">'+ICONS.lock+'</button>';
+    acts += '<button class="icon-btn lang-btn'+(ar?' ar-on':'')+'" id="langToggleBtn" title="'+tr('Switch to Arabic','التبديل إلى الإنجليزية')+'" onclick="toggleAppLanguage()">'+(ar?'EN':'AR')+'</button>';
     var themeIcon = db.settings.darkMode
       ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/></svg>'
       : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
-    acts += '<button class="icon-btn" title="Toggle Theme" onclick="toggleDark()">'+themeIcon+'</button>';
+    acts += '<button class="icon-btn" title="'+tr('Toggle Theme','تبديل المظهر')+'" onclick="toggleDark()">'+themeIcon+'</button>';
     document.getElementById('hdrActions').innerHTML = acts;
   }
 
-  function applyTheme(){ document.body.classList.toggle('dark', !!db.settings.darkMode); }
+  function applyTheme(){
+    document.body.classList.toggle('dark', !!db.settings.darkMode);
+    if (document.documentElement) document.documentElement.lang = currentAppLang();
+  }
   window.toggleDark = function(){ db.settings.darkMode = !db.settings.darkMode; save(); applyTheme(); renderHeader(); };
   window.goTab = function(t){
     if (isTailorUser() && t!=='kot') return;
-    if ((t==='sheets'||t==='dashboard'||t==='settings') && !isOwnerOrManager()) { toast('Owner or Shop Manager access required.'); return; }
+    if ((t==='sheets'||t==='dashboard'||t==='settings') && !isOwnerOrManager()) { toast(tr('Owner or Shop Manager access required.','يتطلب صلاحية المالك أو المدير.')); return; }
     activeTab = t; render(); window.scrollTo(0, 0);
   };
   window.closeModal = function(){
@@ -3282,22 +3513,22 @@
       : '';
 
     return '<div class="page-head">'+
-      '<div><div class="row" style="gap:8px;align-items:baseline"><h1 class="page-title">Bespoke</h1><span class="inv-tag">'+esc(nextNo)+'</span></div>'+
-      '<div class="page-sub">12-point chart · Arabic ↔ Kuwaiti auto cut · Fair &lt;48&quot; split</div></div>'+
-      '<button type="button" class="btn btn-sm '+(draft.isUrgent?'btn-red':'')+'" onclick="draft.isUrgent=!draft.isUrgent;render()">'+(draft.isUrgent?'★ URGENT':'☆ Urgent')+'</button></div>'+
+      '<div><div class="row" style="gap:8px;align-items:baseline"><h1 class="page-title">'+tr('Bespoke','تفصيل جديد')+'</h1><span class="inv-tag">'+esc(nextNo)+'</span></div>'+
+      '<div class="page-sub">'+tr('12-point chart · Arabic ↔ Kuwaiti auto cut · Fair &lt;48&quot; split','جدول 12 مقاس · تحويل عربي ↔ كويتي تلقائي')+'</div></div>'+
+      '<button type="button" class="btn btn-sm '+(draft.isUrgent?'btn-red':'')+'" onclick="draft.isUrgent=!draft.isUrgent;render()">'+(draft.isUrgent?tr('★ URGENT','★ مستعجل'):tr('☆ Urgent','☆ مستعجل'))+'</button></div>'+
 
       '<div class="card stack">'+
         '<div class="row" style="gap:6px">'+
-          '<button type="button" class="btn btn-sm" onclick="copyLastSizes()">Copy Last Sizes</button>'+
-          '<button type="button" class="btn btn-sm" onclick="draft=newDraft();render()">New Blank</button>'+
+          '<button type="button" class="btn btn-sm" onclick="copyLastSizes()">'+tr('Copy Last Sizes','نسخ آخر مقاس')+'</button>'+
+          '<button type="button" class="btn btn-sm" onclick="draft=newDraft();render()">'+tr('New Blank','طلب فارغ')+'</button>'+
         '</div>'+
         '<div class="scan-row">'+
-          '<select class="field" onchange="if(this.value)pickClientKey(this.value)"><option value="">Load saved client...</option>'+clientOpts+'</select>'+
-          '<button type="button" class="btn btn-navy" onclick="openBarcodeScanner(\'bespoke\')" title="Scan Client QR / Old Bill">'+ICONS.scan+'<span>Scan</span></button>'+
+          '<select class="field" onchange="if(this.value)pickClientKey(this.value)"><option value="">'+tr('Load saved client...','اختر عميل محفوظ...')+'</option>'+clientOpts+'</select>'+
+          '<button type="button" class="btn btn-navy" onclick="openBarcodeScanner(\'bespoke\')" title="Scan Client QR / Old Bill">'+ICONS.scan+'<span>'+tr('Scan','مسح')+'</span></button>'+
         '</div>'+
         '<div class="grid2">'+
-          '<div><div class="lbl">Customer Name *</div><input class="field" placeholder="Full Name" value="'+esc(draft.customerName)+'" oninput="draft.customerName=this.value"></div>'+
-          '<div><div class="lbl">Mobile / WhatsApp *</div><input class="field" type="tel" placeholder="050 123 4567" value="'+esc(draft.customerPhone)+'" oninput="draft.customerPhone=this.value"></div>'+
+          '<div><div class="lbl">'+tr('Customer Name *','اسم العميل *')+'</div><input class="field" placeholder="'+tr('Full Name','الاسم الكامل')+'" value="'+esc(draft.customerName)+'" oninput="draft.customerName=this.value"></div>'+
+          '<div><div class="lbl">'+tr('Mobile / WhatsApp *','رقم الهاتف / واتساب *')+'</div><input class="field" type="tel" placeholder="050 123 4567" value="'+esc(draft.customerPhone)+'" oninput="draft.customerPhone=this.value"></div>'+
         '</div>'+
         (function(){
           var sched = computeDeliverySchedule(t.qty);
@@ -3360,6 +3591,10 @@
               '<div><div class="lbl" style="margin-bottom:4px">Opening / Button (Default: Saada)</div><div class="row" style="gap:4px">'+KOT_OPENINGS.map(function(op, idx){
                 var active = (idx===0 && kotOpeningCode(draft)==='SADA') || (idx===1 && kotOpeningCode(draft)==='PRESS') || (idx===2 && kotOpeningCode(draft)==='CHAIN');
                 return '<button type="button" class="pill '+(active?'active':'')+'" style="flex:1;justify-content:center;padding:5px 4px;font-size:10.5px" onclick="pickKotOpening('+idx+')">'+esc(op.label)+'</button>';
+              }).join('')+'</div></div>'+
+              '<div><div class="lbl" style="margin-bottom:4px">'+tr('Mobile Pocket · جيب جوال','جيب جوال · Mobile Pocket')+'</div><div class="row" style="gap:4px">'+MOBILE_POCKETS.map(function(mp, idx){
+                var active = (draft.mobilePocket || '1 Side - Right (يمين)') === mp.value;
+                return '<button type="button" class="pill '+(active?'active':'')+'" data-mp="'+idx+'" style="flex:1;justify-content:center;padding:6px 4px;font-size:10.5px" onclick="pickMobilePocket('+idx+')">'+esc(isArLang()?mp.ar:mp.label)+'</button>';
               }).join('')+'</div></div>'+
             '</div></div>'+
           '<div class="grid2">'+
@@ -3510,6 +3745,11 @@
     draft.tarbooshaType = th.value;
     render();
   };
+  window.pickMobilePocket = function(i){
+    var mp = MOBILE_POCKETS[i]; if (!mp) return;
+    draft.mobilePocket = mp.value;
+    render();
+  };
   window.pickPocketIdx = function(i, closeGrid){
     var pm = CHEST_POCKET_MODELS[i];
     if (!pm) return;
@@ -3628,13 +3868,14 @@
       subtotal:t.sub, discountType:t.disc>0?draft.discountType:'', discountValue:t.disc>0?draft.discountValue:0, discountAmount:t.disc,
       totalAmount:t.total, vatAmount:t.vat, advancePaid:Math.max(0,Number(draft.advancePaid)||0), balancePaid:0,
       status:'In Cutting', isUrgent:!!draft.isUrgent, notes:draft.notes.trim(),
-      lastReminderSentIso:'', reminderCount:0,
+      lastReminderSentIso:'', reminderCount:0, updatedAtIso:new Date().toISOString(),
       items:[{
         spec:{
           id:'it-'+Date.now(), style:draft.style, measurementSystem:draft.measurementSystem,
           finishStyle:draft.finishStyle, outStitch:draft.outStitch, handCuff:isKuwaitiStyle(draft.style)&&draft.handCuff,
           collarType:draft.collarType, placketType:draft.placketType,
           emiratiButtonType:draft.emiratiButtonType||'', tarbooshaType:draft.tarbooshaType||'',
+          mobilePocket:draft.mobilePocket||'1 Side - Right (يمين)',
           chestPocketModel:supportsChestPocket(draft.style) ? (draft.chestPocketModel || 'None (Clean Chest)') : 'None (Clean Chest)',
           fabric:draft.fabric, fabricColorName:draft.fabricColorName, fabricColorHex:draft.fabricColorHex,
           fabricColorNumber:draft.fabricColorNumber||'', deductedVariantId:draft.deductedVariantId||'',
@@ -3695,7 +3936,7 @@
     }).join('') || '<div class="card muted" style="text-align:center">No clients match.</div>';
 
     var fTabs = ['ALL','READY','PENDING','VIP']; if (showFin) fTabs.push('DUE');
-    return '<div class="page-head"><div><h1 class="page-title">Clients ('+all.length+')</h1><div class="page-sub">Directory, customer QR pass, Caller Bill ID &amp; contacts</div></div>'+
+    return '<div class="page-head"><div><h1 class="page-title">'+tr('Clients','العملاء')+' ('+all.length+')</h1><div class="page-sub">'+tr('Directory, customer QR pass, Caller Bill ID &amp; contacts','سجل العملاء وبطاقة QR ومعرّف الفاتورة')+'</div></div>'+
       '<div class="row" style="gap:6px"><button class="btn btn-sm" onclick="openCallerLookupModal()">Caller Bill</button><button class="btn btn-sm" onclick="exportAllContactsVcard()">Save All (.vcf)</button><button class="btn btn-gold btn-sm" onclick="goTab(\'bespoke\')">+ New Order</button></div></div>'+
       '<div class="kpi-grid">'+
         '<div class="kpi"><div class="kpi-lbl">Total Clients</div><div class="kpi-val">'+all.length+'</div></div>'+
@@ -3878,7 +4119,7 @@
           '</div></div>';
       }).join('') || '<div class="card muted" style="text-align:center">No matching stock items.</div>';
 
-      return '<div class="page-head"><div><h1 class="page-title">Stock &amp; Valuation</h1><div class="page-sub">Cost, selling price, pieces &amp; amount · Scan barcode for QR info</div></div>'+headBtns+'</div>'+
+      return '<div class="page-head"><div><h1 class="page-title">'+tr('Stock &amp; Valuation','المخزون والتقييم')+'</h1><div class="page-sub">'+tr('Cost, selling price, pieces &amp; amount · Scan barcode for QR info','التكلفة وسعر البيع والكمية والتقييم · امسح الباركود')+'</div></div>'+headBtns+'</div>'+
         '<div class="stk-sum-card">'+
           '<div class="between"><span style="font-size:10px;font-weight:800;letter-spacing:.6px;color:#E7CFA0">STOCK VALUATION SUMMARY</span>'+
           '<span class="mono" style="background:#1E293B;padding:3px 8px;border-radius:7px;font-size:10.5px;font-weight:700">'+sList.length+' SKUs · '+totPcs+' pcs</span></div>'+
@@ -3919,7 +4160,7 @@
         '<button class="btn btn-navy btn-sm" onclick="addCart(\''+esc(p.id)+'\')">+ Add</button></div></div></div>';
     }).join('') || '<div class="card muted" style="grid-column:1/-1;text-align:center">No matching products.</div>';
 
-    return '<div class="page-head"><div><h1 class="page-title">POS Register</h1><div class="page-sub">Discounts ('+curHtml()+'/%), stock valuation, Cancel &amp; Refund</div></div>'+headBtns+'</div>'+
+    return '<div class="page-head"><div><h1 class="page-title">'+tr('POS Register','نقطة البيع')+'</h1><div class="page-sub">'+tr('Discounts ('+curHtml()+'/%), stock valuation, Cancel &amp; Refund','الخصومات وتقييم المخزون والإلغاء والاسترجاع')+'</div></div>'+headBtns+'</div>'+
       '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search product, SKU, or scan barcode..." value="'+esc(posSearch)+'" oninput="posSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'pos\')">'+
       '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'pos\')" title="Scan Product Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div><div class="between" style="gap:6px"><div class="pill-scroll" style="flex:1">'+catPills+'</div><button class="btn btn-sm btn-navy" onclick="openProductEditorModal(\'\')">+ Add Item</button></div></div>'+
       '<div class="pos-grid" style="padding-bottom:76px">'+cards+'</div>';
@@ -4378,13 +4619,14 @@
     var imgData = safeImgSrc(pendingProductPhoto);
     var savedId = pid;
     if (!Array.isArray(targetDb.products)) targetDb.products = [];
+    var nowStamp = new Date().toISOString();
     if (pid) {
       var ex = targetDb.products.find(function(x){ return x.id===pid; });
-      if (ex) { ex.name=name; ex.sku=sku; ex.barcode=barcode; ex.categoryId=categoryId; ex.costPrice=costPrice; ex.price=price; ex.stock=stock; ex.imageBase64=imgData; ex.isFabricMeters=isFab; ex.kind=isFab?'fabric':'retail'; ex.fabric=fabName; ex.stockMeters=stockMeters; ex.variants=savedVariants; }
+      if (ex) { ex.name=name; ex.sku=sku; ex.barcode=barcode; ex.categoryId=categoryId; ex.costPrice=costPrice; ex.price=price; ex.stock=stock; ex.imageBase64=imgData; ex.isFabricMeters=isFab; ex.kind=isFab?'fabric':'retail'; ex.fabric=fabName; ex.stockMeters=stockMeters; ex.variants=savedVariants; ex.updatedAtIso=nowStamp; }
       toast('Updated '+name+(isFab?(' ('+formatMeters(stockMeters)+(savedVariants.length?(', '+savedVariants.length+' colors'):'')+')'):'')+(isOtherBranch?' in '+targetBrLabel:''));
     } else {
       savedId = 'pr-' + Date.now().toString(36) + '-' + Math.floor(Math.random()*999);
-      targetDb.products.unshift({ id:savedId, name:name, sku:sku, barcode:barcode, categoryId:categoryId, kind:isFab?'fabric':'retail', style:'', fabric:fabName, description:'', costPrice:costPrice, price:price, stock:stock, isFabricMeters:isFab, stockMeters:stockMeters, variants:savedVariants, imageBase64:imgData });
+      targetDb.products.unshift({ id:savedId, name:name, sku:sku, barcode:barcode, categoryId:categoryId, kind:isFab?'fabric':'retail', style:'', fabric:fabName, description:'', costPrice:costPrice, price:price, stock:stock, isFabricMeters:isFab, stockMeters:stockMeters, variants:savedVariants, imageBase64:imgData, updatedAtIso:nowStamp });
       toast('Added '+name+(isFab?(' ('+formatMeters(stockMeters)+(savedVariants.length?(', '+savedVariants.length+' colors'):'')+')'):'')+' to '+targetBrLabel);
     }
     pendingProductPhoto = '';
@@ -4579,6 +4821,7 @@
         }
         return '<div class="piece-chip" style="flex-direction:column;align-items:stretch;gap:5px">'+
           '<div class="between"><div class="row-nowrap"><span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#fff')+'"></span><strong style="font-size:12px">'+esc(sp.style||'Kandoora')+' · '+esc(sp.finishStyle||'Sada')+' ('+doneNums.length+'/'+qty+' Done)</strong></div><span class="muted" style="font-size:10.5px">'+esc(shortTailor(sp.assignedTailor))+'</span></div>'+
+          (sp.mobilePocket?'<div class="muted" style="font-size:10.5px">'+tr('Mobile Pocket','جيب جوال')+': <strong>'+esc(sp.mobilePocket)+'</strong></div>':'')+
           '<div class="prog-track"><div class="prog-fill" style="width:'+pct+'%"></div></div>'+
           (!isClosed?'<div class="row" style="gap:5px">'+pBtns+'</div>':'')+
         '</div>';
@@ -4609,7 +4852,7 @@
         '</div></div>';
     }).join('') || '<div class="card muted" style="text-align:center">No orders match.</div>';
 
-    return '<div class="page-head"><div><h1 class="page-title">Orders</h1><div class="page-sub">'+list.length+' orders · Weekly ready reminders &amp; piece progress</div></div>'+
+    return '<div class="page-head"><div><h1 class="page-title">'+tr('Orders','الطلبات')+'</h1><div class="page-sub">'+list.length+' '+tr('orders · Weekly ready reminders &amp; piece progress','طلب · تذكيرات أسبوعية وتتبع القطع')+'</div></div>'+
       '<button class="btn btn-gold btn-sm" onclick="goTab(\'bespoke\')">+ New</button></div>'+
       '<div class="card stack">'+
         '<div class="row" style="justify-content:space-between"><span class="lbl" style="margin:0">Reminder Interval</span>'+
@@ -4642,8 +4885,32 @@
   window.setOrderStatus = function(id,st){
     var o=db.orders.find(function(x){ return x.id===id; }); if(!o) return;
     o.status=st;
-    if (st==='Ready for Dispatch') (o.items||[]).forEach(function(it){ var q=Math.max(1,Number(it.spec.quantity)||1); it.spec.itemStatus='Ready'; it.spec.completedQty=q; it.spec.completedPieceNumbers=[]; for(var i=1;i<=q;i++) it.spec.completedPieceNumbers.push(i); });
+    o.updatedAtIso=new Date().toISOString();
+    if (st==='Ready for Dispatch' || st==='Delivered') {
+      (o.items||[]).forEach(function(it){ var q=Math.max(1,Number(it.spec.quantity)||1); it.spec.itemStatus='Ready'; it.spec.completedQty=q; it.spec.completedPieceNumbers=[]; for(var i=1;i<=q;i++) it.spec.completedPieceNumbers.push(i); });
+    } else if (st==='In Cutting' || st==='Cutting Done' || st==='In Stitching') {
+      (o.items||[]).forEach(function(it){
+        it.spec.itemStatus=st;
+        if (st==='In Cutting' || st==='Cutting Done') { it.spec.completedQty=0; it.spec.completedPieceNumbers=[]; }
+      });
+    }
     save(); toast(o.invoiceNo+' → '+st); render();
+  };
+  window.setOrderItemStatus = function(id, idx, nextItemSt){
+    var o=db.orders.find(function(x){ return x.id===id; }); if(!o||!o.items||!o.items[idx]) return;
+    var sp=o.items[idx].spec, q=Math.max(1,Number(sp.quantity)||1);
+    sp.itemStatus=nextItemSt;
+    if (nextItemSt==='Ready') { sp.completedQty=q; sp.completedPieceNumbers=[]; for(var i=1;i<=q;i++) sp.completedPieceNumbers.push(i); }
+    else if (nextItemSt==='In Cutting' || nextItemSt==='Cutting Done') { sp.completedQty=0; sp.completedPieceNumbers=[]; }
+    var items=o.items||[];
+    var allReady=items.every(function(it){ return it.spec && it.spec.itemStatus==='Ready'; });
+    var anyStitch=items.some(function(it){ return it.spec && (it.spec.itemStatus==='In Stitching' || it.spec.itemStatus==='Ready'); });
+    var anyCutDone=items.some(function(it){ return it.spec && it.spec.itemStatus==='Cutting Done'; });
+    if (o.status!=='Delivered' && o.status!=='Cancelled' && o.status!=='Refunded') {
+      o.status = allReady ? 'Ready for Dispatch' : (anyStitch ? 'In Stitching' : (anyCutDone ? 'Cutting Done' : 'In Cutting'));
+    }
+    o.updatedAtIso=new Date().toISOString();
+    save(); toast(o.invoiceNo+' · P'+(idx+1)+' → '+nextItemSt); render();
   };
   window.settleAndDeliver = function(id){
     var o=db.orders.find(function(x){ return x.id===id; }); if(!o) return;
@@ -4682,6 +4949,8 @@
     var target = db.orders.find(function(x){ return x.id===id; });
     var restoredM = (target && target.status!=='Cancelled' && target.status!=='Refunded') ? restoreFabricForOrder(target, db.products, db.settings) : 0;
     db.orders=db.orders.filter(function(x){ return x.id!==id; });
+    if (!Array.isArray(db.settings.deletedOrderIds)) db.settings.deletedOrderIds = [];
+    if (db.settings.deletedOrderIds.indexOf(id) === -1) db.settings.deletedOrderIds.push(id);
     save(); render();
     if (restoredM > 0) toast('Order deleted (+'+formatMeters(restoredM)+' fabric restored).');
   };
@@ -4751,6 +5020,7 @@
           '<div class="piece-body stack">'+
             '<div class="between"><div class="row-nowrap"><span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#fff')+'"></span><strong>'+esc(sp.finishStyle||'Sada')+'</strong><span class="muted">· '+esc(sp.fabric||'')+'</span></div>'+
             (showWages?'<span class="mono" style="font-size:11px;font-weight:700;color:var(--gold-dark)">'+fmt0Html(rate.total)+'/pc × '+qty+' = '+fmt0Html(rate.total*qty)+'</span>':'')+'</div>'+
+            (sp.mobilePocket?'<div style="font-size:11px;color:var(--text-2)">'+tr('Mobile Pocket','جيب جوال')+': <strong>'+esc(sp.mobilePocket)+'</strong></div>':'')+
             pocketHtml+
             (conv.needed?'<div style="padding:6px 9px;border-radius:9px;background:var(--amber-soft);color:var(--amber);font-size:11px;font-weight:700">⚠ '+esc(conv.summary)+'</div>':'')+
             kotMeasureBlockHtml(sp, m, conv)+
@@ -4759,6 +5029,7 @@
             '<div class="row" style="gap:5px">'+pBtns+'<button class="btn btn-xs btn-gold" onclick="stepNextPiece(\''+esc(o.id)+'\','+idx+')">+1 Done</button></div>'+
             (o.notes?'<div class="muted" style="background:var(--gold-soft);padding:6px 9px;border-radius:9px;color:var(--text)">Note: '+esc(o.notes)+'</div>':'')+
             '<div class="row"><button class="btn btn-sm" onclick="openSlipModal(\''+esc(o.id)+'\',\'kot\')">A3 Slip</button>'+
+            ((String(sp.itemStatus||o.status||'In Cutting').trim().toLowerCase()==='in cutting' && o.status!=='Ready for Dispatch' && o.status!=='Delivered' && o.status!=='Cancelled' && o.status!=='Refunded')?'<button class="btn btn-sm btn-navy" onclick="setOrderItemStatus(\''+esc(o.id)+'\','+idx+',\'Cutting Done\')">'+tr('Cutting Done','اكتمل القص')+'</button>':'')+
             '<button class="btn btn-sm btn-green" onclick="setOrderStatus(\''+esc(o.id)+'\',\'Ready for Dispatch\')">All Ready</button></div>'+
           '</div></div>');
       });
@@ -4777,7 +5048,7 @@
             '<div class="mono" style="font-size:10px;font-weight:800;color:'+fg+'">'+sl.bookedPieces+'/'+sl.capacity+'</div></div>';
         }).join('')+'</div></div>';
     }
-    return '<div class="page-head"><div><h1 class="page-title">Workshop KOT</h1><div class="page-sub">'+(lockName?'Assigned jobs only · '+esc(shortTailor(lockName)):'Live cutting specs, 16 pocket drawings &amp; piece progress')+'</div></div></div>'+
+    return '<div class="page-head"><div><h1 class="page-title">'+tr('Workshop KOT','أوامر الخياطة (KOT)')+'</h1><div class="page-sub">'+(lockName?(tr('Assigned jobs only · ','المهام المعينة فقط · ')+esc(shortTailor(lockName))):tr('Live cutting specs, 16 pocket drawings &amp; piece progress','مواصفات القص المباشرة ورسومات الجيب وتقدم العمل'))+'</div></div></div>'+
       capCard+
       statsHtml+
       '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search ticket #, client, tailor, or scan barcode..." value="'+esc(kotSearch)+'" oninput="kotSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'kot\')">'+
@@ -4793,7 +5064,7 @@
 
   // ============== SCREEN 6: SHEETS & TWO-WAY AUTO SYNC (OWNER/MANAGER ONLY) ==============
   function renderSheets(){
-    return '<div class="page-head"><div><h1 class="page-title">Google Sheets Sync</h1><div class="page-sub">Two-way auto sync (Orders, POS, Settings, Logo &amp; Sketches)</div></div></div>'+
+    return '<div class="page-head"><div><h1 class="page-title">'+tr('Google Sheets Sync','مزامنة جوجل شيتس')+'</h1><div class="page-sub">'+tr('Two-way auto sync (Orders, POS, Settings, Logo &amp; Sketches)','مزامنة تلقائية ثنائية الاتجاه')+'</div></div></div>'+
       '<div class="card stack">'+
         '<div class="card-title">Apps Script Webhook URL</div>'+
         '<input class="field" id="wUrl" value="'+esc(db.settings.webhookUrl||'')+'" placeholder="https://script.google.com/macros/s/.../exec">'+
@@ -4864,7 +5135,7 @@
         '<div class="card stack"><div class="card-title">Add Expense</div><input class="field" id="eTitle" placeholder="Title"><div class="grid2"><input class="field" id="eCat" value="Fabric Rolls" placeholder="Category"><input class="field" id="eAmt" type="number" step="0.01" placeholder="Amount (incl. VAT)"></div><button class="btn btn-gold" onclick="addExp()">Add Expense</button></div>'+
         '<div class="card"><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Expense</th><th class="num">Amount</th><th class="num">VAT</th></tr></thead><tbody>'+eRows+'</tbody></table></div></div>';
     }
-    return '<div class="page-head"><div><h1 class="page-title">Dashboard</h1><div class="page-sub">Owner &amp; Manager financial analytics</div></div></div>'+
+    return '<div class="page-head"><div><h1 class="page-title">'+tr('Dashboard','لوحة التقارير')+'</h1><div class="page-sub">'+tr('Owner &amp; Manager financial analytics','تحليلات المبيعات والمالية للمالك والمدير')+'</div></div></div>'+
       '<div class="card stack"><div class="pill-scroll">'+mList.map(function(m){ return '<button class="pill '+(dashMonth===m?'active':'')+'" onclick="dashMonth=\''+m+'\';render()">'+(m==='ALL'?'All Time':m)+'</button>'; }).join('')+'</div>'+
       '<div class="pill-scroll">'+[['overview','Overview'],['tailors','Tailor Wages'],['vat','VAT & Expenses']].map(function(p){ return '<button class="pill '+(dashSub===p[0]?'active':'')+'" onclick="dashSub=\''+p[0]+'\';render()">'+p[1]+'</button>'; }).join('')+'</div></div>'+
       '<div class="kpi-grid cols4">'+
@@ -4899,22 +5170,23 @@
           '<div class="muted">Active: <strong>'+esc(db.settings.branchLabel||'Main Branch')+'</strong> · '+esc(db.settings.name)+'<br>Every branch has separate orders, customers, stock, shop address &amp; backup.</div>'+
           '<div class="grid2"><button type="button" class="btn btn-gold" onclick="openBranchManagerModal(\'list\')">Manage / Switch</button><button type="button" class="btn" onclick="exportAllBranchesJson()">Backup All Branches</button></div></div>'
       : '';
-    return '<div class="page-head"><div><h1 class="page-title">Settings</h1><div class="page-sub">Shop logo, users, permissions &amp; cloud backup</div></div></div>'+
+    return '<div class="page-head"><div><h1 class="page-title">'+tr('Settings','الإعدادات')+'</h1><div class="page-sub">'+tr('Shop logo, language, users, permissions &amp; cloud backup','شعار المحل واللغة والمستخدمين والنسخ الاحتياطي')+'</div></div></div>'+
       brCard+
       '<div class="card stack">'+
-        '<div class="card-title">Shop Logo (Android, PDF &amp; HTML Sync)</div>'+
+        '<div class="card-title">'+tr('Shop Logo (Android, PDF &amp; HTML Sync)','شعار المحل (مزامنة التطبيق وPDF والويب)')+'</div>'+
         '<div class="row-nowrap" style="gap:12px">'+
           '<div class="brand-icon" style="width:62px;height:62px;border-radius:14px">'+logoMarkup(52)+'</div>'+
-          '<div style="flex:1"><div class="muted" style="margin-bottom:6px">'+(db.settings.logoBase64?'Custom logo active (synced with Google Sheet)':'Using default MY STYLE emblem')+'</div>'+
-          '<div class="row" style="gap:6px"><label class="btn btn-gold btn-sm" style="cursor:pointer">Update Logo<input type="file" accept="image/*" style="display:none" onchange="uploadLogoFile(event)"></label>'+
-          (db.settings.logoBase64?'<button class="btn btn-sm" onclick="db.settings.logoBase64=\'\';save();render();toast(\'Logo reset\')">Reset</button>':'')+'</div></div>'+
+          '<div style="flex:1"><div class="muted" style="margin-bottom:6px">'+(db.settings.logoBase64?tr('Custom logo active (synced with Google Sheet)','الشعار المخصص نشط ومزامن'):tr('Using default MY STYLE emblem','استخدام شعار MY STYLE الافتراضي'))+'</div>'+
+          '<div class="row" style="gap:6px"><label class="btn btn-gold btn-sm" style="cursor:pointer">'+tr('Update Logo','تحديث الشعار')+'<input type="file" accept="image/*" style="display:none" onchange="uploadLogoFile(event)"></label>'+
+          (db.settings.logoBase64?'<button class="btn btn-sm" onclick="db.settings.logoBase64=\'\';save();render();toast(\'Logo reset\')">'+tr('Reset','إعادة ضبط')+'</button>':'')+'</div></div>'+
         '</div>'+
       '</div>'+
-      '<div class="card stack"><div class="card-title">Appearance &amp; Security</div>'+
-        '<div class="between"><span>Dark Mode (Obsidian &amp; Gold)</span><button class="btn btn-sm" onclick="toggleDark()">'+(db.settings.darkMode?'On':'Off')+'</button></div>'+
-        '<div class="between"><span>Require Staff PIN on launch</span><button class="btn btn-sm" onclick="db.settings.pinLockEnabled=!db.settings.pinLockEnabled;save();render()">'+(db.settings.pinLockEnabled?'On':'Off')+'</button></div>'+
+      '<div class="card stack"><div class="card-title">'+tr('Language, Appearance &amp; Security','اللغة والمظهر والأمان')+'</div>'+
+        '<div class="between"><span>'+tr('Language / اللغة','اللغة / Language')+'</span><div class="row" style="gap:6px"><button type="button" class="btn btn-sm '+(!isArLang()?'btn-navy':'')+'" onclick="setAppLanguage(\'en\')">EN</button><button type="button" class="btn btn-sm '+(isArLang()?'btn-navy':'')+'" onclick="setAppLanguage(\'ar\')">AR · عربي</button></div></div>'+
+        '<div class="between"><span>'+tr('Dark Mode (Obsidian &amp; Gold)','الوضع الداكن')+'</span><button class="btn btn-sm" onclick="toggleDark()">'+(db.settings.darkMode?tr('On','مفعّل'):tr('Off','موقف'))+'</button></div>'+
+        '<div class="between"><span>'+tr('Require Staff PIN on launch','طلب رمز PIN عند التشغيل')+'</span><button class="btn btn-sm" onclick="db.settings.pinLockEnabled=!db.settings.pinLockEnabled;save();render()">'+(db.settings.pinLockEnabled?tr('On','مفعّل'):tr('Off','موقف'))+'</button></div>'+
         '<div class="muted">Demo PINs: 1234 Owner · 2222 Mgr · 3333 Shop Staff · 4444 Raheem · 5555 Saleem</div>'+
-        '<button class="btn btn-navy" onclick="lockScreen()">Lock Screen / Switch User</button></div>'+
+        '<button class="btn btn-navy" onclick="lockScreen()">'+tr('Lock Screen / Switch User','قفل الشاشة / تبديل المستخدم')+'</button></div>'+
       '<div class="card"><div class="between"><div class="card-title">Users &amp; Roles</div><button class="btn btn-sm btn-gold" onclick="addStaffPrompt()">+ User</button></div>'+
         '<div class="muted" style="margin-top:4px">Owner/Manager: Full + Financials &amp; Tailor Wages · Shop Staff: Entry only · Tailor: Assigned KOT only</div>'+staffRows+'</div>'+
       (function(){
@@ -5405,7 +5677,7 @@
     if (!masterUrls.length || cloudBrSyncing) return Promise.resolve();
     var primaryMaster = masterUrls[0];
     var nowMs = Date.now();
-    if (silent && !force && lastCloudSyncMs > 0 && (nowMs - lastCloudSyncMs) < 45000) return Promise.resolve();
+    if (silent && !force && lastCloudSyncMs > 0 && (nowMs - lastCloudSyncMs) < 8000) return Promise.resolve();
     cloudBrSyncing = true;
     var stEl = document.getElementById('cloudBrStatusTxt');
     if (stEl) stEl.textContent = 'Syncing all branches with cloud...';
@@ -5525,6 +5797,7 @@
             else if (!ex.webhookUrl) ex.webhookUrl = primaryMaster;
           }
         });
+        var pushBackTargets = [];
         function applyPullResult(cb, pr, preParsed){
           if (!pr || !pr.ok) return;
           var cid = cleanBranchId(cb.id);
@@ -5532,43 +5805,43 @@
           var brEntry = branches.find(function(b){ return b.id === cid; });
           var branchUrl = (brEntry && brEntry.webhookUrl) || cb.webhookUrl || primaryMaster;
           var local = cid === activeBranchId ? db : loadBranchDb(cid);
-          var lCount = (local.orders||[]).length + (local.products||[]).length;
-          var isLocalEmpty = lCount === 0;
-          var localSyncMs = parseIsoMsSafe(local.settings && local.settings.lastWebhookSyncIso);
-          var cloudUpdatedMs = parseIsoMsSafe(pr.updatedAt);
           if (pr.hasState && pr.dbJson) {
             var parsed = preParsed || JSON.parse(pr.dbJson);
             if (!parsed || !parsed.settings) return;
-            var cCount = (parsed.orders||[]).length + (parsed.products||[]).length;
-            var isCloudNewer = cloudUpdatedMs > 0 && cloudUpdatedMs > localSyncMs;
-            if (isFreshRestore || addedIds[cid] || (isLocalEmpty && cCount > 0) || isCloudNewer || (cloudUpdatedMs === 0 && cCount > lCount)) {
-              var factory = cid==='main' ? makeDemoSeed : function(){ return makeEmptyBranchSeed(cid, cb.label||cid, cb.shopName||cid, cb.address||'', cb.phone||'', '', branchUrl); };
-              var norm = normalizeLoadedDb(parsed, factory, cid, cb.label||cid);
-              norm.settings.webhookUrl = branchUrl;
-              if (cid === 'main') {
-                norm.settings.cloudBranches = branches.filter(function(b){ return b.id !== 'main'; });
-                norm.settings.deletedBranchIds = cleanDelList.slice();
-              }
-              norm.settings.lastWebhookSyncIso = pr.updatedAt || new Date().toISOString();
+            var mRes = mergeBranchDatabases(local, parsed, cid, cb.label||cid, branchUrl, pr.updatedAt, pr.itemRows, !!(isFreshRestore || addedIds[cid]));
+            var norm = mRes.merged;
+            var mainMetaChanged = false;
+            if (cid === 'main') {
+              norm.settings.cloudBranches = branches.filter(function(b){ return b.id !== 'main'; });
+              norm.settings.deletedBranchIds = cleanDelList.slice();
+              mainMetaChanged = JSON.stringify(local.settings.deletedBranchIds||[]) !== JSON.stringify(cleanDelList);
+            }
+            if (mRes.changedLocally || mainMetaChanged) {
               saveBranchDb(cid, norm);
               if (cid === activeBranchId) db = norm;
-              updated++;
-            } else if (cid === 'main') {
-              local.settings.cloudBranches = branches.filter(function(b){ return b.id !== 'main'; });
-              local.settings.deletedBranchIds = cleanDelList.slice();
-              saveBranchDb('main', local);
-              if (activeBranchId === 'main') db = local;
+              if (mRes.changedLocally) updated++;
             }
-          } else if (Array.isArray(pr.itemRows) && pr.itemRows.length > 0 && (isFreshRestore || addedIds[cid] || !(local.products||[]).length)) {
-            local.products = pr.itemRows.map(function(it, idx){
-              var sku = it.sku || ('SKU-'+(idx+1));
-              return { id:'sheet_'+cid+'_'+sku, name:it.name, sku:sku, barcode:it.barcode||sku, categoryId:'cat_retail', kind:it.kind||'retail', style:it.style||'', fabric:it.fabric||'', costPrice:Number(it.costPrice)||0, price:Number(it.price)||0, stock:Number(it.stock)||0, description:it.description||'', imageBase64:'' };
+            if (mRes.needsPushBack && !(cid === activeBranchId && autoSyncTimer)) {
+              pushBackTargets.push({ cid:cid, db:norm, label:cb.label||cid });
+            }
+          } else if (Array.isArray(pr.itemRows) && pr.itemRows.length > 0) {
+            var existingSkus = {}; (local.products||[]).forEach(function(p){ if(p&&p.sku) existingSkus[String(p.sku).trim().toLowerCase()]=true; });
+            var delP = {}; (local.settings.deletedProductIds||[]).forEach(function(id){ delP[id]=true; });
+            var extra = 0;
+            pr.itemRows.forEach(function(it, idx){
+              var sku = String(it.sku || ('SKU-'+(idx+1))).trim();
+              var fid = 'sheet_'+cid+'_'+sku;
+              if (!it.name || delP[fid] || existingSkus[sku.toLowerCase()]) return;
+              local.products.push({ id:fid, name:it.name, sku:sku, barcode:it.barcode||sku, categoryId:'cat_retail', kind:it.kind||'retail', style:it.style||'', fabric:it.fabric||'', costPrice:Number(it.costPrice)||0, price:Number(it.price)||0, stock:Number(it.stock)||0, description:it.description||'', imageBase64:'', updatedAtIso:'' });
+              existingSkus[sku.toLowerCase()] = true; extra++;
             });
-            local.settings.webhookUrl = branchUrl;
-            local.settings.lastWebhookSyncIso = new Date().toISOString();
-            saveBranchDb(cid, local);
-            if (cid === activeBranchId) db = local;
-            updated++;
+            if (extra > 0) {
+              local.settings.webhookUrl = branchUrl;
+              local.settings.lastWebhookSyncIso = new Date().toISOString();
+              saveBranchDb(cid, local);
+              if (cid === activeBranchId) db = local;
+              updated++;
+            }
           }
         }
         if (discoveredMap['main']) applyPullResult(discoveredMap['main'], mainPr, mainParsed);
@@ -5590,15 +5863,26 @@
           }
         });
         return Promise.all(pullPromises).then(function(){
+          var extraPushes = pushBackTargets.map(function(pb){
+            return pushBranchSnapshotToCloud(pb.cid, pb.db, pb.label, 'full_sync').then(function(ok){
+              if (ok) {
+                pb.db.settings.lastWebhookSyncIso = new Date().toISOString();
+                saveBranchDb(pb.cid, pb.db);
+                if (pb.cid === activeBranchId && !autoSyncTimer) db = pb.db;
+              }
+            });
+          });
           if (pushedLocal.length) {
-            return Promise.all(pushedLocal.map(function(lb){ return lb.id !== 'main' ? syncRegistryToMaster(lb, null) : Promise.resolve(); }));
+            pushedLocal.forEach(function(lb){ if (lb.id !== 'main') extraPushes.push(syncRegistryToMaster(lb, null)); });
           }
+          return Promise.all(extraPushes);
         }).then(function(){
           lastCloudSyncMs = Date.now();
           saveBranchesRegistry();
           cloudBrSyncing = false;
           cloudBrStatus = 'Cloud synced · ' + branches.length + ' branch(es)' + (added ? ' (+'+added+' pulled)' : '') + (removed ? ' (-'+removed+' deleted)' : '') + (updated ? ' ('+updated+' updated)' : '');
-          render();
+          if (!silent || !isUserEditingForm()) render();
+          else renderHeader();
           if (!silent || added > 0 || updated > 0 || removed > 0) toast(cloudBrStatus);
           var modalTitle = document.getElementById('modalContent');
           if (modalTitle && modalTitle.innerHTML.indexOf('Branches &amp; Multi-Shop') !== -1) openBranchManagerModal('list');
@@ -5884,15 +6168,15 @@
       '<div style="text-align:center;font-size:10px;color:#64748B;margin-top:10px">Thank you for choosing <strong>'+esc(db.settings.name)+'</strong></div></div>';
 
     var delHtml = '<div class="slip slip-a4"><div class="slip-topbar"></div>'+
-      '<div class="slip-hdr">'+brandHdr+'<div style="text-align:right"><span class="slip-badge">DELIVERY NOTE · A4</span><div style="font-family:var(--mono);font-size:15px;font-weight:800;margin-top:4px;color:#0F172A">'+esc(o.invoiceNo)+'</div><div style="font-size:10px;color:#64748B">Due '+esc(o.deliveryDate||'—')+'</div></div></div>'+
+      '<div class="slip-hdr">'+brandHdr+'<div style="text-align:right"><span class="slip-badge">'+tr('DELIVERY NOTE · A4','إيصال تسليم · A4')+'</span><div style="font-family:var(--mono);font-size:15px;font-weight:800;margin-top:4px;color:#0F172A">'+esc(o.invoiceNo)+'</div><div style="font-size:10px;color:#64748B">'+tr('Due','التسليم')+' '+esc(o.deliveryDate||'—')+'</div></div></div>'+
       '<div class="slip-meta-grid" style="font-size:13px">'+
-        '<div class="slip-box"><div class="slip-box-lbl">Customer</div><strong style="font-size:14.5px">'+esc(o.customerName)+'</strong><div class="mono" style="margin-top:2px;color:#475569">'+esc(o.customerPhone)+'</div></div>'+
-        '<div class="slip-box"><div class="slip-box-lbl">Collection Summary</div><div><strong>Pieces:</strong> <span class="mono" style="font-size:15px">'+pcs+' PCS</span></div><div><strong>Balance:</strong> <strong class="mono" style="font-size:14px;color:'+(due>0.01?'#B91C1C':'#047857')+'">'+(due<=0.01?'PAID':fmtHtml(due))+'</strong></div></div>'+
+        '<div class="slip-box"><div class="slip-box-lbl">CUSTOMER NAME / الاسم</div><strong style="font-size:15px">'+esc(o.customerName)+'</strong><div style="font-size:9px;font-weight:800;color:#64748B;margin-top:5px">PHONE / رقم الهاتف</div><div class="mono" style="margin-top:1px;color:#0F172A;font-weight:700">'+esc(o.customerPhone)+'</div></div>'+
+        '<div class="slip-box"><div class="slip-box-lbl">COLLECTION / التسليم</div><div><strong>PIECES / عدد القطع:</strong> <span class="mono" style="font-size:15px">'+pcs+' PCS</span></div><div style="margin-top:4px"><strong>BALANCE / المتبقي:</strong> <strong class="mono" style="font-size:14px;color:'+(due>0.01?'#B91C1C':'#047857')+'">'+(due<=0.01?'PAID / مدفوع':fmtHtml(due))+'</strong></div></div>'+
       '</div>'+
-      '<div class="slip-box"><strong>Items:</strong> '+itemsArr.map(function(row,idx){ var rs=row.spec||{}; return (itemsArr.length>1?(idx+1)+'. ':'')+esc(rs.style||'')+' · '+esc(rs.finishStyle||'')+' · '+esc(rs.fabric||'')+(rs.fabricColorName?' ('+esc(rs.fabricColorName)+')':''); }).join(' | ')+'</div>'+
+      '<div class="slip-box"><strong>'+tr('Items','الأصناف')+':</strong> '+itemsArr.map(function(row,idx){ var rs=row.spec||{}; return (itemsArr.length>1?(idx+1)+'. ':'')+esc(rs.style||'')+' · '+esc(rs.finishStyle||'')+' · '+esc(rs.fabric||'')+(rs.fabricColorName?' ('+esc(rs.fabricColorName)+')':''); }).join(' | ')+'</div>'+
       delPocketsHtml+
       '<div class="codes-row"><div class="qr-wrap">'+qrSvg(qrText,124)+'<div style="font-size:8.5px;color:#64748B;font-weight:700;margin-top:3px">SCAN FOR ORDER &amp; BALANCE</div></div>'+barcodeSvg(barText)+'</div>'+
-      '<div class="slip-sign-row"><div class="slip-sign-line">Received By (Customer)</div><div class="slip-sign-line">Handed Over By</div></div></div>';
+      '<div class="slip-sign-row"><div class="slip-sign-line">Received By / المستلم</div><div class="slip-sign-line">Handed Over By / المسلّم</div></div></div>';
 
     var kotHtml = itemsArr.map(function(kItem, kIdx){
       var ksp = kItem.spec||{}, km = kItem.measurements||{};
@@ -5904,6 +6188,7 @@
       var kQty = Math.max(1, Number(ksp.quantity)||1);
       return '<div class="slip"><div class="slip-topbar"></div><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">TAILOR KOT · A3'+(itemsArr.length>1?' · '+(kIdx+1)+'/'+itemsArr.length:'')+'</span></div>'+
         '<div style="font-size:12.5px;margin-top:10px"><strong class="mono">'+esc(o.invoiceNo)+'</strong> · <span class="badge b-navy mono" style="font-size:11px">'+esc(buildKotBreadcrumb(ksp))+'</span> · '+esc(ksp.style||'')+' · '+esc(ksp.finishStyle||'')+' · '+kQty+' PCS · Tailor: <strong>'+esc(ksp.assignedTailor||'Unassigned')+'</strong></div>'+
+        (ksp.mobilePocket?'<div style="font-size:11.5px;color:#334155;margin-top:4px"><strong>'+tr('Mobile Pocket / جيب جوال','جيب جوال / Mobile Pocket')+':</strong> '+esc(ksp.mobilePocket)+'</div>':'')+
         (canViewTailorWages()?'<div style="font-size:11px;color:#9A742E;font-weight:700;margin-top:3px">Rate: '+fmtHtml(calcPieceRate(ksp,km).total)+'/pc</div>':'')+
         (isKuwaitiStyle(ksp.style)?'<div class="kw-spec-strip" style="margin-top:8px">'+
           '<div class="kw-spec-mini"><div class="k-tag">Collar · الياقة</div><div class="k-ico">'+collarSvg(kcOpt.shape,false,76,42)+'</div><div class="k-lbl">'+esc(kcOpt.label)+'</div></div>'+
@@ -5920,13 +6205,13 @@
     }).join('');
 
     var paperSize = mode==='kot' ? 'A3' : 'A4';
-    var tabBtns = [['all','All 3'],['inv','Invoice A4'],['del','Delivery A4'],['kot','Tailor A3']].map(function(p){
+    var tabBtns = [['all',tr('All 3','الكل 3')],['inv',tr('Invoice A4','فاتورة A4')],['del',tr('Delivery A4','تسليم A4')],['kot',tr('Tailor A3','الخياط A3')]].map(function(p){
       return '<button type="button" class="pill '+(mode===p[0]?'active':'')+'" onclick="openSlipModal(\''+esc(o.id)+'\',\''+p[0]+'\')">'+p[1]+'</button>';
     }).join('');
     var invSafeTitle = String(o.invoiceNo||'Bill').replace(/['"\\]/g,'');
-    openModal('<div class="no-print"><div class="between"><div class="card-title">3-in-1 Print · '+esc(o.invoiceNo)+'</div><button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+    openModal('<div class="no-print"><div class="between"><div class="card-title">'+tr('3-in-1 Print','طباعة 3 في 1')+' · '+esc(o.invoiceNo)+'</div><button type="button" class="btn btn-sm" onclick="closeModal()">'+tr('Close','إغلاق')+'</button></div>'+
       '<div class="pill-scroll" style="margin-top:8px">'+tabBtns+'</div>'+
-      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1.25" onclick="printSlipNow(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">Print / PDF ('+paperSize+')</button><button type="button" class="btn" style="flex:1" onclick="openPrintableWindow(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">Open Tab</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">Download</button><button type="button" class="btn btn-navy" onclick="saveOrderContact(\''+esc(o.id)+'\')" title="Save as Name [Last Bill #]">Contact</button></div></div>'+
+      '<div class="row" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-gold" style="flex:1.25" onclick="printSlipNow(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">'+tr('Print / PDF','طباعة / PDF')+' ('+paperSize+')</button><button type="button" class="btn" style="flex:1" onclick="openPrintableWindow(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">'+tr('Open Tab','فتح نافذة')+'</button><button type="button" class="btn" style="flex:1" onclick="downloadSlipHtml(\''+esc(invSafeTitle)+'\',\''+paperSize+'\')">'+tr('Download','تنزيل')+'</button><button type="button" class="btn btn-navy" onclick="saveOrderContact(\''+esc(o.id)+'\')" title="Save as Name [Last Bill #]">'+tr('Contact','جهة اتصال')+'</button></div></div>'+
       '<div id="printableSlipArea">'+(mode==='inv'?invHtml:(mode==='del'?delHtml:(mode==='kot'?kotHtml:(invHtml+delHtml+kotHtml))))+'</div>', true);
   };
 
@@ -6169,14 +6454,63 @@
     }
   };
 
+  function dockBadgeCounts(){
+    var orders = (db && Array.isArray(db.orders)) ? db.orders : [];
+    var tailor = String(lockedTailorName() || '').trim().toLowerCase();
+    var tailorShort = tailor ? shortTailor(tailor).toLowerCase() : '';
+    var finished = { 'ready for dispatch': 1, 'ready': 1, 'delivered': 1, 'cancelled': 1, 'refunded': 1 };
+    var uncutPieces = 0;
+    var pendingOrderPieces = 0;
+    for (var i = 0; i < orders.length; i++) {
+      var o = orders[i];
+      if (!o) continue;
+      var orderSt = String(o.status || '').trim().toLowerCase();
+      if (finished[orderSt]) continue;
+      var items = Array.isArray(o.items) ? o.items : [];
+      var anyItemMoved = items.some(function(it){
+        var st = String((it && it.spec && it.spec.itemStatus) || '').trim().toLowerCase();
+        return st !== '' && st !== 'in cutting';
+      });
+      var countUncutForOrder = (orderSt === 'in cutting' || anyItemMoved);
+      for (var j = 0; j < items.length; j++) {
+        var sp = (items[j] && items[j].spec) || {};
+        if (tailor) {
+          var nm = String(sp.assignedTailor || '').trim().toLowerCase();
+          var mine = nm && (nm === tailor || (tailorShort && shortTailor(nm).toLowerCase() === tailorShort));
+          if (!mine) continue;
+        }
+        var qty = Math.max(1, Number(sp.quantity) || 1);
+        var rawItemSt = String(sp.itemStatus || '').trim().toLowerCase();
+        var effItemSt = rawItemSt || orderSt;
+        if (countUncutForOrder && effItemSt === 'in cutting') uncutPieces += qty;
+        if (rawItemSt !== 'ready' && rawItemSt !== 'ready for dispatch' && rawItemSt !== 'delivered') {
+          var doneCount = typeof effDoneNums === 'function' ? effDoneNums(sp).length : Math.min(qty, Math.max(0, Number(sp.completedQty) || 0));
+          pendingOrderPieces += Math.max(0, qty - doneCount);
+        }
+      }
+    }
+    return { uncut: uncutPieces, pending: pendingOrderPieces };
+  }
+
+  function uncutOrderCount(){ return dockBadgeCounts().uncut; }
+
   function renderDock(){
     var dock = document.getElementById('bottomDock');
+    var counts = dockBadgeCounts();
+    function makeBadge(n, label){
+      if (n <= 0) return '';
+      return '<span class="dock-badge" aria-label="'+n+' '+label+'">'+(n > 99 ? '99+' : n)+'</span>';
+    }
     if (isTailorUser()) {
-      dock.innerHTML = '<button class="active" onclick="goTab(\'kot\')">'+ICONS.kot+'<span>My Jobs (KOT)</span></button><button onclick="lockScreen()">'+ICONS.lock+'<span>Switch User</span></button>';
+      dock.innerHTML = '<button class="active" onclick="goTab(\'kot\')"><span class="dock-ico-wrap">'+ICONS.kot+makeBadge(counts.uncut,'uncut pieces')+'</span><span>'+tr('My Jobs (KOT)','أعمالي (KOT)')+'</span></button><button onclick="lockScreen()"><span class="dock-ico-wrap">'+ICONS.lock+'</span><span>'+tr('Switch User','تبديل المستخدم')+'</span></button>';
       return;
     }
+    var ar = isArLang();
     dock.innerHTML = BOTTOM_TABS.map(function(t){
-      return '<button class="'+(activeTab===t.id?'active':'')+'" onclick="goTab(\''+t.id+'\')">'+ICONS[t.id]+'<span>'+t.label+'</span></button>';
+      var badge = '';
+      if (t.id === 'orders') badge = makeBadge(counts.pending, 'pending pieces');
+      else if (t.id === 'kot') badge = makeBadge(counts.uncut, 'uncut pieces');
+      return '<button class="'+(activeTab===t.id?'active':'')+'" data-tab="'+t.id+'" onclick="goTab(\''+t.id+'\')"><span class="dock-ico-wrap">'+ICONS[t.id]+badge+'</span><span>'+(ar?t.ar:t.label)+'</span></button>';
     }).join('');
   }
 
@@ -6201,7 +6535,21 @@
   render();
   (function(){ var sp=document.getElementById('bootSplash'); if(sp){ setTimeout(function(){ sp.classList.add('hide'); setTimeout(function(){ if(sp&&sp.parentNode) sp.parentNode.removeChild(sp); }, 320); }, 220); } })();
   hydrateFromIdbOnBoot();
-  setTimeout(function(){ if (typeof syncAllBranchesFromCloud === 'function') syncAllBranchesFromCloud(true); }, 600);
+  setTimeout(function(){ if (typeof syncAllBranchesFromCloud === 'function') syncAllBranchesFromCloud(true, true); }, 600);
+  document.addEventListener('visibilitychange', function(){
+    if (!document.hidden && typeof syncAllBranchesFromCloud === 'function') syncAllBranchesFromCloud(true, false);
+  });
+  window.addEventListener('focus', function(){
+    if (typeof syncAllBranchesFromCloud === 'function') syncAllBranchesFromCloud(true, false);
+  });
+  window.addEventListener('online', function(){
+    if (typeof syncAllBranchesFromCloud === 'function') syncAllBranchesFromCloud(true, true);
+  });
+  setInterval(function(){
+    if (!document.hidden && !autoSyncTimer && typeof syncAllBranchesFromCloud === 'function') {
+      syncAllBranchesFromCloud(true, false);
+    }
+  }, 20000);
   if (db.settings.pinLockEnabled) lockScreen();
 </script>
 </body>

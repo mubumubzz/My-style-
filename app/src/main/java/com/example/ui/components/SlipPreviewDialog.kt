@@ -69,6 +69,8 @@ import com.example.util.PdfPrintEngine
 import com.example.util.RealBarcode128Image
 import com.example.util.RealQrCodeImage
 import com.example.util.ShopLogoImage
+import com.example.util.isArabicLang
+import com.example.util.tr
 
 @Composable
 fun SlipPreviewDialog(
@@ -86,16 +88,18 @@ fun SlipPreviewDialog(
         else -> "ALL"
     }
     var tab by remember { mutableStateOf(normalizedInit) }
+    val lang = settings.appLanguage
+    val isAr = isArabicLang(lang)
     val tabs = listOf(
-        "ALL" to "All 3",
-        "INVOICE" to "Invoice A4",
-        "DELIVERY" to "Delivery A4",
-        "KOT" to "Tailor A3"
+        "ALL" to tr(lang, "All 3", "الكل 3"),
+        "INVOICE" to tr(lang, "Invoice A4", "فاتورة A4"),
+        "DELIVERY" to tr(lang, "Delivery A4", "تسليم A4"),
+        "KOT" to tr(lang, "Tailor A3", "الخياط A3")
     )
     val paperSizeLabel = when (tab) {
-        "KOT" -> "ISO A3 PDF · 297 × 420 mm (Tailor Workshop)"
-        "ALL" -> "A4 Invoice + A4 Delivery + A3 Tailor KOT"
-        else -> "ISO A4 PDF · 210 × 297 mm"
+        "KOT" -> tr(lang, "ISO A3 PDF · 297 × 420 mm (Tailor Workshop)", "PDF A3 · ورشة الخياطة")
+        "ALL" -> tr(lang, "A4 Invoice + A4 Delivery + A3 Tailor KOT", "فاتورة A4 + تسليم A4 + أمر خياطة A3")
+        else -> tr(lang, "ISO A4 PDF · 210 × 297 mm", "ISO A4 PDF · 210 × 297 ملم")
     }
     val qrPayload = remember(order, settings) { PdfPrintEngine.buildOrderQrPayload(order, settings) }
     val primaryBarcode = remember(order) {
@@ -199,15 +203,15 @@ fun SlipPreviewDialog(
 
                     // 1. CUSTOMER TAX INVOICE (A4)
                     if (tab == "ALL" || tab == "INVOICE") {
-                        SlipSectionTitle("1. CUSTOMER TAX INVOICE · A4 PDF")
+                        SlipSectionTitle(tr(lang, "1. CUSTOMER TAX INVOICE · A4 PDF", "1. الفاتورة الضريبية · A4 PDF"))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Client: ${order.customerName}", style = MaterialTheme.typography.bodyMedium, color = NavyObsidian, fontWeight = FontWeight.Bold)
+                                Text("${tr(lang, "Client", "العميل")}: ${order.customerName}", style = MaterialTheme.typography.bodyMedium, color = NavyObsidian, fontWeight = FontWeight.Bold)
                                 Text(order.customerPhone, style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("Order: ${order.createdAtIso.take(10)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
-                                Text("Due: ${order.deliveryDate}", style = MaterialTheme.typography.bodySmall, color = if (order.isUrgent) CrimsonError else NavyObsidian, fontWeight = FontWeight.Bold)
+                                Text("${tr(lang, "Order", "الطلب")}: ${order.createdAtIso.take(10)}", style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+                                Text("${tr(lang, "Due", "التسليم")}: ${order.deliveryDate}", style = MaterialTheme.typography.bodySmall, color = if (order.isUrgent) CrimsonError else NavyObsidian, fontWeight = FontWeight.Bold)
                             }
                         }
                         order.items.forEachIndexed { idx, item ->
@@ -237,21 +241,21 @@ fun SlipPreviewDialog(
                             }
                         }
                         HorizontalDivider(color = Color(0xFFE2E8F0))
-                        SlipAmountRow("Subtotal", order.subtotal, settings.currency)
+                        SlipAmountRow(tr(lang, "Subtotal", "المجموع الفرعي"), order.subtotal, settings.currency)
                         if (order.discountAmount > 0) {
                             val dTag = AtelierLogic.formatDiscountTag(order.discountType, order.discountValue)
                             SlipAmountRow(
-                                "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}",
+                                "${tr(lang, "Discount", "الخصم")}${if (dTag.isNotEmpty()) " ($dTag)" else ""}",
                                 order.discountAmount,
                                 settings.currency,
                                 prefix = "-",
                                 valueColor = EmeraldSuccess
                             )
                         }
-                        SlipAmountRow("Total (incl. 5% VAT)", order.totalAmount, settings.currency, bold = true)
-                        SlipAmountRow("VAT Included (5%)", order.vatAmount, settings.currency)
-                        SlipAmountRow("Paid (${order.advancePaymentMode})", order.advancePaid + order.balancePaid, settings.currency, valueColor = EmeraldSuccess)
-                        SlipAmountRow("Balance Due", balanceDue, settings.currency, bold = true, valueColor = if (balanceDue > 0.01) CrimsonError else EmeraldSuccess)
+                        SlipAmountRow(tr(lang, "Total (incl. 5% VAT)", "الإجمالي (شامل الضريبة 5%)"), order.totalAmount, settings.currency, bold = true)
+                        SlipAmountRow(tr(lang, "VAT Included (5%)", "الضريبة المضافة (5%)"), order.vatAmount, settings.currency)
+                        SlipAmountRow("${tr(lang, "Paid", "المدفوع")} (${order.advancePaymentMode})", order.advancePaid + order.balancePaid, settings.currency, valueColor = EmeraldSuccess)
+                        SlipAmountRow(tr(lang, "Balance Due", "المبلغ المتبقي"), balanceDue, settings.currency, bold = true, valueColor = if (balanceDue > 0.01) CrimsonError else EmeraldSuccess)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -270,7 +274,7 @@ fun SlipPreviewDialog(
 
                     // 2. DELIVERY PRINT (A4) — Pieces, Name, Phone, Balance, QR Code, Barcode
                     if (tab == "ALL" || tab == "DELIVERY") {
-                        SlipSectionTitle("2. DELIVERY PRINT / PICKUP SLIP · A4 PDF")
+                        SlipSectionTitle(tr(lang, "2. DELIVERY PRINT / PICKUP SLIP · A4 PDF", "2. إيصال التسليم · A4 PDF"))
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -314,10 +318,10 @@ fun SlipPreviewDialog(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
-                                Text("NAME / പേര്", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = GoldDark)
+                                Text("NAME / الاسم", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = GoldDark)
                                 Text(order.customerName, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
                                 Spacer(modifier = Modifier.height(4.dp))
-                                Text("PHONE / ഫോൺ നമ്പർ", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
+                                Text("PHONE / رقم الهاتف", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF64748B))
                                 Text(
                                     order.customerPhone,
                                     fontFamily = JetBrainsMonoFamily,
@@ -341,7 +345,7 @@ fun SlipPreviewDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("PIECES / എത്ര പീസ്", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = GoldDark, textAlign = TextAlign.Center)
+                                        Text("PIECES / عدد القطع", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = GoldDark, textAlign = TextAlign.Center)
                                         Text(
                                             "$totalPcs PCS",
                                             fontFamily = JetBrainsMonoFamily,
@@ -362,7 +366,7 @@ fun SlipPreviewDialog(
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
-                                            "BALANCE / ബാലൻസ്",
+                                            "BALANCE / المتبقي",
                                             fontSize = 9.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isPaid) EmeraldSuccess else CrimsonError,
@@ -548,7 +552,7 @@ fun SlipPreviewDialog(
                         Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(18.dp), tint = GoldLight)
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            if (tab == "KOT") "Print A3 PDF" else "Print A4 PDF",
+                            if (tab == "KOT") tr(lang, "Print A3 PDF", "طباعة A3 PDF") else tr(lang, "Print A4 PDF", "طباعة A4 PDF"),
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
@@ -563,7 +567,7 @@ fun SlipPreviewDialog(
                     ) {
                         Icon(Icons.Default.PictureAsPdf, contentDescription = null, modifier = Modifier.size(18.dp), tint = CrimsonError)
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Save PDF", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(tr(lang, "Save PDF", "حفظ PDF"), fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                     Surface(
                         shape = RoundedCornerShape(12.dp),
