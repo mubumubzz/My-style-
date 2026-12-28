@@ -154,13 +154,13 @@ fun StockBarcodeLabelDialog(
                             textAlign = TextAlign.Center
                         )
                         if (showPrice) {
-                            Text(
-                                AtelierLogic.formatMoney(product.price, settings.currency),
+                            DirhamAmountText(
+                                amount = product.price,
+                                currency = settings.currency,
                                 fontFamily = JetBrainsMonoFamily,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Color.Black,
-                                lineHeight = 22.sp
+                                color = Color.Black
                             )
                         }
                         val subMeta = when {

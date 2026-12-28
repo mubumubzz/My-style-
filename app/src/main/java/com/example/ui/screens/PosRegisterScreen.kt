@@ -1395,6 +1395,8 @@ private fun PosReceiptDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(settings.name, fontSize = 14.sp, color = NavyObsidian, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val arName = settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
+                            Text(arName, fontSize = 10.sp, color = GoldDark, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("TRN: ${settings.trn} · Tel: ${settings.phone}", fontSize = 9.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Surface(

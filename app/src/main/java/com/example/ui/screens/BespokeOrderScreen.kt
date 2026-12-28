@@ -1033,6 +1033,7 @@ private fun BespokePieceCard(
                             modifier = Modifier.clickable {
                                 val isKwPreset = AtelierLogic.getStyleSkillCategory(preset.value) == "kuwaiti"
                                 val allowPocket = AtelierLogic.supportsChestPocket(preset.value)
+                                val allowTarboosha = AtelierLogic.supportsTarboosha(preset.value)
                                 onUpdate(
                                     piece.copy(
                                         spec = spec.copy(
@@ -1041,7 +1042,9 @@ private fun BespokePieceCard(
                                             placketType = preset.defaultPlacket,
                                             sleeveCuffType = if (isKwPreset) preset.defaultCuff else "None (بدون كف)",
                                             handCuff = if (isKwPreset) spec.handCuff else false,
-                                            tarbooshaType = preset.defaultTarboosha,
+                                            tarbooshaType = if (allowTarboosha) preset.defaultTarboosha else "None (Clean Placket)",
+                                            tarbooshaModelNumber = if (allowTarboosha) spec.tarbooshaModelNumber else "",
+                                            tarbooshaNote = if (allowTarboosha) spec.tarbooshaNote else "",
                                             chestPocketModel = if (allowPocket) spec.chestPocketModel else "None (Clean Chest)",
                                             pocketSketchStrokes = if (allowPocket) spec.pocketSketchStrokes else emptyList(),
                                             pocketSketchNote = if (allowPocket) spec.pocketSketchNote else "",
@@ -1097,54 +1100,72 @@ private fun BespokePieceCard(
                                 }
                             }
                             HorizontalDivider(color = Color(0xFFDDE3EC), thickness = 0.8.dp)
-                            val activeTh = AtelierLogic.kotTarbooshaCode(spec)
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("Tarboosha · طربوشة", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate)
-                                Text(
-                                    AtelierLogic.buildKotBreadcrumb(spec),
-                                    fontFamily = JetBrainsMonoFamily,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = GoldDark
-                                )
-                            }
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf(
-                                    Triple("TH SADA", "Tabooth", "TH SADA (Tarboosha Sada / Tabootha)"),
-                                    Triple("TH SP", "Muthar", "TH SP (Tarboosha Mutarak)"),
-                                    Triple("None", "No TH", "None (Clean Placket)")
-                                ).forEach { (lbl, sub, fullVal) ->
-                                    val isAct = (lbl == "TH SADA" && activeTh == "TH SADA") ||
-                                        (lbl == "TH SP" && activeTh == "TH SP") ||
-                                        (lbl == "None" && activeTh.isEmpty())
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = if (isAct) NavyObsidian else Color.White,
-                                        border = BorderStroke(if (isAct) 1.5.dp else 1.dp, if (isAct) BurnishedGold else Color(0xFFDDE3EC)),
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .minimumInteractiveComponentSize()
-                                            .clickable {
-                                                onUpdate(piece.copy(spec = spec.copy(tarbooshaType = fullVal)))
-                                            }
-                                            .testTag("kot_th_${lbl.lowercase().replace(" ", "_")}")
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally
+                            val allowTarboosha = AtelierLogic.supportsTarboosha(spec.style)
+                            if (allowTarboosha) {
+                                val activeTh = AtelierLogic.kotTarbooshaCode(spec)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Tarboosha · طربوشة", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate)
+                                    Text(
+                                        AtelierLogic.buildKotBreadcrumb(spec),
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldDark
+                                    )
+                                }
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf(
+                                        Triple("TH SADA", "Tabooth", "TH SADA (Tarboosha Sada / Tabootha)"),
+                                        Triple("TH SP", "Muthar", "TH SP (Tarboosha Mutarak)"),
+                                        Triple("None", "No TH", "None (Clean Placket)")
+                                    ).forEach { (lbl, sub, fullVal) ->
+                                        val isAct = (lbl == "TH SADA" && activeTh == "TH SADA") ||
+                                            (lbl == "TH SP" && activeTh == "TH SP") ||
+                                            (lbl == "None" && activeTh.isEmpty())
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = if (isAct) NavyObsidian else Color.White,
+                                            border = BorderStroke(if (isAct) 1.5.dp else 1.dp, if (isAct) BurnishedGold else Color(0xFFDDE3EC)),
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .minimumInteractiveComponentSize()
+                                                .clickable {
+                                                    onUpdate(piece.copy(spec = spec.copy(tarbooshaType = fullVal)))
+                                                }
+                                                .testTag("kot_th_${lbl.lowercase().replace(" ", "_")}")
                                         ) {
-                                            Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isAct) Color.White else NavyObsidian, maxLines = 1)
-                                            Text(sub, fontSize = 9.sp, color = if (isAct) GoldLight else MutedSlate, maxLines = 1)
+                                            Column(
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally
+                                            ) {
+                                                Text(lbl, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isAct) Color.White else NavyObsidian, maxLines = 1)
+                                                Text(sub, fontSize = 9.sp, color = if (isAct) GoldLight else MutedSlate, maxLines = 1)
+                                            }
                                         }
                                     }
                                 }
                             }
                             val activeOpen = AtelierLogic.kotOpeningCode(spec)
-                            Text("Opening / Button · فتحة / أزرار (Default: Saada)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Opening / Button · فتحة / أزرار (Default: Saada)", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate)
+                                if (!allowTarboosha) {
+                                    Text(
+                                        AtelierLogic.buildKotBreadcrumb(spec),
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldDark
+                                    )
+                                }
+                            }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 listOf(
                                     Triple("SADA", "Saada", "Saada Button (زر سادة)" to "Saada (سادة)"),
@@ -1659,29 +1680,31 @@ private fun BespokePieceCard(
                         }
                     )
 
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Tarboosha Model No. · رقم موديل الطربوشة", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
-                        Surface(shape = RoundedCornerShape(8.dp), color = Color.White, border = BorderStroke(1.dp, Color(0xFFDDE3EC))) {
-                            Text(
-                                spec.tarbooshaModelNumber.ifEmpty { "None / #" },
-                                fontFamily = JetBrainsMonoFamily,
-                                fontSize = 11.sp,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
+                    if (AtelierLogic.supportsTarboosha(spec.style)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Tarboosha Model No. · رقم موديل الطربوشة", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
+                            Surface(shape = RoundedCornerShape(8.dp), color = Color.White, border = BorderStroke(1.dp, Color(0xFFDDE3EC))) {
+                                Text(
+                                    spec.tarbooshaModelNumber.ifEmpty { "None / #" },
+                                    fontFamily = JetBrainsMonoFamily,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
-                    }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("None", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10").forEach { n ->
-                            val active = (n == "None" && spec.tarbooshaModelNumber.isEmpty()) || spec.tarbooshaModelNumber == n
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (active) NavyObsidian else Color.White,
-                                border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
-                                modifier = Modifier.clickable {
-                                    onUpdate(piece.copy(spec = spec.copy(tarbooshaModelNumber = if (n == "None") "" else n)))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("None", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10").forEach { n ->
+                                val active = (n == "None" && spec.tarbooshaModelNumber.isEmpty()) || spec.tarbooshaModelNumber == n
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (active) NavyObsidian else Color.White,
+                                    border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
+                                    modifier = Modifier.clickable {
+                                        onUpdate(piece.copy(spec = spec.copy(tarbooshaModelNumber = if (n == "None") "" else n)))
+                                    }
+                                ) {
+                                    Text(n, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else NavyObsidian, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                                 }
-                            ) {
-                                Text(n, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else NavyObsidian, modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
                             }
                         }
                     }

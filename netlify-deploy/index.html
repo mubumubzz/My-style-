@@ -559,7 +559,7 @@
   @page{size:A4 portrait;margin:10mm}
   @media print{
     :root,html,body,body.dark,body.ios-print-view{--bg:#fff!important;--surface:#fff!important;--surface-soft:#F8FAFC!important;--text:#0F172A!important;--muted:#475569!important;--border:#CBD5E1!important;background:#fff!important;color:#0F172A!important;padding:0!important;margin:0!important;height:auto!important;min-height:0!important;overflow:visible!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .topbar,.dock,.pos-cart-bar,.toast,.no-print,.lock-bg,#posCartFloat,#bootSplash,.print-stage-bar{display:none!important}
+    body.ios-print-view .print-stage-bar,.print-stage-bar,.print-doc-bar,.topbar,.dock,.pos-cart-bar,.toast,.no-print,.lock-bg,#posCartFloat,#bootSplash{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important;padding:0!important;margin:0!important}
     body.printing-stage #appMain,body.printing-stage .modal-bg,body.ios-print-view #appMain,body.ios-print-view .modal-bg{display:none!important}
     body.printing-stage #printStage,body.ios-print-view #printStage{display:block!important;position:static!important;width:100%!important;height:auto!important;min-height:0!important;overflow:visible!important;margin:0!important;padding:0!important;background:#fff!important;color:#0F172A!important}
     body.ios-print-view .print-stage-body{max-width:100%!important;margin:0!important;padding:0!important}
@@ -630,7 +630,7 @@
     { value:'Jallabiya', label:'Jallabiya', ar:'جلابية', skill:'kuwaiti', collar:'Kuwaiti Single Button', placket:'Hidden Button (In-Button)', cuff:'Open Straight (Emirati)', tarboosha:'None (Clean Placket)' },
     { value:'Saudi', label:'Saudi', ar:'سعودي', skill:'kuwaiti', collar:'Kuwaiti Double Button', placket:'Hidden Button (In-Button)', cuff:'Buttoned Cuff (2-Btn)', tarboosha:'None (Clean Placket)' },
     { value:'Qatari', label:'Qatari', ar:'قطري', skill:'kuwaiti', collar:'Soft Shirt Collar (Qatari)', placket:'Hidden Snap (Tich)', cuff:'Buttoned Cuff (1-Btn)', tarboosha:'None (Clean Placket)' },
-    { value:'Omani', label:'Omani', ar:'عماني', skill:'arabic', collar:'Omani Embroidered Neck', placket:'Single Loop Closure', cuff:'Open Straight (Emirati)', tarboosha:'Short Side Farkha (Omani)' },
+    { value:'Omani', label:'Omani', ar:'عماني', skill:'arabic', collar:'Omani Embroidered Neck', placket:'Single Loop Closure', cuff:'Open Straight (Emirati)', tarboosha:'None (Clean Placket)' },
     { value:'Bahraini', label:'Bahraini', ar:'بحريني', skill:'kuwaiti', collar:'Half-Collar V-Neck', placket:'Tich + Hidden Zip', cuff:'Plain Single Cuff', tarboosha:'None (Clean Placket)' }
   ];
 
@@ -912,7 +912,7 @@
     var ini = safeShop.split(/\s+/).filter(Boolean).slice(0,2).map(function(w){ return w.charAt(0).toUpperCase(); }).join('') || 'OW';
     return {
       settings: {
-        name: safeShop, nameAr:'', trn: String(trn||'').trim(), phone: String(phone||'').trim(),
+        name: safeShop, nameAr:'ماي ستايل للملابس الرجالية', trn: String(trn||'').trim(), phone: String(phone||'').trim(),
         address: String(address||'').trim(),
         orderBillPrefix: String(orderBillPrefix||'K-').replace(/\s+/g,'') || 'K-',
         nextOrderNumber: Math.max(1, parseInt(orderStartNumber, 10) || 1001),
@@ -1673,7 +1673,7 @@
       collarType: sp.collarType || 'Collarless Round (Emirati)',
       placketType: sp.placketType || 'Saada (سادة)',
       emiratiButtonType: sp.emiratiButtonType || 'Saada Button (زر سادة)',
-      tarbooshaType: sp.tarbooshaType || 'None (Clean Placket)',
+      tarbooshaType: supportsTarboosha(st) ? (sp.tarbooshaType || 'None (Clean Placket)') : 'None (Clean Placket)',
       mobilePocket: sp.mobilePocket || '1 Side - Right (يمين)',
       chestPocketModel: supportsChestPocket(st) ? (sp.chestPocketModel || '') : 'None (Clean Chest)',
       fabric: sp.fabric || FABRICS[0],
@@ -1722,12 +1722,13 @@
   // ============== CORE HELPERS ==============
   function esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
   function cur(){ return db.settings.currency || 'AED'; }
-  // Official Central Bank of the UAE (2025) Dirham symbol: D-contour + two centered horizontal bars
+  // Official Central Bank of the UAE (2025) Dirham symbol: flared-serif D + two fluttering curved horizontal bars
   function aedLogoSvg(extraStyle){
     var st = extraStyle ? ' style="'+extraStyle+'"' : '';
     return '<svg class="aed-sym" viewBox="0 0 100 100" fill="currentColor" aria-label="AED" role="img" xmlns="http://www.w3.org/2000/svg"'+st+'>'+
-      '<path fill-rule="evenodd" d="M22 12H52C73 12 84 28 84 50C84 72 73 88 52 88H22ZM35 23V77H50C64 77 71 65 71 50C71 35 64 23 50 23Z"/>'+
-      '<rect x="6" y="37" width="86" height="8"/><rect x="6" y="55" width="86" height="8"/></svg>';
+      '<path fill-rule="evenodd" d="M12.4 10H43C72 10 84 26 84 50C84 74 72 90 43 90H12.4C15.4 86.2 16 80.5 16 74V26C16 19.5 15.4 13.8 12.4 10ZM27.6 14.5V85.5H35C60 85.5 70.3 73 70.3 50C70.3 27 60 14.5 35 14.5Z"/>'+
+      '<path d="M4 35.9C5.6 37.8 8.2 38.3 11.5 38.3H86.8C91.5 38.3 95.4 40.3 96 44.4V48C94.5 46.4 91.5 46 87.5 46H13C7.6 46 4.2 43.4 4 38.8Z"/>'+
+      '<path d="M4 51.9C5.6 53.8 8.2 54.2 11.5 54.2H86.8C91.5 54.2 95.4 56.2 96 60.3V63.9C94.5 62.3 91.5 61.9 87.5 61.9H13C7.6 61.9 4.2 59.3 4 54.7Z"/></svg>';
   }
   function curHtml(){
     var c = cur();
@@ -1781,6 +1782,7 @@
     return 'SADA';
   }
   function kotTarbooshaCode(sp){
+    if (!sp || !supportsTarboosha(sp.style)) return '';
     var t = String((sp.tarbooshaType||'')+' '+(sp.tarbooshaNote||'')).toLowerCase();
     if (!t.trim() || t.indexOf('none')!==-1 || t.indexOf('clean')!==-1 || t.indexOf('بدون')!==-1) return '';
     if (t.indexOf('th sp')!==-1 || t.indexOf('mutar')!==-1 || t.indexOf('muthar')!==-1 || t.indexOf('special')!==-1 || t.indexOf('long')!==-1 || t.indexOf('مطرح')!==-1) return 'TH SP';
@@ -1853,6 +1855,9 @@
     var s = String(style||'').trim().toLowerCase();
     return s.indexOf('kuwait') !== -1 || s.indexOf('jallab') !== -1 || s.indexOf('saudi') !== -1 || s.indexOf('qatar') !== -1;
   }
+  function supportsTarboosha(style){
+    return String(style||'').trim().toLowerCase().indexOf('emirat') !== -1;
+  }
   function shouldShowChestPocket(spec){
     if (!spec || !supportsChestPocket(spec.style)) return false;
     var pm = String(spec.chestPocketModel||'').trim().toLowerCase();
@@ -1890,6 +1895,10 @@
     var src = logoSrc();
     if (src) return '<img src="'+esc(src)+'" alt="'+esc(db.settings.name)+'" style="width:'+sizePx+'px;height:'+sizePx+'px;object-fit:contain;border-radius:7px">';
     return '<svg width="'+Math.round(sizePx*0.9)+'" height="'+Math.round(sizePx*0.9)+'" viewBox="0 0 36 36" fill="none"><path d="M18 3L31 10.5V25.5L18 33L5 25.5V10.5L18 3Z" stroke="#0F172A" stroke-width="2.2" fill="#FBF6EA"/><path d="M18 7.5L27 12.7V23.3L18 28.5L9 23.3V12.7L18 7.5Z" stroke="#C5A059" stroke-width="1.4" fill="none"/><text x="18" y="21.5" text-anchor="middle" font-family="Georgia,serif" font-weight="800" font-size="11.5" fill="#0F172A">MS</text></svg>';
+  }
+  function shopNameAr(){
+    var v = String((db && db.settings && db.settings.nameAr) || '').trim();
+    return v || 'ماي ستايل للملابس الرجالية';
   }
 
   // ============== SAVE + AUTO TWO-WAY SYNC (BRANCH ISOLATED) ==============
@@ -3852,11 +3861,13 @@
               '</div>'+extraRateHint+
             '</div>'+
             '<div class="stack" style="margin-top:8px;gap:6px">'+
-              '<div><div class="between" style="margin-bottom:4px"><span class="lbl" style="margin:0">Tarboosha (KOT)</span><span class="mono" style="font-size:10px;font-weight:800;color:var(--gold-dark)">'+esc(buildKotBreadcrumb(draft))+'</span></div><div class="row" style="gap:4px">'+KOT_TARBOOSHAS.map(function(th, idx){
-                var active = (idx===0 && kotTarbooshaCode(draft)==='TH SADA') || (idx===1 && kotTarbooshaCode(draft)==='TH SP') || (idx===2 && !kotTarbooshaCode(draft));
-                return '<button type="button" class="pill '+(active?'active':'')+'" style="flex:1;justify-content:center;padding:5px 4px;font-size:10.5px" onclick="pickKotTarboosha('+idx+')">'+esc(th.label)+'</button>';
-              }).join('')+'</div></div>'+
-              '<div><div class="lbl" style="margin-bottom:4px">Opening / Button (Default: Saada)</div><div class="row" style="gap:4px">'+KOT_OPENINGS.map(function(op, idx){
+              (supportsTarboosha(draft.style) ? (
+                '<div><div class="between" style="margin-bottom:4px"><span class="lbl" style="margin:0">Tarboosha (KOT)</span><span class="mono" style="font-size:10px;font-weight:800;color:var(--gold-dark)">'+esc(buildKotBreadcrumb(draft))+'</span></div><div class="row" style="gap:4px">'+KOT_TARBOOSHAS.map(function(th, idx){
+                  var active = (idx===0 && kotTarbooshaCode(draft)==='TH SADA') || (idx===1 && kotTarbooshaCode(draft)==='TH SP') || (idx===2 && !kotTarbooshaCode(draft));
+                  return '<button type="button" class="pill '+(active?'active':'')+'" style="flex:1;justify-content:center;padding:5px 4px;font-size:10.5px" onclick="pickKotTarboosha('+idx+')">'+esc(th.label)+'</button>';
+                }).join('')+'</div></div>'
+              ) : '')+
+              '<div><div class="between" style="margin-bottom:4px"><span class="lbl" style="margin:0">Opening / Button (Default: Saada)</span>'+(supportsTarboosha(draft.style)?'':'<span class="mono" style="font-size:10px;font-weight:800;color:var(--gold-dark)">'+esc(buildKotBreadcrumb(draft))+'</span>')+'</div><div class="row" style="gap:4px">'+KOT_OPENINGS.map(function(op, idx){
                 var active = (idx===0 && kotOpeningCode(draft)==='SADA') || (idx===1 && kotOpeningCode(draft)==='PRESS') || (idx===2 && kotOpeningCode(draft)==='CHAIN');
                 return '<button type="button" class="pill '+(active?'active':'')+'" style="flex:1;justify-content:center;padding:5px 4px;font-size:10.5px" onclick="pickKotOpening('+idx+')">'+esc(op.label)+'</button>';
               }).join('')+'</div></div>'+
@@ -3992,6 +4003,7 @@
     var p = STYLES.find(function(x){ return x.value===st; }) || STYLES[0];
     draft.style = st; draft.collarType = p.collar; draft.placketType = p.placket;
     if (!isKuwaitiStyle(st)) draft.handCuff = false;
+    if (!supportsTarboosha(st)) draft.tarbooshaType = 'None (Clean Placket)';
     if (!supportsChestPocket(st)) { draft.chestPocketModel = 'None (Clean Chest)'; draft.showPocketPicker = false; draft.showPocketPad = false; draft.pocketSketchStrokes = []; draft.pocketSketchNote = ''; }
     draft.assignedTailor = pickFairTailor(st, draft.m.length);
     render();
@@ -4009,6 +4021,7 @@
     render();
   };
   window.pickKotTarboosha = function(i){
+    if (!supportsTarboosha(draft.style)) { draft.tarbooshaType = 'None (Clean Placket)'; render(); return; }
     var th = KOT_TARBOOSHAS[i]; if (!th) return;
     draft.tarbooshaType = th.value;
     render();
@@ -4142,7 +4155,7 @@
           id:'it-'+Date.now(), style:draft.style, measurementSystem:draft.measurementSystem,
           finishStyle:draft.finishStyle, outStitch:draft.outStitch, handCuff:isKuwaitiStyle(draft.style)&&draft.handCuff,
           collarType:draft.collarType, placketType:draft.placketType,
-          emiratiButtonType:draft.emiratiButtonType||'', tarbooshaType:draft.tarbooshaType||'',
+          emiratiButtonType:draft.emiratiButtonType||'', tarbooshaType:supportsTarboosha(draft.style)?(draft.tarbooshaType||'None (Clean Placket)'):'None (Clean Placket)',
           mobilePocket:draft.mobilePocket||'1 Side - Right (يمين)',
           chestPocketModel:supportsChestPocket(draft.style) ? (draft.chestPocketModel || 'None (Clean Chest)') : 'None (Clean Chest)',
           fabric:draft.fabric, fabricColorName:draft.fabricColorName, fabricColorHex:draft.fabricColorHex,
@@ -4296,7 +4309,7 @@
     var lastInv = (c.last && c.last.invoiceNo) ? c.last.invoiceNo : 'CLIENT';
     var qrPayload = 'CLIENT:'+c.key+'|NAME:'+c.name+'|TEL:'+c.phone+'|INV:'+lastInv+'|SHOP:'+db.settings.name;
     var barText = String(lastInv !== 'CLIENT' ? lastInv : (c.phone||'CLIENT')).replace(/[^A-Za-z0-9-]/g,'') || 'CLIENT';
-    var brandHdr = '<div class="row-nowrap" style="gap:9px;align-items:center"><div style="width:42px;height:42px;border:1px solid #CBD5E1;border-radius:8px;padding:3px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(34)+'</div><div><div style="font-family:var(--serif);font-size:15px;font-weight:800">'+esc(db.settings.name)+'</div><div style="font-size:9.5px;color:#9A742E;font-weight:700">CUSTOMER QR PASS · بطاقة العميل</div></div></div>';
+    var brandHdr = '<div class="row-nowrap" style="gap:9px;align-items:center"><div style="width:42px;height:42px;border:1px solid #CBD5E1;border-radius:8px;padding:3px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(34)+'</div><div><div style="font-family:var(--serif);font-size:15px;font-weight:800">'+esc(db.settings.name)+'</div><div dir="rtl" style="font-size:11px;font-weight:700;color:#8A6825;line-height:1.2">'+esc(shopNameAr())+'</div><div style="font-size:9.5px;color:#9A742E;font-weight:700">CUSTOMER QR PASS · بطاقة العميل</div></div></div>';
     var cardHtml = '<div class="slip" style="text-align:center"><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">'+esc(c.tier.toUpperCase())+'</span></div><hr>'+
       '<div style="font-size:18px;font-weight:800">'+esc(c.name)+'</div>'+
       '<div class="mono" style="font-size:12px;color:#475569">'+esc(c.phone)+'</div>'+
@@ -4993,7 +5006,7 @@
     var s = db.retailSales.find(function(x){ return x.id===saleId; }); if(!s) return;
     var barText = String(s.billNo||'POS-501').replace(/[^A-Za-z0-9-]/g,'') || 'POS-501';
     var qrText = 'BILL:'+s.billNo+'|NAME:'+(s.customerName||'Walk-in')+'|TEL:'+(s.customerPhone||'')+'|TOTAL:'+Number(s.totalAmount||0).toFixed(2)+'|MODE:'+s.paymentMode;
-    var brandHdr = '<div class="row-nowrap" style="gap:8px;align-items:center"><div style="width:36px;height:36px;border:1px solid #CBD5E1;border-radius:7px;padding:2px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(30)+'</div><div><div style="font-family:var(--serif);font-size:14.5px;font-weight:800;color:#0F172A">'+esc(db.settings.name)+'</div><div style="font-size:8.8px;color:#475569">'+esc(db.settings.address||'')+'</div><div style="font-size:8.8px;color:#0F172A;font-weight:700">TRN: '+esc(db.settings.trn||'—')+' · Tel: '+esc(db.settings.phone||'')+'</div></div></div>';
+    var brandHdr = '<div class="row-nowrap" style="gap:8px;align-items:center"><div style="width:36px;height:36px;border:1px solid #CBD5E1;border-radius:7px;padding:2px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(30)+'</div><div><div style="font-family:var(--serif);font-size:14.5px;font-weight:800;color:#0F172A;line-height:1.15">'+esc(db.settings.name)+'</div><div dir="rtl" style="font-size:10.5px;font-weight:700;color:#8A6825;line-height:1.2;text-align:left">'+esc(shopNameAr())+'</div><div style="font-size:8.8px;color:#475569">'+esc(db.settings.address||'')+'</div><div style="font-size:8.8px;color:#0F172A;font-weight:700">TRN: '+esc(db.settings.trn||'—')+' · Tel: '+esc(db.settings.phone||'')+'</div></div></div>';
     var itemRows = (s.items||[]).map(function(i, idx){
       var uPrice = Number(i.price)||0, q = Number(i.qty)||1, lineTot = uPrice*q;
       return '<tr><td class="c">'+(idx+1)+'</td><td><strong>'+esc(i.name)+'</strong>'+(i.sku?' <span style="font-size:8.8px;color:#64748B">('+esc(i.sku)+')</span>':'')+'</td><td class="c">'+q+'</td><td class="r">'+fmtHtml(uPrice)+'</td><td class="r"><strong>'+fmtHtml(lineTot)+'</strong></td></tr>';
@@ -5485,7 +5498,8 @@
       })()+
       '<div class="card"><div class="between"><div class="card-title">Master Tailors</div><button class="btn btn-sm" onclick="addTailorPrompt()">+ Add</button></div>'+tailorRows+'</div>'+
       '<div class="card stack"><div class="card-title">Shop Profile</div>'+
-        '<input class="field" id="sName" value="'+esc(db.settings.name)+'" placeholder="Shop Name">'+
+        '<input class="field" id="sName" value="'+esc(db.settings.name)+'" placeholder="Shop Name (English)">'+
+        '<input class="field" id="sNameAr" dir="rtl" value="'+esc(shopNameAr())+'" placeholder="اسم المحل بالعربية">'+
         '<div class="grid2"><input class="field" id="sTrn" value="'+esc(db.settings.trn)+'" placeholder="UAE TRN"><input class="field" id="sPhone" value="'+esc(db.settings.phone)+'" placeholder="Phone"></div>'+
         '<textarea class="field" id="sAddr" rows="2">'+esc(db.settings.address)+'</textarea>'+
         '<button class="btn btn-gold" onclick="saveProfile()">Save Shop Profile</button></div>'+
@@ -5530,6 +5544,8 @@
   };
   window.saveProfile = function(){
     db.settings.name=document.getElementById('sName').value.trim()||db.settings.name;
+    var sArEl = document.getElementById('sNameAr');
+    if (sArEl) db.settings.nameAr = sArEl.value.trim() || 'ماي ستايل للملابس الرجالية';
     db.settings.trn=document.getElementById('sTrn').value.trim();
     db.settings.phone=document.getElementById('sPhone').value.trim();
     db.settings.address=document.getElementById('sAddr').value.trim();
@@ -6387,7 +6403,7 @@
     var it=itemsArr[0], sp=it.spec||{}, m=it.measurements||{};
     var qrText = 'INV:'+o.invoiceNo+'|NAME:'+o.customerName+'|TEL:'+o.customerPhone+'|PCS:'+pcs+'|BAL:'+due.toFixed(2);
     var barText = String(o.invoiceNo||'K-1001').replace(/[^A-Za-z0-9-]/g,'') || 'K-1001';
-    var brandHdr = '<div class="row-nowrap" style="gap:10px;align-items:center"><div style="width:48px;height:48px;border:1px solid #CBD5E1;border-radius:9px;padding:3px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(40)+'</div><div><div style="font-family:var(--serif);font-size:17px;font-weight:800;color:#0F172A">'+esc(db.settings.name)+'</div><div style="font-size:10px;color:#475569">'+esc(db.settings.address||'')+'</div><div style="font-size:10px;color:#0F172A;font-weight:700">TRN: '+esc(db.settings.trn||'—')+' · Tel: '+esc(db.settings.phone||'')+'</div></div></div>';
+    var brandHdr = '<div class="row-nowrap" style="gap:10px;align-items:center"><div style="width:48px;height:48px;border:1px solid #CBD5E1;border-radius:9px;padding:3px;display:flex;align-items:center;justify-content:center;background:#fff">'+logoMarkup(40)+'</div><div><div style="font-family:var(--serif);font-size:17px;font-weight:800;color:#0F172A;line-height:1.15">'+esc(db.settings.name)+'</div><div dir="rtl" style="font-size:12px;font-weight:700;color:#8A6825;line-height:1.25;text-align:left">'+esc(shopNameAr())+'</div><div style="font-size:10px;color:#475569">'+esc(db.settings.address||'')+'</div><div style="font-size:10px;color:#0F172A;font-weight:700">TRN: '+esc(db.settings.trn||'—')+' · Tel: '+esc(db.settings.phone||'')+'</div></div></div>';
 
     var pOpt = pocketOptFor(sp.chestPocketModel);
     var cOpt = collarOptFor(sp.collarType);
@@ -6601,7 +6617,7 @@
       '.pocket-badge .pb-ico svg{display:block;width:100%;height:100%;max-width:100%;max-height:100%}'+
       '.inv-pocket-thumb{width:52px;height:57px;border:1.3px solid #C5A059;border-radius:7px;background:#FAF8F3;display:inline-flex;align-items:center;justify-content:center;padding:2px;flex-shrink:0}'+
       '.inv-pocket-thumb svg{display:block;width:100%;height:100%}'+
-      '@media print{html,body{padding:0!important;margin:0!important;height:auto!important;overflow:visible!important}.no-print,.print-doc-bar{display:none!important}.print-doc-body{padding:0!important;margin:0!important}.slip{max-width:100%!important;margin-bottom:0!important}.slip.slip-pos{page-break-after:auto!important;margin:0!important;padding:8px 10px!important;font-size:9.8px!important;line-height:1.22!important}}'+
+      '@media print{html,body{padding:0!important;margin:0!important;height:auto!important;overflow:visible!important}body .print-doc-bar,.print-doc-bar,.no-print{display:none!important;visibility:hidden!important;height:0!important;overflow:hidden!important}.print-doc-body{padding:0!important;margin:0!important}.slip{max-width:100%!important;margin-bottom:0!important}.slip.slip-pos{page-break-after:auto!important;margin:0!important;padding:8px 10px!important;font-size:9.8px!important;line-height:1.22!important}}'+
       '</style></head><body>'+
       '<div class="print-doc-bar no-print"><div class="print-doc-bar-row"><button type="button" class="pd-print" onclick="window.print()">'+btnPrint+'</button><button type="button" class="pd-close" onclick="window.close()">'+btnClose+'</button></div><div class="print-doc-hint">'+hintTxt+'</div></div>'+
       '<div class="print-doc-body">'+innerHtml+'</div></body></html>';

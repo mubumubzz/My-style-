@@ -143,6 +143,7 @@ fun SettingsScreen(
         }
     }
     var shopName by remember(db.settings.name) { mutableStateOf(db.settings.name) }
+    var shopNameAr by remember(db.settings.nameAr) { mutableStateOf(db.settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }) }
     var shopTrn by remember(db.settings.trn) { mutableStateOf(db.settings.trn) }
     var shopPhone by remember(db.settings.phone) { mutableStateOf(db.settings.phone) }
     var shopAddress by remember(db.settings.address) { mutableStateOf(db.settings.address) }
@@ -542,7 +543,9 @@ fun SettingsScreen(
             AtelierCard {
                 Text("Shop Profile & Invoice Header", style = MaterialTheme.typography.titleMedium)
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(value = shopName, onValueChange = { shopName = it }, label = { Text("Shop Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = shopName, onValueChange = { shopName = it }, label = { Text("Shop Name (English)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(value = shopNameAr, onValueChange = { shopNameAr = it }, label = { Text("Shop Name (Arabic) · اسم المحل بالعربية") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = shopTrn, onValueChange = { shopTrn = it }, label = { Text("UAE TRN") }, singleLine = true, modifier = Modifier.weight(1f))
@@ -555,7 +558,7 @@ fun SettingsScreen(
                     text = "Save Profile",
                     onClick = {
                         onUpdateSettings {
-                            it.copy(name = shopName, trn = shopTrn, phone = shopPhone, address = shopAddress)
+                            it.copy(name = shopName, nameAr = shopNameAr.ifBlank { "ماي ستايل للملابس الرجالية" }, trn = shopTrn, phone = shopPhone, address = shopAddress)
                         }
                     },
                     modifier = Modifier.fillMaxWidth()

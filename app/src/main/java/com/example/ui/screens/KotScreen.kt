@@ -566,7 +566,7 @@ fun KotScreen(
                                     SpecLine("Placket / Chain:", s.placketType)
                                     SpecLine("Chest Pocket:", "Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}")
                                 }
-                                if (s.tarbooshaModelNumber.isNotEmpty()) SpecLine("Tarboosha Model:", "#${s.tarbooshaModelNumber}")
+                                if (AtelierLogic.supportsTarboosha(s.style) && s.tarbooshaModelNumber.isNotEmpty()) SpecLine("Tarboosha Model:", "#${s.tarbooshaModelNumber}")
                                 SpecLine("Hand Kuwaiti:", if (s.handKuwaiti) "Yes" else "None")
                                 SpecLine("Stitch:", s.stitchingType)
                                 SpecLine("Mobile Pocket:", s.mobilePocket)
@@ -604,7 +604,7 @@ fun KotScreen(
                         if (s.workTags.isNotEmpty()) {
                             Text("Work: ${s.workTags.joinToString(" · ")}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = GoldDark)
                         }
-                        if (s.tarbooshaNote.isNotBlank()) {
+                        if (AtelierLogic.supportsTarboosha(s.style) && s.tarbooshaNote.isNotBlank()) {
                             Text("Tarboosha: ${s.tarbooshaNote}", fontSize = 11.5.sp, color = NavyObsidian)
                         }
                         if (s.notes.isNotBlank()) {

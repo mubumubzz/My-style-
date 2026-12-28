@@ -197,6 +197,10 @@ object AtelierLogic {
         return pm.isNotEmpty() && !pm.startsWith("none") && !pm.contains("no pocket") && pm != "clean chest"
     }
 
+    /** Tarboosha (TH SADA / TH SP) is only supported for Emirati style. */
+    fun supportsTarboosha(style: String): Boolean =
+        style.trim().lowercase().contains("emirat")
+
     fun formatBillNo(prefix: String, number: Int, fallbackPrefix: String = "K-"): String {
         val clean = prefix.trim().replace(Regex("\\s+"), "").ifBlank { fallbackPrefix }
         return "$clean${number.coerceAtLeast(1)}"
@@ -247,6 +251,7 @@ object AtelierLogic {
     }
 
     fun kotTarbooshaCode(spec: BespokeKandooraItem): String {
+        if (!supportsTarboosha(spec.style)) return ""
         val t = "${spec.tarbooshaType} ${spec.tarbooshaNote}".lowercase()
         return when {
             t.isBlank() || t.contains("none") || t.contains("clean") || t.contains("بدون") -> ""

@@ -148,7 +148,14 @@ object PdfPrintEngine {
                 c.drawRoundRect(rect, 8f, 8f, boxStroke)
 
                 c.drawText(p.name.take(22), left + 8f, top + 14f, paint(NAVY, 8f, bold = true))
-                c.drawText(AtelierLogic.formatMoney(p.price, settings.currency), left + 8f, top + 28f, paint(Color.BLACK, 12.5f, bold = true, mono = true))
+                DirhamCanvasDrawer.drawAmount(
+                    c,
+                    p.price,
+                    left + 8f,
+                    top + 28f,
+                    paint(Color.BLACK, 12.5f, bold = true, mono = true),
+                    currency = settings.currency
+                )
                 c.drawText("${p.sku} · STK: ${p.stock}", left + cellW - 8f, top + 27f, paint(GOLD_DARK, 7f, bold = true, mono = true).apply { textAlign = Paint.Align.RIGHT })
 
                 val code = p.barcode.ifBlank { p.sku }
@@ -215,11 +222,14 @@ object PdfPrintEngine {
                 var curY = titleY
                 if (showPrice) {
                     curY += if (mode == "THERMAL_58") 15.5f else 12f
-                    c.drawText(
-                        AtelierLogic.formatMoney(product.price, settings.currency),
+                    DirhamCanvasDrawer.drawAmount(
+                        c,
+                        product.price,
                         wPt / 2f,
                         curY,
-                        paint(Color.BLACK, priceSize, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER }
+                        paint(Color.BLACK, priceSize, bold = true, mono = true),
+                        currency = settings.currency,
+                        alignCenter = true
                     )
                 }
                 val subLine = when {
@@ -295,11 +305,14 @@ object PdfPrintEngine {
                     var cellY = top + (if (hasLogo) 25f else 23f)
                     if (showPrice) {
                         cellY += 16f
-                        c.drawText(
-                            AtelierLogic.formatMoney(product.price, settings.currency),
+                        DirhamCanvasDrawer.drawAmount(
+                            c,
+                            product.price,
                             left + cellW / 2f,
                             cellY,
-                            paint(Color.BLACK, 14.5f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER }
+                            paint(Color.BLACK, 14.5f, bold = true, mono = true),
+                            currency = settings.currency,
+                            alignCenter = true
                         )
                     }
                     val subMeta = when {
@@ -688,8 +701,11 @@ object PdfPrintEngine {
                     c.drawRoundRect(RectF(86f, 80f, 134f, 128f), 10f, 10f, fillPaint(Color.WHITE))
                     c.drawBitmap(logo, null, RectF(90f, 84f, 130f, 124f), null)
                 }
-                c.drawText(settings.name, if (logo != null) 148f else 88f, 106f, paint(Color.WHITE, 18f, bold = true))
-                c.drawText("CUSTOMER QR PASS · بطاقة العميل", if (logo != null) 148f else 88f, 126f, paint(Color.parseColor("#E7CFA0"), 10f, bold = true))
+                val qx = if (logo != null) 148f else 88f
+                c.drawText(settings.name, qx, 100f, paint(Color.WHITE, 18f, bold = true))
+                val qAr = settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
+                c.drawText(qAr, qx, 117f, paint(Color.parseColor("#E7CFA0"), 11f, bold = true))
+                c.drawText("CUSTOMER QR PASS · بطاقة العميل", qx, 134f, paint(Color.parseColor("#CBD5E1"), 9.2f, bold = true))
 
                 c.drawText(client.name, cx, 182f, paint(NAVY, 22f, bold = true).apply { textAlign = Paint.Align.CENTER })
                 c.drawText(client.phone, cx, 206f, paint(SLATE, 13f, mono = true).apply { textAlign = Paint.Align.CENTER })
@@ -1069,9 +1085,11 @@ object PdfPrintEngine {
             c.drawBitmap(it, null, RectF(m + 22f, m + 22f, m + 72f, m + 72f), null)
         }
         val hx = if (logo != null) m + 90f else m + 20f
-        c.drawText(settings.name, hx, m + 42f, paint(Color.WHITE, 20f, bold = true))
-        c.drawText("DELIVERY PRINT · PICKUP SLIP (A4)", hx, m + 64f, paint(GOLD, 12f, bold = true))
-        c.drawText("Tel: ${settings.phone}", hx, m + 82f, paint(Color.parseColor("#CBD5E1"), 10f))
+        c.drawText(settings.name, hx, m + 36f, paint(Color.WHITE, 19f, bold = true))
+        val dAr = settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
+        c.drawText(dAr, hx, m + 54f, paint(GOLD, 11.5f, bold = true))
+        c.drawText("DELIVERY PRINT · PICKUP SLIP (A4)", hx, m + 71f, paint(Color.parseColor("#E2E8F0"), 10.5f, bold = true))
+        c.drawText("Tel: ${settings.phone}", hx, m + 86f, paint(Color.parseColor("#CBD5E1"), 9.5f))
 
         val invRight = paint(GOLD, 22f, bold = true, mono = true).apply { textAlign = Paint.Align.RIGHT }
         c.drawText(order.invoiceNo, A4_WIDTH - m - 20f, m + 50f, invRight)
@@ -1116,27 +1134,36 @@ object PdfPrintEngine {
                 paint(EMERALD, 34f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER }
             )
         } else {
-            val balPaint = paint(CRIMSON, 23f, bold = true, mono = true)
-            val numStr = String.format(java.util.Locale.US, "%,.2f", bal)
-            val symSz = maxOf(10f, balPaint.textSize * 0.92f)
-            val gap = maxOf(2f, balPaint.textSize * 0.16f)
-            val isAed = settings.currency.isBlank() || settings.currency.equals("AED", ignoreCase = true)
-            val totalW = (if (isAed) symSz + gap else balPaint.measureText("${settings.currency} ")) + balPaint.measureText(numStr)
             DirhamCanvasDrawer.drawAmount(
                 c,
                 bal,
-                rightCard.centerX() - totalW / 2f,
+                rightCard.centerX(),
                 rightCard.top + 80f,
-                balPaint,
-                settings.currency
+                paint(CRIMSON, 23f, bold = true, mono = true),
+                settings.currency,
+                alignCenter = true
             )
         }
-        c.drawText(
-            "Total: ${AtelierLogic.formatMoney(order.totalAmount, settings.currency)}  ·  Paid: ${AtelierLogic.formatMoney(order.advancePaid + order.balancePaid, settings.currency)}",
-            rightCard.centerX(),
-            rightCard.top + 108f,
-            paint(SLATE, 8.8f).apply { textAlign = Paint.Align.CENTER }
-        )
+        run {
+            val infoPaint = paint(SLATE, 8.8f)
+            val paidAmt = order.advancePaid + order.balancePaid
+            val totLbl = "Total: "
+            val sepLbl = "  ·  Paid: "
+            val totLblW = infoPaint.measureText(totLbl)
+            val totAmtW = DirhamCanvasDrawer.measureAmountWidth(order.totalAmount, infoPaint, settings.currency)
+            val sepW = infoPaint.measureText(sepLbl)
+            val paidAmtW = DirhamCanvasDrawer.measureAmountWidth(paidAmt, infoPaint, settings.currency)
+            val rowW = totLblW + totAmtW + sepW + paidAmtW
+            var rx = rightCard.centerX() - rowW / 2f
+            val ry = rightCard.top + 108f
+            c.drawText(totLbl, rx, ry, infoPaint)
+            rx += totLblW
+            DirhamCanvasDrawer.drawAmount(c, order.totalAmount, rx, ry, infoPaint, settings.currency)
+            rx += totAmtW
+            c.drawText(sepLbl, rx, ry, infoPaint)
+            rx += sepW
+            DirhamCanvasDrawer.drawAmount(c, paidAmt, rx, ry, infoPaint, settings.currency)
+        }
         y += 148f
 
         // Piece Summary + Pocket Drawing Strip (only for Saudi, Kuwaiti, Jallabiya, Qatari)
@@ -1276,7 +1303,22 @@ object PdfPrintEngine {
         c.drawText("MASTER TAILOR", A3_WIDTH - margin - 18f, y + 20f, paint(GOLD_DARK, 10f, bold = true).apply { textAlign = Paint.Align.RIGHT })
         c.drawText(s.assignedTailor.ifBlank { "Unassigned" }.substringBefore(" ("), A3_WIDTH - margin - 18f, y + 44f, paint(NAVY, 17.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
         if (showTailorWages) {
-            c.drawText("Rate: ${settings.currency} ${"%.0f".format(s.tailorPieceRate)}/pc", A3_WIDTH - margin - 18f, y + 64f, paint(SLATE, 11.5f).apply { textAlign = Paint.Align.RIGHT })
+            val ratePaint = paint(SLATE, 11.5f)
+            val suffix = "/pc"
+            val sfxW = ratePaint.measureText(suffix)
+            val rx = A3_WIDTH - margin - 18f
+            DirhamCanvasDrawer.drawAmount(
+                c,
+                s.tailorPieceRate,
+                rx - sfxW,
+                y + 64f,
+                ratePaint,
+                currency = settings.currency,
+                prefix = "Rate: ",
+                decimals = 0,
+                alignRight = true
+            )
+            c.drawText(suffix, rx - sfxW, y + 64f, ratePaint)
         }
         y += 88f
 
@@ -1524,7 +1566,8 @@ object PdfPrintEngine {
         c.drawBitmap(qrBmp, null, RectF(qrLeft, footY + 1f, qrLeft + qrSize, footY + 1f + qrSize), null)
         c.drawText("Order QR", qrLeft + qrSize / 2f, footY + qrSize + 13f, paint(MUTED, 7.8f).apply { textAlign = Paint.Align.CENTER })
 
-        c.drawText("A3 Master Cutting & Stitching Sheet · ${settings.name}", margin, footY + 34f, paint(MUTED, 10.5f, bold = true))
+        val kAr = settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
+        c.drawText("A3 Master Cutting & Stitching Sheet · ${settings.name} · $kAr", margin, footY + 34f, paint(MUTED, 10.5f, bold = true))
     }
 
     private fun drawEmptyKotA3(c: Canvas, order: BespokeOrder, settings: ShopSettings) {

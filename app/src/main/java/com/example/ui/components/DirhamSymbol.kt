@@ -128,17 +128,31 @@ object DirhamCanvasDrawer {
 
         val dPath = Path().apply {
             fillType = Path.FillType.EVEN_ODD
-            moveTo(px(22f), py(12f))
-            lineTo(px(52f), py(12f))
-            cubicTo(px(73f), py(12f), px(84f), py(28f), px(84f), py(50f))
-            cubicTo(px(84f), py(72f), px(73f), py(88f), px(52f), py(88f))
-            lineTo(px(22f), py(88f))
+            moveTo(px(12.4f), py(10f))
+            lineTo(px(43f), py(10f))
+            cubicTo(px(72f), py(10f), px(84f), py(26f), px(84f), py(50f))
+            cubicTo(px(84f), py(74f), px(72f), py(90f), px(43f), py(90f))
+            lineTo(px(12.4f), py(90f))
+            cubicTo(px(15.4f), py(86.2f), px(16f), py(80.5f), px(16f), py(74f))
+            lineTo(px(16f), py(26f))
+            cubicTo(px(16f), py(19.5f), px(15.4f), py(13.8f), px(12.4f), py(10f))
             close()
-            moveTo(px(35f), py(23f))
-            lineTo(px(35f), py(77f))
-            lineTo(px(50f), py(77f))
-            cubicTo(px(64f), py(77f), px(71f), py(65f), px(71f), py(50f))
-            cubicTo(px(71f), py(35f), px(64f), py(23f), px(50f), py(23f))
+            moveTo(px(27.6f), py(14.5f))
+            lineTo(px(27.6f), py(85.5f))
+            lineTo(px(35f), py(85.5f))
+            cubicTo(px(60f), py(85.5f), px(70.3f), py(73f), px(70.3f), py(50f))
+            cubicTo(px(70.3f), py(27f), px(60f), py(14.5f), px(35f), py(14.5f))
+            close()
+        }
+        fun flutteringBar(yTipL: Float, yTop: Float, yBot: Float, yTipR: Float) = Path().apply {
+            moveTo(px(4f), py(yTipL))
+            cubicTo(px(5.6f), py(yTop - 0.5f), px(8.2f), py(yTop), px(11.5f), py(yTop))
+            lineTo(px(86.8f), py(yTop))
+            cubicTo(px(91.5f), py(yTop), px(95.4f), py(yTop + 2f), px(96f), py(yTipR - 3.6f))
+            lineTo(px(96f), py(yTipR))
+            cubicTo(px(94.5f), py(yBot + 0.4f), px(91.5f), py(yBot), px(87.5f), py(yBot))
+            lineTo(px(13f), py(yBot))
+            cubicTo(px(7.6f), py(yBot), px(4.2f), py(yBot - 2.6f), px(4f), py(yTipL + 2.9f))
             close()
         }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -146,12 +160,30 @@ object DirhamCanvasDrawer {
             style = Paint.Style.FILL
         }
         canvas.drawPath(dPath, paint)
-        canvas.drawRect(px(6f), py(37f), px(92f), py(45f), paint)
-        canvas.drawRect(px(6f), py(55f), px(92f), py(63f), paint)
+        canvas.drawPath(flutteringBar(35.9f, 38.3f, 46.0f, 48.0f), paint)
+        canvas.drawPath(flutteringBar(51.9f, 54.2f, 61.9f, 63.9f), paint)
+    }
+
+    fun measureAmountWidth(
+        amount: Double,
+        paint: Paint,
+        currency: String = "AED",
+        prefix: String = "",
+        decimals: Int = 2
+    ): Float {
+        val safe = if (amount.isFinite()) amount else 0.0
+        val numStr = if (decimals <= 0) String.format(Locale.US, "%,.0f", safe)
+        else String.format(Locale.US, "%,.${decimals}f", safe)
+        val isAed = currency.isBlank() || currency.equals("AED", ignoreCase = true)
+        val symSize = maxOf(5.5f, paint.textSize * 0.92f)
+        val gap = maxOf(1.6f, paint.textSize * 0.16f)
+        val pfxW = if (prefix.isNotEmpty()) paint.measureText(prefix) else 0f
+        val symW = if (isAed) symSize + gap else paint.measureText("$currency ")
+        return pfxW + symW + paint.measureText(numStr)
     }
 
     /**
-     * Draws "[Đ] 150.00" aligned either left (at x) or right (ending at x).
+     * Draws "[Đ] 150.00" aligned left (at x), right (ending at x), or centered (around x).
      * Matches CBUAE guideline: symbol placed directly left of numeric amount.
      */
     fun drawAmount(
@@ -163,7 +195,8 @@ object DirhamCanvasDrawer {
         currency: String = "AED",
         prefix: String = "",
         decimals: Int = 2,
-        alignRight: Boolean = false
+        alignRight: Boolean = false,
+        alignCenter: Boolean = false
     ) {
         val safe = if (amount.isFinite()) amount else 0.0
         val numStr = if (decimals <= 0) String.format(Locale.US, "%,.0f", safe)
@@ -179,7 +212,11 @@ object DirhamCanvasDrawer {
         val numW = paint.measureText(numStr)
         val totalW = pfxW + symW + numW
 
-        var cursor = if (alignRight) x - totalW else x
+        var cursor = when {
+            alignCenter -> x - totalW / 2f
+            alignRight -> x - totalW
+            else -> x
+        }
         if (prefix.isNotEmpty()) {
             canvas.drawText(prefix, cursor, baselineY, paint)
             cursor += pfxW
