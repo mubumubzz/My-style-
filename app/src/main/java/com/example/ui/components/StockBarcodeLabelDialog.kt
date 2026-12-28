@@ -153,18 +153,30 @@ fun StockBarcodeLabelDialog(
                             color = Color.Black,
                             textAlign = TextAlign.Center
                         )
-                        val meta = buildList {
-                            if (showPrice) add(AtelierLogic.formatMoney(product.price, settings.currency))
-                            if (showStockQty) add("STK: ${product.stock} PCS")
-                            if (isEmpty()) add("SKU: ${product.sku}")
-                        }.joinToString("  ·  ")
-                        Text(
-                            meta,
-                            fontFamily = JetBrainsMonoFamily,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = Color.Black
-                        )
+                        if (showPrice) {
+                            Text(
+                                AtelierLogic.formatMoney(product.price, settings.currency),
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.Black,
+                                lineHeight = 22.sp
+                            )
+                        }
+                        val subMeta = when {
+                            showStockQty -> "STK: ${product.stock} PCS"
+                            !showPrice -> "SKU: ${product.sku}"
+                            else -> ""
+                        }
+                        if (subMeta.isNotEmpty()) {
+                            Text(
+                                subMeta,
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.Black
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         RealBarcode128Image(
                             code = code,

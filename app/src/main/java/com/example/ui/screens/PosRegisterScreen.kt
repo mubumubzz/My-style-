@@ -1487,15 +1487,15 @@ private fun PosReceiptDialog(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.End
                     ) {
-                        RealQrCodeImage(content = qrPayload, size = 56.dp)
-                        Spacer(modifier = Modifier.width(10.dp))
+                        RealQrCodeImage(content = qrPayload, size = 46.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
                         RealBarcode128Image(
                             code = barCode,
-                            height = 30.dp,
-                            modifier = Modifier.widthIn(max = 165.dp)
+                            height = 26.dp,
+                            modifier = Modifier.width(122.dp)
                         )
                     }
                     Text(

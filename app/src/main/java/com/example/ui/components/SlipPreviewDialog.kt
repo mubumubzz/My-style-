@@ -259,15 +259,15 @@ fun SlipPreviewDialog(
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.End
                         ) {
-                            RealQrCodeImage(content = qrPayload, size = 76.dp)
-                            Spacer(modifier = Modifier.width(12.dp))
+                            RealQrCodeImage(content = qrPayload, size = 50.dp)
+                            Spacer(modifier = Modifier.width(8.dp))
                             RealBarcode128Image(
                                 code = primaryBarcode,
-                                height = 46.dp,
-                                modifier = Modifier.weight(1f)
+                                height = 30.dp,
+                                modifier = Modifier.width(126.dp)
                             )
                         }
                     }
@@ -416,19 +416,29 @@ fun SlipPreviewDialog(
                                 }
                             }
 
-                            RealQrCodeImage(content = qrPayload, size = 132.dp)
-                            Text("QR Code · ${order.invoiceNo}", fontSize = 10.sp, color = Color(0xFF64748B))
-
-                            RealBarcode128Image(
-                                code = primaryBarcode,
-                                height = 54.dp,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp)
-                            )
-                            Text(
-                                "Due: ${order.deliveryDate} · Status: ${order.status}",
-                                fontSize = 11.sp,
-                                color = Color(0xFF475569)
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    "Due: ${order.deliveryDate}\n${order.status}",
+                                    fontSize = 10.sp,
+                                    color = Color(0xFF475569),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    RealQrCodeImage(content = qrPayload, size = 50.dp)
+                                    RealBarcode128Image(
+                                        code = primaryBarcode,
+                                        height = 30.dp,
+                                        modifier = Modifier.width(126.dp)
+                                    )
+                                }
+                            }
                         }
                     }
 
