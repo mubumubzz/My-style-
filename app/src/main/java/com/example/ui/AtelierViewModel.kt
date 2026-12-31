@@ -1289,13 +1289,32 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             prev.copy(
                 retailSales = listOf(sale) + prev.retailSales,
                 products = prev.products.map { p ->
-                    val sold = sale.items.find { it.productId == p.id }
-                    if (sold != null) p.copy(stock = (p.stock - sold.qty).coerceAtLeast(0)) else p
+                    val lines = sale.items.filter { it.productId == p.id }
+                    if (lines.isEmpty()) p
+                    else if (AtelierLogic.isFootwearProduct(p) && p.footwearSizes.isNotEmpty()) {
+                        lines.fold(p) { acc, line ->
+                            AtelierLogic.adjustFootwearSizeQty(acc, line.selectedSizeVariantId, line.selectedSize, -line.qty)
+                        }
+                    } else {
+                        val totSold = lines.sumOf { it.qty }
+                        p.copy(stock = (p.stock - totSold).coerceAtLeast(0))
+                    }
                 },
                 settings = prev.settings.copy(nextRetailBillNumber = prev.settings.nextRetailBillNumber + 1)
             )
         }
         showToast("Retail bill ${sale.billNo} completed!")
+    }
+
+    fun adjustProductFootwearSizeQty(productId: String, variantId: String, sizeLabel: String, delta: Int) {
+        val ts = nowIso()
+        updateDb { prev ->
+            prev.copy(products = prev.products.map { p ->
+                if (p.id == productId) {
+                    AtelierLogic.adjustFootwearSizeQty(p, variantId, sizeLabel, delta).copy(updatedAtIso = ts)
+                } else p
+            })
+        }
     }
 
     fun saveHeldPosBill(held: HeldPosBill) {
@@ -1312,8 +1331,106 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun addCategory(category: Category) {
-        updateDb { prev -> prev.copy(categories = prev.categories + category) }
-        showToast("Category added.")
+        val isFwCat = AtelierLogic.isFootwearCategoryName(category.name)
+        var movedCount = 0
+        val ts = nowIso()
+        updateDb { prev ->
+            val nextCats = prev.categories + category
+            val nextProds = if (isFwCat) {
+                prev.products.map { p ->
+                    val currCatName = prev.categories.find { it.id == p.categoryId }?.name.orEmpty()
+                    if (AtelierLogic.isFootwearProduct(p) && !AtelierLogic.isFootwearCategoryName(currCatName)) {
+                        movedCount++
+                        p.copy(categoryId = category.id, updatedAtIso = ts)
+                    } else p
+                }
+            } else prev.products
+            prev.copy(categories = nextCats, products = nextProds)
+        }
+        if (movedCount > 0) {
+            showToast("Added ${category.name} & moved $movedCount footwear item${if (movedCount == 1) "" else "s"} into it.")
+        } else {
+            showToast("Category added.")
+        }
+    }
+
+    fun updateCategory(category: Category) {
+        val isFwCat = AtelierLogic.isFootwearCategoryName(category.name)
+        var movedCount = 0
+        val ts = nowIso()
+        updateDb { prev ->
+            val nextCats = prev.categories.map { if (it.id == category.id) category else it }
+            val nextProds = if (isFwCat) {
+                prev.products.map { p ->
+                    val currCatName = prev.categories.find { it.id == p.categoryId }?.name.orEmpty()
+                    if (AtelierLogic.isFootwearProduct(p) && p.categoryId != category.id && !AtelierLogic.isFootwearCategoryName(currCatName)) {
+                        movedCount++
+                        p.copy(categoryId = category.id, updatedAtIso = ts)
+                    } else p
+                }
+            } else prev.products
+            prev.copy(categories = nextCats, products = nextProds)
+        }
+        if (movedCount > 0) {
+            showToast("Updated ${category.name} & moved $movedCount footwear item${if (movedCount == 1) "" else "s"} into it.")
+        } else {
+            showToast("Category updated.")
+        }
+    }
+
+    fun moveCategory(categoryId: String, delta: Int) {
+        updateDb { prev ->
+            val list = prev.categories.toMutableList()
+            val idx = list.indexOfFirst { it.id == categoryId }
+            val target = idx + delta
+            if (idx !in list.indices || target !in list.indices) return@updateDb prev
+            val item = list.removeAt(idx)
+            list.add(target, item)
+            prev.copy(categories = list)
+        }
+    }
+
+    fun deleteCategory(categoryId: String) {
+        var movedCount = 0
+        val ts = nowIso()
+        updateDb { prev ->
+            if (prev.categories.size <= 1) return@updateDb prev
+            val nextCats = prev.categories.filterNot { it.id == categoryId }
+            val fallbackId = nextCats.firstOrNull()?.id.orEmpty()
+            val nextProds = prev.products.map { p ->
+                if (p.categoryId == categoryId) {
+                    movedCount++
+                    p.copy(categoryId = fallbackId, updatedAtIso = ts)
+                } else p
+            }
+            prev.copy(categories = nextCats, products = nextProds)
+        }
+        if (movedCount > 0) {
+            showToast("Category deleted ($movedCount item${if (movedCount == 1) "" else "s"} moved).")
+        } else {
+            showToast("Category deleted.")
+        }
+    }
+
+    fun moveAllFootwearToCategory(categoryId: String) {
+        var movedCount = 0
+        val ts = nowIso()
+        var catName = "Footwear"
+        updateDb { prev ->
+            catName = prev.categories.find { it.id == categoryId }?.name ?: "Footwear"
+            val nextProds = prev.products.map { p ->
+                if (AtelierLogic.isFootwearProduct(p) && p.categoryId != categoryId) {
+                    movedCount++
+                    p.copy(categoryId = categoryId, updatedAtIso = ts)
+                } else p
+            }
+            prev.copy(products = nextProds)
+        }
+        if (movedCount > 0) {
+            showToast("Moved $movedCount footwear item${if (movedCount == 1) "" else "s"} into $catName.")
+        } else {
+            showToast("All footwear items are already in $catName.")
+        }
     }
 
     fun addProduct(product: ProductItem) {
@@ -1656,8 +1773,15 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     if (s.id == saleId) s.copy(status = "Cancelled", refundReason = reason.ifBlank { "Bill cancelled" }) else s
                 },
                 products = prev.products.map { p ->
-                    val line = target.items.find { it.productId == p.id }
-                    if (line != null) p.copy(stock = p.stock + line.qty) else p
+                    val lines = target.items.filter { it.productId == p.id }
+                    if (lines.isEmpty()) p
+                    else if (AtelierLogic.isFootwearProduct(p) && p.footwearSizes.isNotEmpty()) {
+                        lines.fold(p) { acc, line ->
+                            AtelierLogic.adjustFootwearSizeQty(acc, line.selectedSizeVariantId, line.selectedSize, line.qty)
+                        }
+                    } else {
+                        p.copy(stock = p.stock + lines.sumOf { it.qty })
+                    }
                 }
             )
         }
@@ -1673,8 +1797,15 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
                     if (s.id == saleId) s.copy(status = "Refunded", refundReason = reason.ifBlank { "Customer refunded" }) else s
                 },
                 products = prev.products.map { p ->
-                    val line = target.items.find { it.productId == p.id }
-                    if (line != null) p.copy(stock = p.stock + line.qty) else p
+                    val lines = target.items.filter { it.productId == p.id }
+                    if (lines.isEmpty()) p
+                    else if (AtelierLogic.isFootwearProduct(p) && p.footwearSizes.isNotEmpty()) {
+                        lines.fold(p) { acc, line ->
+                            AtelierLogic.adjustFootwearSizeQty(acc, line.selectedSizeVariantId, line.selectedSize, line.qty)
+                        }
+                    } else {
+                        p.copy(stock = p.stock + lines.sumOf { it.qty })
+                    }
                 }
             )
         }

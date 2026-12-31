@@ -431,10 +431,8 @@ fun KotScreen(
             val m = entry.item.measurements
             val conv = AtelierLogic.computeCutConversion(s.style, s.measurementSystem, m.length)
             val rateBd = AtelierLogic.calculateTailorPieceRate(entry.item, db.settings.tailorPricing)
-            val unitWage = if (s.tailorPieceRate > 0) s.tailorPieceRate else rateBd.total
-            val prefixCode = if (AtelierLogic.getStyleSkillCategory(s.style) == "kuwaiti") "KW" else "AR"
-            val finCode = s.finishStyle.substringBefore(" ").uppercase()
-            val thCode = if (s.tarbooshaModelNumber.isNotEmpty()) " · TH #${s.tarbooshaModelNumber}" else ""
+            val unitWage = rateBd.total
+            val kotBreadcrumb = AtelierLogic.buildKotBreadcrumb(s)
 
             val (nextStage, nextLabel, btnColor) = when (s.itemStatus) {
                 "In Cutting" -> Triple("Cutting Done", "Mark Cutting Done →", NavyObsidian)
@@ -513,39 +511,85 @@ fun KotScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("$prefixCode · $finCode$thCode", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NavyObsidian)
+                                Text(kotBreadcrumb, fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NavyObsidian)
                                 Surface(shape = RoundedCornerShape(6.dp), color = Color(0xFFFAF2DE)) {
                                     Text("${s.quantity} PCS", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = GoldDark, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                                 }
                             }
                         }
 
-                        // Fabric & Tailor Row
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            val isReady = s.itemStatus == "Ready"
-                            Box(
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isReady) EmeraldSuccess else Color.Transparent)
-                                    .border(1.5.dp, if (isReady) EmeraldSuccess else Color(0xFF94A3B8), CircleShape)
-                                    .clickable { if (nextStage.isNotEmpty()) onUpdateItemStatus(o.id, s.id, nextStage) },
-                                contentAlignment = Alignment.Center
+                        // Highlighted Fabric / Cloth & Tailor Price Card
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFFFFBF0),
+                            border = BorderStroke(1.5.dp, BurnishedGold),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                if (isReady) Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("${s.fabric} — ${s.fabricColorName} (#${s.fabricColorNumber})", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
-                                val tailorLabel = if (showTailorStatsAndWages || isTailorLocked) {
-                                    "Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} (AED ${unitWage.toInt()}/pc × ${s.quantity} = Total AED ${(unitWage * s.quantity).toInt()})"
-                                } else {
-                                    "Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }}"
+                                val isReady = s.itemStatus == "Ready"
+                                Box(
+                                    modifier = Modifier
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isReady) EmeraldSuccess else Color.White)
+                                        .border(1.5.dp, if (isReady) EmeraldSuccess else Color(0xFF94A3B8), CircleShape)
+                                        .clickable { if (nextStage.isNotEmpty()) onUpdateItemStatus(o.id, s.id, nextStage) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isReady) Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
                                 }
-                                Text(
-                                    "${s.fabricMeters} · ${s.fabricSource} · $tailorLabel",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MutedSlate
-                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        "FABRIC / CLOTH",
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = GoldDark,
+                                        letterSpacing = 0.5.sp
+                                    )
+                                    Text(
+                                        "${s.fabric.ifBlank { "Cloth" }}${if (s.fabricColorName.isNotBlank()) " — ${s.fabricColorName}" else ""}${if (s.fabricColorNumber.isNotBlank()) " (#${s.fabricColorNumber})" else ""}",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = NavyObsidian
+                                    )
+                                    Text(
+                                        "${s.fabricMeters} · ${s.fabricSource} · Inner: ${s.innerCloth}",
+                                        fontSize = 10.5.sp,
+                                        color = Color(0xFF475569)
+                                    )
+                                }
+                                if (showTailorStatsAndWages || isTailorLocked) {
+                                    Surface(
+                                        shape = RoundedCornerShape(10.dp),
+                                        color = NavyObsidian
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            horizontalAlignment = Alignment.End
+                                        ) {
+                                            Text("TAILOR PRICE", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE7CFA0))
+                                            Text(
+                                                "${db.settings.currency} ${unitWage.toInt()}/pc",
+                                                fontFamily = JetBrainsMonoFamily,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White
+                                            )
+                                            if (s.quantity > 1) {
+                                                Text(
+                                                    "Tot ${db.settings.currency} ${(unitWage * s.quantity).toInt()}",
+                                                    fontFamily = JetBrainsMonoFamily,
+                                                    fontSize = 9.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color(0xFF6EE7B7)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -591,8 +635,7 @@ fun KotScreen(
                             }
                         }
 
-                        // Exact Master Tailor KOT measurement format:
-                        // Row 1: Length | Hand Len | Open/Righal | N <Neck>
+                        // Row 1: Length | Shoulder | Hand Len | Open/Righal | N <Neck>
                         // Row 2: Body | Hip | Bottom
                         // Row 3: SADA / PRESS / CHAIN  ·  TH SP / TH SADA
                         TailorKotMeasureBlock(
@@ -601,14 +644,104 @@ fun KotScreen(
                             conversion = conv
                         )
 
-                        if (s.workTags.isNotEmpty()) {
-                            Text("Work: ${s.workTags.joinToString(" · ")}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = GoldDark)
+                        // Highlighted Extra Details: Pockets | Work Tags | Stitch Extras | Special Notes
+                        val pocketHighlights = buildList {
+                            if (AtelierLogic.shouldShowChestPocket(s)) add("Chest: M${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} ${s.chestPocketModel}")
+                            if (s.mobilePocket.isNotBlank()) add("Mobile: ${s.mobilePocket}")
+                            if (s.penPocket.isNotBlank()) add("Pen: ${s.penPocket}")
+                            if (s.pockets.isNotEmpty()) add("Side/Inner: ${s.pockets.joinToString(", ")}")
+                        }
+                        val extraHighlights = buildList {
+                            if (s.outStitch) add("Out Stitch")
+                            if (s.handCuff) add("Hand Cuff")
+                            if (s.handKuwaiti) add("Hand Kuwaiti")
+                            if (s.includeKuwaitiTag) add("& Kuwaiti")
+                            addAll(s.emiratiWorks)
+                            addAll(s.workTags)
+                        }.distinct()
+                        if (pocketHighlights.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFEEF2FF),
+                                border = BorderStroke(1.dp, Color(0xFF818CF8)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                    Text("POCKETS / جيب", fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF4338CA))
+                                    Text(pocketHighlights.joinToString("  ·  "), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                                }
+                            }
+                        }
+                        if (extraHighlights.isNotEmpty()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFEF3C7),
+                                border = BorderStroke(1.dp, Color(0xFFD97706)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+                                    Text("WORK & EXTRAS", fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF92400E))
+                                    Text(extraHighlights.joinToString("  ·  "), fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                                }
+                            }
                         }
                         if (AtelierLogic.supportsTarboosha(s.style) && s.tarbooshaNote.isNotBlank()) {
-                            Text("Tarboosha: ${s.tarbooshaNote}", fontSize = 11.5.sp, color = NavyObsidian)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFDF2F8),
+                                border = BorderStroke(1.dp, Color(0xFFDB2777)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("TARBOOSHA: ${s.tarbooshaNote}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                            }
                         }
                         if (s.notes.isNotBlank()) {
-                            Text("Note: ${s.notes}", fontSize = 11.5.sp, color = MutedSlate)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color(0xFFFAF6EC),
+                                border = BorderStroke(1.dp, BurnishedGold),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("NOTE: ${s.notes}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = NavyObsidian, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                            }
+                        }
+                        // Bottom Tailor (left) & PCS Corner Badge (right)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFF8FAFC),
+                            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("TAILOR", fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = MutedSlate)
+                                    Text(
+                                        s.assignedTailor.ifBlank { "Unassigned" }.substringBefore(" ("),
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NavyObsidian,
+                                        maxLines = 1
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = NavyObsidian,
+                                    border = BorderStroke(1.2.dp, BurnishedGold)
+                                ) {
+                                    Text(
+                                        "${s.quantity.coerceAtLeast(1)} PCS",
+                                        fontFamily = JetBrainsMonoFamily,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = GoldLight,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                         if (s.sketchStrokes.isNotEmpty()) {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

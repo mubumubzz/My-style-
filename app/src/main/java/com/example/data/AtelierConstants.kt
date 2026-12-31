@@ -214,7 +214,7 @@ object AtelierConstants {
         "None (Clean Placket)"
     )
 
-    val FINISH_STYLES = listOf("Sada (سادة)", "Bath (باث)", "None (بدون)")
+    val FINISH_STYLES = listOf("Sada (سادة)", "Bath (باث)")
 
     val MEASUREMENT_SYSTEMS = listOf("Arabic (عربي)", "Kuwaiti (كويتي)")
 
@@ -327,6 +327,9 @@ object AtelierConstants {
         "CP Fabric",
         "Cufflinks Slot"
     )
+
+    val FOOTWEAR_SIZES = listOf("38", "39", "40", "41", "42", "43", "44", "45", "46")
+    val FOOTWEAR_RUN_PRESET = listOf("39", "40", "41", "42", "43", "44")
 
     val EXPENSE_CATEGORIES = listOf(
         "Fabric Rolls",

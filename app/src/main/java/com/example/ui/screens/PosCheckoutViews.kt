@@ -924,7 +924,7 @@ private fun PosCartItemCard(
     onQtyChange: (Int) -> Unit,
     onEditNote: () -> Unit
 ) {
-    var priceText by remember(line.productId, line.price) {
+    var priceText by remember(line.productId, line.selectedSizeVariantId, line.price) {
         mutableStateOf(formatCleanNum(line.price).ifEmpty { "0" })
     }
     val initial = line.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "P"
@@ -969,6 +969,18 @@ private fun PosCartItemCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val specText = AtelierLogic.formatCartLineSpec(line)
+                    if (specText.isNotBlank()) {
+                        Text(
+                            text = specText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = JetBrainsMonoFamily,
+                            color = TicketIndigo,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = if (line.note.isBlank()) "+ Add Note" else "Note: ${line.note}",
                         fontSize = 12.5.sp,

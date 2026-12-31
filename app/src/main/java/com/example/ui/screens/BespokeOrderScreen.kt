@@ -1348,17 +1348,27 @@ private fun BespokePieceCard(
                         border = BorderStroke(1.dp, Color(0xFFDDE3EC))
                     ) {
                         Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                listOf("None (بدون)" to "None", "Sada (سادة)" to "Saada", "Bath (باث)" to "Bath").forEach { (valKey, label) ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                val currentFinish = AtelierLogic.kotFinishCode(spec)
+                                listOf("Sada (سادة)" to "Sada", "Bath (باث)" to "Bath").forEach { (valKey, label) ->
                                     val ar = valKey.substringAfter("(").substringBefore(")")
-                                    val active = spec.finishStyle == valKey
+                                    val active = (label == "Bath" && currentFinish == "BATH") ||
+                                        (label == "Sada" && currentFinish == "SADA")
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = if (active) NavyObsidian else Color.Transparent,
-                                        modifier = Modifier.clickable { onUpdate(piece.copy(spec = spec.copy(finishStyle = valKey))) }
+                                        color = if (active) NavyObsidian else Color.White,
+                                        border = BorderStroke(1.dp, if (active) BurnishedGold else Color(0xFFDDE3EC)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { onUpdate(piece.copy(spec = spec.copy(finishStyle = valKey))) }
                                     ) {
-                                        Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text(label, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = if (active) Color.White else NavyObsidian)
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(label, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, color = if (active) Color.White else NavyObsidian)
                                             Text(ar, fontSize = 11.sp, color = if (active) GoldLight else MutedSlate)
                                         }
                                     }
@@ -2724,8 +2734,8 @@ private fun GlassCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.82f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.82f))
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
     ) {
         Column(modifier = Modifier.padding(14.dp)) { content() }
     }

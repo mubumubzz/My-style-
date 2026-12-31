@@ -126,7 +126,7 @@ data class BespokeKandooraItem(
     val innerCloth: String = "None",
     val price: Double = 420.0,
     val assignedTailor: String = "",
-    val tailorPieceRate: Double = 55.0,
+    val tailorPieceRate: Double = 0.0,
     val quantity: Int = 1,
     val notes: String = "",
     val drawingNotes: String = "",
@@ -239,7 +239,7 @@ data class TailorMaster(
     val name: String,
     val specialty: String,
     val skills: List<String> = listOf("arabic"),
-    val rate: Double = 55.0,
+    val rate: Double = 22.0,
     val active: Boolean = true
 )
 
@@ -264,6 +264,15 @@ data class FabricVariant(
 )
 
 @JsonClass(generateAdapter = true)
+data class FootwearSizeVariant(
+    val id: String = "",
+    val size: String = "",
+    val color: String = "",
+    val stockQty: Int = 0,
+    val barcode: String = ""
+)
+
+@JsonClass(generateAdapter = true)
 data class ProductItem(
     val id: String,
     val sku: String,
@@ -285,7 +294,11 @@ data class ProductItem(
     val updatedAtIso: String = "",
     val costCode: String = "",
     val bespokeRate: Double = 0.0,
-    val perPieceMeters: Double = 0.0
+    val perPieceMeters: Double = 0.0,
+    val brandName: String = "",
+    val modelNumber: String = "",
+    val isFootwear: Boolean = false,
+    val footwearSizes: List<FootwearSizeVariant> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)
@@ -336,7 +349,11 @@ data class RetailCartLine(
     val name: String,
     val price: Double,
     val qty: Int,
-    val note: String = ""
+    val note: String = "",
+    val selectedSize: String = "",
+    val selectedSizeVariantId: String = "",
+    val brandName: String = "",
+    val modelNumber: String = ""
 )
 
 @JsonClass(generateAdapter = true)

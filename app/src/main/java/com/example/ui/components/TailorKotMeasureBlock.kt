@@ -40,7 +40,7 @@ import com.example.ui.theme.NavyObsidian
 
 /**
  * Exact workshop Tailor KOT measurement card:
- *   Row 1: Length  |  Hand Len  |  Open / Righal (stacked fraction)  |  N <Neck>
+ *   Row 1: Length  |  Shoulder  |  Hand Len  |  Open / Righal (stacked fraction)  |  N <Neck>
  *   Row 2: Body    |  Hip       |  Bottom
  *   Row 3: SADA / PRESS / CHAIN  ·  TH SP / TH SADA
  */
@@ -57,6 +57,7 @@ fun TailorKotMeasureBlock(
     } else {
         AtelierLogic.formatFraction(measurements.length)
     }
+    val finishCode = AtelierLogic.kotFinishCode(spec)
     val openCode = AtelierLogic.kotOpeningCode(spec)
     val thCode = AtelierLogic.kotTarbooshaCode(spec)
     val borderColor = Color(0xFFCBD5E1)
@@ -68,7 +69,7 @@ fun TailorKotMeasureBlock(
             .background(Color.White)
             .border(1.8.dp, NavyObsidian, RoundedCornerShape(12.dp))
     ) {
-        // Row 1: Length | Hand Len | Open / Righal | N Neck
+        // Row 1: Length | Shoulder | Hand Len | Open / Righal | N Neck
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -79,13 +80,13 @@ fun TailorKotMeasureBlock(
                     .weight(1f)
                     .fillMaxHeight()
                     .background(if (isConvertedLen) AmberSoft else Color.White)
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     if (isConvertedLen) "CUT LEN" else "LENGTH",
-                    fontSize = 8.5.sp,
+                    fontSize = 7.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (isConvertedLen) AmberHighlight else MutedSlate,
                     maxLines = 1
@@ -94,14 +95,14 @@ fun TailorKotMeasureBlock(
                     displayLen.ifBlank { "—" },
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontSize = 15.5.sp,
                     color = if (isConvertedLen) Color(0xFF92400E) else NavyObsidian,
                     maxLines = 1
                 )
                 if (isConvertedLen) {
                     Text(
                         "Orig ${AtelierLogic.formatFraction(measurements.length)}\"",
-                        fontSize = 8.sp,
+                        fontSize = 7.sp,
                         color = AmberHighlight,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
@@ -113,18 +114,40 @@ fun TailorKotMeasureBlock(
 
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(0.95f)
                     .fillMaxHeight()
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                    .background(Color(0xFFFFFBF0))
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("HAND LEN", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
+                Text("SHOULDER", fontSize = 7.sp, fontWeight = FontWeight.Bold, color = GoldDark, maxLines = 1)
+                Text(
+                    AtelierLogic.formatFraction(measurements.shoulder).ifBlank { "—" },
+                    fontFamily = JetBrainsMonoFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.5.sp,
+                    color = NavyObsidian,
+                    maxLines = 1
+                )
+            }
+
+            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(borderColor))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("HAND LEN", fontSize = 7.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
                 Text(
                     AtelierLogic.formatFraction(measurements.sleeve).ifBlank { "—" },
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
+                    fontSize = 15.5.sp,
                     color = NavyObsidian,
                     maxLines = 1
                 )
@@ -135,31 +158,31 @@ fun TailorKotMeasureBlock(
             // Open over horizontal divider over Righal
             Column(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(1.05f)
                     .fillMaxHeight()
-                    .padding(vertical = 6.dp, horizontal = 6.dp),
+                    .padding(vertical = 5.dp, horizontal = 3.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("OPEN/RIGHAL", fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
+                Text("OPEN/RIGHAL", fontSize = 6.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
                 Text(
                     AtelierLogic.formatFraction(measurements.cuff).ifBlank { "—" },
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 12.5.sp,
                     color = NavyObsidian,
                     maxLines = 1
                 )
                 HorizontalDivider(
-                    thickness = 2.dp,
+                    thickness = 1.8.dp,
                     color = NavyObsidian,
-                    modifier = Modifier.fillMaxWidth(0.75f).padding(vertical = 2.dp)
+                    modifier = Modifier.fillMaxWidth(0.75f).padding(vertical = 1.5.dp)
                 )
                 Text(
                     AtelierLogic.formatFraction(measurements.armhole).ifBlank { "—" },
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = 12.5.sp,
                     color = NavyObsidian,
                     maxLines = 1
                 )
@@ -169,18 +192,18 @@ fun TailorKotMeasureBlock(
 
             Column(
                 modifier = Modifier
-                    .weight(1.05f)
+                    .weight(1f)
                     .fillMaxHeight()
-                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                    .padding(vertical = 8.dp, horizontal = 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text("NECK", fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
+                Text("NECK", fontSize = 7.5.sp, fontWeight = FontWeight.Bold, color = MutedSlate, maxLines = 1)
                 Text(
                     "N ${AtelierLogic.formatFraction(measurements.neck).ifBlank { "—" }}",
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontSize = 14.5.sp,
                     color = NavyObsidian,
                     maxLines = 1,
                     textAlign = TextAlign.Center
@@ -225,7 +248,7 @@ fun TailorKotMeasureBlock(
 
         HorizontalDivider(thickness = 1.2.dp, color = borderColor)
 
-        // Row 3: Shorthand Style Code Strip (SADA / PRESS / CHAIN  ·  TH SP / TH SADA)
+        // Row 3: Shorthand Style Code Strip (SADA / BATH  ·  optional PRESS / CHAIN  ·  TH SP / TH SADA)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -239,13 +262,28 @@ fun TailorKotMeasureBlock(
                 color = NavyObsidian
             ) {
                 Text(
-                    openCode,
+                    finishCode,
                     fontFamily = JetBrainsMonoFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
                     color = Color.White,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                 )
+            }
+            if (openCode != "SADA") {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFF1E293B)
+                ) {
+                    Text(
+                        openCode,
+                        fontFamily = JetBrainsMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
+                        color = Color(0xFFE7CFA0),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                    )
+                }
             }
             if (thCode.isNotEmpty()) {
                 Surface(
@@ -267,7 +305,6 @@ fun TailorKotMeasureBlock(
     }
 
     val extras = listOfNotNull(
-        measurements.shoulder.takeIf { it.isNotBlank() }?.let { "Sh: ${AtelierLogic.formatFraction(it)}" },
         measurements.neckTotal.takeIf { it.isNotBlank() }?.let { "Neck Tot: ${AtelierLogic.formatFraction(it)}" },
         measurements.seat.takeIf { it.isNotBlank() }?.let { "Seat: ${AtelierLogic.formatFraction(it)}" },
         measurements.bodyFull.takeIf { it.isNotBlank() }?.let { "Body Full: ${AtelierLogic.formatFraction(it)}" }

@@ -17,24 +17,24 @@
   :root{
     --navy:#0F172A; --navy-2:#1E293B; --navy-3:#334155;
     --gold:#C5A059; --gold-light:#E7CFA0; --gold-dark:#9A742E; --gold-soft:#F7F0E0;
-    --bg-a:#E7E1D5; --bg-b:#C8D3E0; --bg-c:#E2EBF4;
-    --surface:rgba(255,255,255,.80); --surface-solid:#FFFFFF; --surface-soft:rgba(248,250,252,.88);
-    --border:rgba(255,255,255,.78); --border-strong:rgba(15,23,42,.12);
+    --bg-a:#F6F4EF; --bg-b:#F8F9FB; --bg-c:#F4F5F7;
+    --surface:#FFFFFF; --surface-solid:#FFFFFF; --surface-soft:#F8FAFC;
+    --border:#E2E8F0; --border-strong:rgba(15,23,42,.14);
     --text:#0F172A; --text-2:#475569; --muted:#64748B;
     --green:#059669; --green-soft:#D1FAE5;
     --red:#DC2626; --red-soft:#FEE2E2;
     --amber:#D97706; --amber-soft:#FEF3C7;
     --blue:#1D4ED8; --blue-soft:#DBEAFE;
-    --shadow:0 8px 28px rgba(15,23,42,.06);
-    --shadow-lg:0 14px 36px rgba(15,23,42,.14);
-    --radius:22px; --radius-md:16px; --radius-sm:12px;
+    --shadow:0 4px 16px rgba(15,23,42,.05);
+    --shadow-lg:0 12px 32px rgba(15,23,42,.12);
+    --radius:20px; --radius-md:14px; --radius-sm:10px;
     --serif:'Playfair Display',Georgia,serif;
     --sans:'Plus Jakarta Sans',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
     --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
   }
   body.dark{
     --bg-a:#060C18; --bg-b:#0F1E38; --bg-c:#162640;
-    --surface:rgba(22,32,50,.82); --surface-solid:#162032; --surface-soft:rgba(30,41,59,.88);
+    --surface:rgba(22,32,50,.92); --surface-solid:#162032; --surface-soft:rgba(30,41,59,.92);
     --border:rgba(255,255,255,.14); --border-strong:rgba(226,232,240,.14);
     --text:#F8FAFC; --text-2:#CBD5E1; --muted:#94A3B8;
     --gold-soft:#3A2D15; --green-soft:rgba(5,150,105,.18); --red-soft:rgba(220,38,38,.18);
@@ -46,21 +46,21 @@
   html,body{margin:0;padding:0;min-height:100%}
   body{
     font-family:var(--sans); color:var(--text);
-    background:linear-gradient(160deg, var(--bg-a), var(--bg-b) 52%, var(--bg-c));
-    background-attachment:fixed;
+    background:var(--bg-a);
     padding-bottom:108px;
     font-size:13.5px; line-height:1.42;
   }
-  /* Ambient Light Layer behind Liquid Crystal frosted UI */
-  .ambient-bg{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
-  .ambient-orb{position:absolute;border-radius:50%;filter:blur(72px);-webkit-filter:blur(72px);will-change:transform;animation:ambientDrift 18s ease-in-out infinite alternate}
-  .ambient-orb.orb-1{width:64vw;height:64vw;max-width:520px;max-height:520px;top:-12vh;right:-14vw;background:radial-gradient(circle,rgba(231,197,130,.58) 0%,rgba(231,197,130,0) 70%)}
-  .ambient-orb.orb-2{width:70vw;height:70vw;max-width:560px;max-height:560px;top:24vh;left:-18vw;background:radial-gradient(circle,rgba(147,197,253,.56) 0%,rgba(147,197,253,0) 70%);animation-delay:-6s;animation-duration:22s}
-  .ambient-orb.orb-3{width:66vw;height:66vw;max-width:540px;max-height:540px;bottom:-14vh;right:-10vw;background:radial-gradient(circle,rgba(196,181,253,.46) 0%,rgba(196,181,253,0) 70%);animation-delay:-11s;animation-duration:20s}
-  body.dark .ambient-orb.orb-1{background:radial-gradient(circle,rgba(223,184,107,.32) 0%,rgba(223,184,107,0) 70%)}
-  body.dark .ambient-orb.orb-2{background:radial-gradient(circle,rgba(59,130,246,.34) 0%,rgba(59,130,246,0) 70%)}
-  body.dark .ambient-orb.orb-3{background:radial-gradient(circle,rgba(34,211,238,.22) 0%,rgba(34,211,238,0) 70%)}
-  @keyframes ambientDrift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(24px,18px,0) scale(1.06)}100%{transform:translate3d(-18px,28px,0) scale(.96)}}
+  body.dark{
+    background:linear-gradient(160deg, var(--bg-a), var(--bg-b) 52%, var(--bg-c));
+    background-attachment:fixed;
+  }
+  /* Clean classic light theme: hide colored ambient orbs in light mode */
+  .ambient-bg{display:none;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+  body.dark .ambient-bg{display:block}
+  .ambient-orb{position:absolute;border-radius:50%;filter:blur(72px);-webkit-filter:blur(72px);will-change:transform}
+  body.dark .ambient-orb.orb-1{width:64vw;height:64vw;max-width:520px;max-height:520px;top:-12vh;right:-14vw;background:radial-gradient(circle,rgba(223,184,107,.24) 0%,rgba(223,184,107,0) 70%)}
+  body.dark .ambient-orb.orb-2{width:70vw;height:70vw;max-width:560px;max-height:560px;top:24vh;left:-18vw;background:radial-gradient(circle,rgba(59,130,246,.24) 0%,rgba(59,130,246,0) 70%)}
+  body.dark .ambient-orb.orb-3{width:66vw;height:66vw;max-width:540px;max-height:540px;bottom:-14vh;right:-10vw;background:radial-gradient(circle,rgba(34,211,238,.16) 0%,rgba(34,211,238,0) 70%)}
 
   /* Sticky Frosted Top Bar (Exact Android Match) */
   .topbar{
@@ -469,22 +469,43 @@
   .slip-sign-row{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:18px;padding-top:10px;font-size:10px;color:#475569;text-align:center}
   /* Exact Master Tailor KOT Measurement Card */
   .kot-sheet{border:2px solid #0F172A;border-radius:12px;overflow:hidden;background:#FFFFFF;margin-top:8px;color:#0F172A}
-  .kot-r1{display:grid;grid-template-columns:1fr 1fr 1fr 1.08fr;border-bottom:1.4px solid #CBD5E1}
+  .kot-r1{display:grid;grid-template-columns:1fr 0.95fr 1fr 1.05fr 1fr;border-bottom:1.4px solid #CBD5E1}
   .kot-r2{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1.4px solid #CBD5E1}
-  .kot-cell{padding:9px 5px;text-align:center;border-right:1px solid #CBD5E1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}
+  .kot-cell{padding:8px 3px;text-align:center;border-right:1px solid #CBD5E1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0}
   .kot-cell:last-child{border-right:none}
   .kot-cell.conv{background:#FEF2F2;color:#991B1B}
-  .kot-lbl{font-size:8.5px;font-weight:800;letter-spacing:.35px;color:#64748B;text-transform:uppercase;line-height:1.1}
+  .kot-cell.sh{background:#FFFBF0}
+  .kot-cell.sh .kot-lbl{color:#9A742E}
+  .kot-lbl{font-size:7.5px;font-weight:800;letter-spacing:.25px;color:#64748B;text-transform:uppercase;line-height:1.1;white-space:nowrap}
   .kot-cell.conv .kot-lbl{color:#B91C1C}
-  .kot-val{font-family:var(--mono);font-size:20px;font-weight:800;color:#0F172A;line-height:1.12;white-space:nowrap}
+  .kot-val{font-family:var(--mono);font-size:17px;font-weight:800;color:#0F172A;line-height:1.12;white-space:nowrap}
   .kot-cell.conv .kot-val{color:#B91C1C}
-  .kot-orig{font-size:8.5px;font-weight:700;color:#475569}
-  .kot-frac{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;font-family:var(--mono);font-size:15.5px;font-weight:800;color:#0F172A;line-height:1.15}
-  .kot-frac-line{width:68%;max-width:68px;height:0;border-top:2.2px solid #0F172A;margin:3px 0}
+  .kot-orig{font-size:8px;font-weight:700;color:#475569}
+  .kot-frac{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;font-family:var(--mono);font-size:13.5px;font-weight:800;color:#0F172A;line-height:1.15}
+  .kot-frac-line{width:68%;max-width:60px;height:0;border-top:2px solid #0F172A;margin:2px 0}
   .kot-codes{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;background:#FBF6EA;padding:9px 10px}
   .kot-code-chip{background:#0F172A;color:#FFFFFF;font-family:var(--mono);font-size:14px;font-weight:800;letter-spacing:.6px;padding:4px 13px;border-radius:6px;line-height:1.2}
   .kot-code-th{background:#FFFFFF;color:#8A6825;border:1.6px solid #C5A059;font-family:var(--mono);font-size:14px;font-weight:800;letter-spacing:.6px;padding:4px 13px;border-radius:6px;line-height:1.2}
   .kot-extra{font-size:10px;color:#64748B;margin-top:4px;font-family:var(--mono)}
+  .kot-fab-card{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#FFFBF0;border:1.6px solid #C5A059;border-radius:11px;padding:9px 11px;color:#0F172A}
+  .kot-fab-badge{background:#0F172A;color:#FFFFFF;border-radius:9px;padding:6px 10px;text-align:right;flex-shrink:0;line-height:1.2}
+  .kot-fab-badge .kf-lbl{font-size:7.5px;font-weight:800;letter-spacing:.4px;color:#E7CFA0;text-transform:uppercase}
+  .kot-fab-badge .kf-val{font-family:var(--mono);font-size:12.5px;font-weight:800;color:#FFFFFF;white-space:nowrap}
+  .kot-fab-badge .kf-tot{font-family:var(--mono);font-size:9.5px;font-weight:700;color:#6EE7B7;white-space:nowrap}
+  .kot-hl-box{border-radius:9px;padding:7px 10px;font-size:11.5px;font-weight:700;color:#0F172A;line-height:1.35}
+  .kot-hl-box .kh-lbl{font-size:8.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;margin-bottom:2px}
+  .kot-hl-pocket{background:#EEF2FF;border:1.2px solid #6366F1}
+  .kot-hl-pocket .kh-lbl{color:#4338CA}
+  .kot-hl-work{background:#FEF3C7;border:1.2px solid #D97706}
+  .kot-hl-work .kh-lbl{color:#92400E}
+  .kot-hl-tarb{background:#FDF2F8;border:1.2px solid #DB2777}
+  .kot-hl-tarb .kh-lbl{color:#9D174D}
+  .kot-hl-note{background:#FAF6EC;border:1.2px solid #C5A059}
+  .kot-hl-note .kh-lbl{color:#9A742E}
+  .kot-foot-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#F8FAFC;border:1.2px solid #CBD5E1;border-radius:10px;padding:8px 11px;margin-top:8px;flex-wrap:wrap}
+  .kot-pcs-corner{background:#0F172A;border:1.6px solid #C5A059;border-radius:9px;padding:6px 13px;text-align:center;flex-shrink:0;line-height:1.1}
+  .kot-pcs-corner .kp-lbl{font-size:7.5px;font-weight:800;letter-spacing:.5px;color:#E7CFA0;text-transform:uppercase}
+  .kot-pcs-corner .kp-val{font-family:var(--mono);font-size:15px;font-weight:900;color:#FFFFFF;white-space:nowrap}
   .slip-sign-line{border-top:1px solid #64748B;padding-top:5px;margin-top:26px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
   .codes-row{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1px dashed #CBD5E1;flex-wrap:nowrap}
   .barcode-wrap{flex:0 0 auto;min-width:0;max-width:146px;background:#fff;border:1px solid #CBD5E1;border-radius:6px;padding:3px 5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -788,8 +809,7 @@
 
   var FINISHES = [
     { value:'Sada (سادة)', label:'Sada', ar:'سادة' },
-    { value:'Bath (باث)', label:'Bath', ar:'باث' },
-    { value:'None (بدون)', label:'None', ar:'بدون' }
+    { value:'Bath (باث)', label:'Bath', ar:'باث' }
   ];
   var KOT_OPENINGS = [
     { value:'Sada', label:'SADA', sub:'سادة' },
@@ -1135,6 +1155,24 @@
           p.stockMeters = Number.isFinite(Number(p.stockMeters)) ? Math.max(0, roundMeters(Number(p.stockMeters))) : 0;
         }
         if (typeof p.fabric !== 'string') p.fabric = '';
+        if (typeof p.brandName !== 'string') p.brandName = '';
+        if (typeof p.modelNumber !== 'string') p.modelNumber = '';
+        p.footwearSizes = Array.isArray(p.footwearSizes) ? p.footwearSizes.filter(Boolean).map(function(sz, si){
+          return {
+            id: String(sz.id || ('fs_'+(p.id||'p')+'_'+(si+1))),
+            size: String(sz.size || '').trim(),
+            color: String(sz.color || '').trim(),
+            stockQty: Math.max(0, Math.floor(Number(sz.stockQty)||0)),
+            barcode: String(sz.barcode || '').trim()
+          };
+        }).filter(function(sz){ return !!sz.size; }) : [];
+        p.isFootwear = !p.isFabricMeters && Boolean(p.isFootwear || String(p.kind||'').toLowerCase()==='footwear' || p.footwearSizes.length > 0);
+        if (p.isFootwear) {
+          p.kind = 'footwear';
+          if (p.footwearSizes.length > 0) {
+            p.stock = p.footwearSizes.reduce(function(s, sz){ return s + Math.max(0, Math.floor(Number(sz.stockQty)||0)); }, 0);
+          }
+        }
         if (p.isFabricMeters) p.stock = stitchablePiecesForProduct(p, m.settings.fabricMetersStandard);
       });
     }
@@ -1440,7 +1478,7 @@
   branchDbCache[activeBranchId] = db;
   var activeTab = 'bespoke';
   var clientFilter = 'ALL', clientSearch = '';
-  var posCat = 'ALL', posSearch = '', posSub = 'catalog', stockSearch = '', cart = [], posDiscountType = 'FIXED', posDiscountValue = 0;
+  var posCat = 'ALL', posBrand = 'ALL', posSearch = '', posSub = 'catalog', stockSearch = '', cart = [], posDiscountType = 'FIXED', posDiscountValue = 0;
   var posDiscountPct = 0, posDiscountAmt = 0, posRemoveTax = false, posShipping = 0, posBillNote = '', posPaidAmount = 0, posCashTendered = 0, posPayMode = 'Cash';
   var orderFilter = 'ALL', orderSearch = '';
   var kotTailor = 'ALL', kotSearch = '';
@@ -1628,8 +1666,64 @@
     }
     return 0;
   }
+  var FOOTWEAR_SIZES = ['38','39','40','41','42','43','44','45','46'];
+  var FOOTWEAR_RUN_PRESET = ['39','40','41','42','43','44'];
   function isFabricRoll(p){
     return Boolean(p && (p.isFabricMeters || String(p.kind||'').toLowerCase()==='fabric' || Number(p.stockMeters) > 0 || (Array.isArray(p.variants) && p.variants.length > 0)));
+  }
+  function isFootwearProduct(p){
+    return Boolean(p && !isFabricRoll(p) && (p.isFootwear || String(p.kind||'').toLowerCase()==='footwear' || (Array.isArray(p.footwearSizes) && p.footwearSizes.length > 0)));
+  }
+  function totalFootwearPairs(p){
+    if (!p) return 0;
+    if (Array.isArray(p.footwearSizes) && p.footwearSizes.length > 0) {
+      return p.footwearSizes.reduce(function(s, sz){ return s + Math.max(0, Math.floor(Number(sz.stockQty)||0)); }, 0);
+    }
+    return Math.max(0, Math.floor(Number(p.stock)||0));
+  }
+  function findFootwearSize(p, variantId, sizeLabel){
+    if (!p || !Array.isArray(p.footwearSizes) || !p.footwearSizes.length) return null;
+    if (variantId) {
+      var byId = p.footwearSizes.find(function(sz){ return sz && sz.id === variantId; });
+      if (byId) return byId;
+    }
+    var s = String(sizeLabel||'').trim().toLowerCase();
+    if (s) {
+      var byLbl = p.footwearSizes.find(function(sz){ return sz && String(sz.size||'').trim().toLowerCase() === s; });
+      if (byLbl) return byLbl;
+    }
+    return null;
+  }
+  function adjustProductFootwearSize(p, variantId, sizeLabel, delta){
+    if (!p) return;
+    if (!Array.isArray(p.footwearSizes) || !p.footwearSizes.length) {
+      p.stock = Math.max(0, Math.floor(Number(p.stock)||0) + delta);
+      return;
+    }
+    var hit = findFootwearSize(p, variantId, sizeLabel);
+    if (!hit) return;
+    hit.stockQty = Math.max(0, Math.floor(Number(hit.stockQty)||0) + delta);
+    p.stock = totalFootwearPairs(p);
+    p.isFootwear = true;
+    p.kind = 'footwear';
+  }
+  function formatCartLineSpec(line){
+    if (!line) return '';
+    var parts = [];
+    if (line.brandName) parts.push(String(line.brandName).trim());
+    if (line.modelNumber) parts.push('Model ' + String(line.modelNumber).trim());
+    if (line.selectedSize) parts.push('Size ' + String(line.selectedSize).trim());
+    return parts.join(' · ');
+  }
+  function isFootwearCategoryName(name){
+    var n = String(name||'').trim().toLowerCase();
+    if (!n) return false;
+    var keys = ['footwear','sandal','shoe','slipper','chappal','naal','na\'al','نعال','صندل','حذاء','أحذية'];
+    return keys.some(function(k){ return n.indexOf(k) !== -1; });
+  }
+  function findFootwearCategory(cats){
+    var list = Array.isArray(cats) ? cats : (db.categories || []);
+    return list.find(function(c){ return isFootwearCategoryName(c.name); }) || null;
   }
   function hasFabricVariants(p){
     return Boolean(p && Array.isArray(p.variants) && p.variants.length > 0);
@@ -2180,28 +2274,91 @@
     if (t.indexOf('th sada')!==-1 || t.indexOf('tabooth')!==-1 || t.indexOf('thabooth')!==-1 || t.indexOf('sada')!==-1 || t.indexOf('short')!==-1 || t.indexOf('سادة')!==-1) return 'TH SADA';
     return '';
   }
-  function buildKotBreadcrumb(sp){
-    var prefix = isKuwaitiStyle(sp.style) ? 'KW' : 'AR';
-    var parts = [kotOpeningCode(sp)];
+  function kotFinishCode(sp){
+    var f = String((sp&&sp.finishStyle)||'').toLowerCase();
+    return (f.indexOf('bath')!==-1 || f.indexOf('باث')!==-1 || f.indexOf('بث')!==-1) ? 'BATH' : 'SADA';
+  }
+  function kotStyleCodeParts(sp){
+    var parts = [kotFinishCode(sp)];
+    var open = kotOpeningCode(sp);
+    if (open !== 'SADA') parts.push(open);
     var th = kotTarbooshaCode(sp);
     if (th) parts.push(th);
-    return prefix + ' · ' + parts.join(' · ');
+    return parts;
+  }
+  function buildKotBreadcrumb(sp){
+    var prefix = isKuwaitiStyle(sp.style) ? 'KW' : 'AR';
+    return prefix + ' · ' + kotStyleCodeParts(sp).join(' · ');
+  }
+  function kotExtraParts(sp){
+    var pocketParts = [];
+    if (shouldShowChestPocket(sp)) {
+      var po = pocketOptFor(sp.chestPocketModel);
+      pocketParts.push('Chest: M'+po.num+' '+po.label);
+    }
+    if (sp.mobilePocket) pocketParts.push('Mobile: '+sp.mobilePocket);
+    if (sp.penPocket) pocketParts.push('Pen: '+sp.penPocket);
+    if (Array.isArray(sp.pockets) && sp.pockets.length) pocketParts.push('Side/Inner: '+sp.pockets.join(', '));
+    var workParts = [];
+    if (sp.outStitch) workParts.push('Out Stitch');
+    if (sp.handCuff) workParts.push('Hand Cuff');
+    if (sp.handKuwaiti) workParts.push('Hand Kuwaiti');
+    if (sp.includeKuwaitiTag) workParts.push('& Kuwaiti');
+    if (Array.isArray(sp.emiratiWorks)) sp.emiratiWorks.forEach(function(w){ if(w && workParts.indexOf(w)===-1) workParts.push(w); });
+    if (Array.isArray(sp.workTags)) sp.workTags.forEach(function(w){ if(w && workParts.indexOf(w)===-1) workParts.push(w); });
+    return { pocketParts: pocketParts, workParts: workParts };
+  }
+  function kotFabricCardHtml(sp, m, qty, showWages){
+    var rate = calcPieceRate(sp, m);
+    var unitWage = Number(rate.total || 0);
+    var fabTitle = (sp.fabric||'Cloth') + (sp.fabricColorName ? (' — '+sp.fabricColorName) : '') + (sp.fabricColorNumber ? (' (#'+sp.fabricColorNumber+')') : '');
+    var fabSub = [sp.fabricMeters||'', sp.fabricSource||'', sp.innerCloth?('Inner: '+sp.innerCloth):''].filter(Boolean).join(' · ');
+    return '<div class="kot-fab-card">'+
+      '<div class="row-nowrap" style="min-width:0;flex:1;gap:9px">'+
+        '<span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#fff')+';width:26px;height:26px;border:1.8px solid #C5A059;flex-shrink:0"></span>'+
+        '<div style="min-width:0;flex:1">'+
+          '<div style="font-size:8.5px;font-weight:800;letter-spacing:.5px;color:#9A742E;text-transform:uppercase">FABRIC / CLOTH</div>'+
+          '<div style="font-size:13px;font-weight:800;color:#0F172A;line-height:1.25">'+esc(fabTitle)+'</div>'+
+          (fabSub?'<div style="font-size:10.5px;color:#475569;margin-top:1px">'+esc(fabSub)+'</div>':'')+
+        '</div>'+
+      '</div>'+
+      (showWages?'<div class="kot-fab-badge"><div class="kf-lbl">Tailor Price</div><div class="kf-val">'+esc(cur())+' '+Math.round(unitWage)+'/pc</div>'+(qty>1?'<div class="kf-tot">Tot '+esc(cur())+' '+Math.round(unitWage*qty)+'</div>':'')+'</div>':'')+
+    '</div>';
+  }
+  function kotHighlightsHtml(sp, orderNotes){
+    var ex = kotExtraParts(sp);
+    var out = '';
+    if (ex.pocketParts.length) {
+      out += '<div class="kot-hl-box kot-hl-pocket"><div class="kh-lbl">Pockets / جيب</div><div>'+esc(ex.pocketParts.join('  ·  '))+'</div></div>';
+    }
+    if (ex.workParts.length) {
+      out += '<div class="kot-hl-box kot-hl-work"><div class="kh-lbl">Work &amp; Extras</div><div>'+esc(ex.workParts.join('  ·  '))+'</div></div>';
+    }
+    if (supportsTarboosha(sp.style) && sp.tarbooshaNote) {
+      out += '<div class="kot-hl-box kot-hl-tarb"><div class="kh-lbl">Tarboosha</div><div>'+esc(sp.tarbooshaNote)+'</div></div>';
+    }
+    var noteTxt = [sp.notes||'', orderNotes||''].filter(Boolean).join(' · ');
+    if (noteTxt) {
+      out += '<div class="kot-hl-box kot-hl-note"><div class="kh-lbl">Note</div><div>'+esc(noteTxt)+'</div></div>';
+    }
+    return out;
   }
   function kotMeasureBlockHtml(sp, m, conv){
     var isConv = !!(conv && conv.needed && conv.cutStr);
     var lenVal = isConv ? formatFraction(conv.cutStr) : (formatFraction(m.length)||'—');
+    var finishCode = kotFinishCode(sp);
     var openCode = kotOpeningCode(sp);
     var thCode = kotTarbooshaCode(sp);
     var extras = [];
-    if (m.shoulder) extras.push('Sh: '+formatFraction(m.shoulder));
     if (m.neckTotal) extras.push('Neck Tot: '+formatFraction(m.neckTotal));
     if (m.seat) extras.push('Seat: '+formatFraction(m.seat));
     if (m.bodyFull) extras.push('Body Full: '+formatFraction(m.bodyFull));
     return '<div class="kot-sheet">'+
       '<div class="kot-r1">'+
         '<div class="kot-cell'+(isConv?' conv':'')+'"><div class="kot-lbl">'+(isConv?'Cut Len':'Length')+'</div><div class="kot-val">'+esc(lenVal)+'</div>'+(isConv?'<div class="kot-orig">Orig '+esc(formatFraction(m.length)||'-')+'&quot;</div>':'')+'</div>'+
+        '<div class="kot-cell sh"><div class="kot-lbl">Shoulder</div><div class="kot-val">'+esc(formatFraction(m.shoulder)||'—')+'</div></div>'+
         '<div class="kot-cell"><div class="kot-lbl">Hand Len</div><div class="kot-val">'+esc(formatFraction(m.sleeve)||'—')+'</div></div>'+
-        '<div class="kot-cell"><div class="kot-lbl">Open / Righal</div><div class="kot-frac"><span>'+esc(formatFraction(m.cuff)||'—')+'</span><span class="kot-frac-line"></span><span>'+esc(formatFraction(m.armhole)||'—')+'</span></div></div>'+
+        '<div class="kot-cell"><div class="kot-lbl">Open/Righal</div><div class="kot-frac"><span>'+esc(formatFraction(m.cuff)||'—')+'</span><span class="kot-frac-line"></span><span>'+esc(formatFraction(m.armhole)||'—')+'</span></div></div>'+
         '<div class="kot-cell"><div class="kot-lbl">Neck</div><div class="kot-val">N '+esc(formatFraction(m.neck)||'—')+'</div></div>'+
       '</div>'+
       '<div class="kot-r2">'+
@@ -2209,7 +2366,7 @@
         '<div class="kot-cell"><div class="kot-lbl">Hip</div><div class="kot-val">'+esc(formatFraction(m.hip)||'—')+'</div></div>'+
         '<div class="kot-cell"><div class="kot-lbl">Bottom</div><div class="kot-val">'+esc(formatFraction(m.bottomFlare)||'—')+'</div></div>'+
       '</div>'+
-      '<div class="kot-codes"><span class="kot-code-chip">'+esc(openCode)+'</span>'+(thCode?'<span class="kot-code-th">'+esc(thCode)+'</span>':'')+'</div>'+
+      '<div class="kot-codes"><span class="kot-code-chip">'+esc(finishCode)+'</span>'+(openCode!=='SADA'?'<span class="kot-code-chip" style="background:#1E293B;color:#E7CFA0">'+esc(openCode)+'</span>':'')+(thCode?'<span class="kot-code-th">'+esc(thCode)+'</span>':'')+'</div>'+
     '</div>'+(extras.length?'<div class="kot-extra">Extra ref: '+esc(extras.join(' · '))+'</div>':'');
   }
   function today(){ return new Date().toISOString().slice(0,10); }
@@ -3880,10 +4037,18 @@
         toast('Opened order ' + autoOrd.invoiceNo);
         return;
       }
+      var matchedFwSz = null;
       var autoProd = db.products.find(function(p){
+        if (Array.isArray(p.footwearSizes)) {
+          var sHit = p.footwearSizes.find(function(sz){ return sz && sz.barcode && String(sz.barcode).trim().toUpperCase() === upper; });
+          if (sHit) { matchedFwSz = sHit; return true; }
+        }
+        return false;
+      }) || db.products.find(function(p){
         return String(p.barcode||'').trim().toUpperCase() === upper ||
                String(p.sku||'').trim().toUpperCase() === upper ||
-               String(p.id||'').trim().toUpperCase() === upper;
+               String(p.id||'').trim().toUpperCase() === upper ||
+               (p.modelNumber && String(p.modelNumber).trim().toUpperCase() === upper);
       });
       if (autoProd) {
         if (isFabricRoll(autoProd)) {
@@ -3900,25 +4065,32 @@
           }
           return;
         }
+        if (isFootwearProduct(autoProd) && Array.isArray(autoProd.footwearSizes) && autoProd.footwearSizes.length > 0 && !matchedFwSz) {
+          closeModal();
+          if (activeTab !== 'pos') goTab('pos'); else render();
+          openFootwearSizePickerModal(autoProd.id);
+          return;
+        }
         if (deferCloseInAuto) {
-          if (Number(autoProd.stock) <= 0 && !autoProd.isFabricMeters) {
+          var availScan = matchedFwSz ? Math.max(0, Math.floor(Number(matchedFwSz.stockQty)||0)) : (Number(autoProd.stock)||0);
+          if (availScan <= 0 && !autoProd.isFabricMeters) {
             promoteScannerToContinuousPos(code);
             playScannerBeep(true);
-            flashScannerUi('Out of stock: ' + autoProd.name, true);
+            flashScannerUi('Out of stock: ' + autoProd.name + (matchedFwSz ? ' (Size '+matchedFwSz.size+')' : ''), true);
           } else {
-            addCart(autoProd.id); posSearch = '';
-            var aLine = cart.find(function(c){ return c.productId === autoProd.id; });
+            addCart(autoProd.id, matchedFwSz ? matchedFwSz.id : ''); posSearch = '';
+            var aLine = cart.find(function(c){ return c.productId === autoProd.id && (c.selectedSizeVariantId||'') === (matchedFwSz?matchedFwSz.id:''); });
             var aQty = aLine ? aLine.qty : 1;
             promoteScannerToContinuousPos(code);
             playScannerBeep(false);
-            flashScannerUi('✓ ' + autoProd.name + ' (×' + aQty + ')', false);
+            flashScannerUi('✓ ' + autoProd.name + (matchedFwSz?' · Size '+matchedFwSz.size:'') + ' (×' + aQty + ')', false);
           }
           return;
         }
         closeModal();
-        addCart(autoProd.id); posSearch = '';
+        addCart(autoProd.id, matchedFwSz ? matchedFwSz.id : ''); posSearch = '';
         if (activeTab !== 'pos') goTab('pos'); else render();
-        toast('Scanned & added: ' + autoProd.name);
+        toast('Scanned & added: ' + autoProd.name + (matchedFwSz ? ' · Size ' + matchedFwSz.size : ''));
         return;
       }
       var allCliB = aggregateClients();
@@ -3976,9 +4148,12 @@
 
     if (target === 'stock') {
       var sProd = db.products.find(function(p){
-        return String(p.barcode||'').trim().toUpperCase() === upper ||
+        var fwMatch = Array.isArray(p.footwearSizes) && p.footwearSizes.some(function(sz){ return sz && sz.barcode && String(sz.barcode).trim().toUpperCase() === upper; });
+        return fwMatch ||
+               String(p.barcode||'').trim().toUpperCase() === upper ||
                String(p.sku||'').trim().toUpperCase() === upper ||
-               String(p.id||'').trim().toUpperCase() === upper;
+               String(p.id||'').trim().toUpperCase() === upper ||
+               (p.modelNumber && String(p.modelNumber).trim().toUpperCase() === upper);
       }) || db.products.find(function(p){ return String(p.name||'').toUpperCase().indexOf(upper) !== -1; });
       posSub = 'stock';
       if (sProd) {
@@ -4211,8 +4386,10 @@
     var stylePills = STYLES.map(function(s, i){
       return '<button type="button" class="pill '+(draft.style===s.value?'active':'')+'" onclick="pickStyleIdx('+i+')">'+esc(s.label)+' <span class="ar">'+esc(s.ar)+'</span></button>';
     }).join('');
+    var curFinCode = kotFinishCode(draft);
     var finishSegs = FINISHES.map(function(f, i){
-      return '<button type="button" class="seg-btn '+(draft.finishStyle===f.value?'active':'')+'" onclick="pickFinishIdx('+i+')">'+esc(f.label)+' <span style="opacity:.75;font-size:10px">'+esc(f.ar)+'</span></button>';
+      var fIsAct = (i===1 && curFinCode==='BATH') || (i===0 && curFinCode==='SADA');
+      return '<button type="button" class="seg-btn '+(fIsAct?'active':'')+'" onclick="pickFinishIdx('+i+')">'+esc(f.label)+' <span style="opacity:.75;font-size:10px">'+esc(f.ar)+'</span></button>';
     }).join('');
     var swatchBtns = SWATCHES.map(function(sw, i){
       return '<button type="button" class="swatch-btn '+(draft.fabricColorName===sw.name?'active':'')+'" onclick="pickSwatchIdx('+i+')"><span class="swatch-dot" style="background:'+esc(sw.hex)+'"></span>'+esc(sw.name)+'</button>';
@@ -4892,7 +5069,7 @@
       '<button class="btn btn-sm '+(posSub==='stock'?'btn-gold':'')+'" onclick="posSub=\'stock\';render()">Stock ('+db.products.length+')</button>'+
       '<button class="btn btn-sm" onclick="openPosHistory()">Bills ('+db.retailSales.length+')</button>'+
       (heldCnt?'<button class="btn btn-sm" style="background:#EEF2FF;border-color:#6B63E6;color:#4338CA" onclick="openHeldBillsModal()">Held ('+heldCnt+')</button>':'')+
-      '<button class="btn btn-sm" onclick="promptNewCat()">+ Cat</button>'+
+      '<button class="btn btn-sm" onclick="openCategoryManagerModal()">Categories</button>'+
     '</div>';
 
     var catPills = '<button class="pill '+(posCat==='ALL'?'active':'')+'" onclick="posCat=\'ALL\';render()">All</button>'+
@@ -4908,59 +5085,92 @@
     var posCatPills = '<button class="pill '+(effPosCat==='ALL'?'active':'')+'" onclick="posCat=\'ALL\';render()">All</button>'+
       posCatalogCats.map(function(c){ return '<button class="pill '+(effPosCat===c.id?'active':'')+'" onclick="posCat=\''+esc(c.id)+'\';render()">'+esc(c.name)+'</button>'; }).join('');
 
+    var fwBrands = [];
+    (db.products||[]).forEach(function(p){
+      if (isFootwearProduct(p) && p.brandName && String(p.brandName).trim()) {
+        var b = String(p.brandName).trim();
+        if (!fwBrands.some(function(x){ return x.toLowerCase() === b.toLowerCase(); })) fwBrands.push(b);
+      }
+    });
+    fwBrands.sort(function(a,b){ return a.localeCompare(b); });
+    if (posBrand !== 'ALL' && !fwBrands.some(function(x){ return x.toLowerCase() === posBrand.toLowerCase(); })) posBrand = 'ALL';
+    var brandPillsHtml = fwBrands.length
+      ? '<div class="pill-scroll" style="gap:5px;align-items:center"><span style="font-size:10.5px;font-weight:800;color:#4338CA;flex-shrink:0">Brands:</span>'+
+        '<button type="button" class="pill '+(posBrand==='ALL'?'active':'')+'" onclick="posBrand=\'ALL\';render()">All Brands</button>'+
+        fwBrands.map(function(b){ return '<button type="button" class="pill '+(posBrand.toLowerCase()===b.toLowerCase()?'active':'')+'" onclick="posBrand=\''+esc(b).replace(/'/g,"\\'")+'\';render()">'+esc(b)+'</button>'; }).join('')+
+        '</div>'
+      : '';
+
     if (posSub === 'stock') {
       var sList = db.products.filter(function(p){
         if(posCat!=='ALL'&&p.categoryId!==posCat) return false;
-        if(stockSearch && (p.name+' '+p.sku+' '+(p.barcode||'')).toLowerCase().indexOf(stockSearch.toLowerCase())===-1) return false;
+        if(posBrand!=='ALL' && !(isFootwearProduct(p) && String(p.brandName||'').trim().toLowerCase()===posBrand.toLowerCase())) return false;
+        var fwHay = Array.isArray(p.footwearSizes) ? p.footwearSizes.map(function(sz){ return (sz.size||'')+' '+(sz.barcode||'')+' '+(sz.color||''); }).join(' ') : '';
+        if(stockSearch && (p.name+' '+p.sku+' '+(p.barcode||'')+' '+(p.brandName||'')+' '+(p.modelNumber||'')+' '+fwHay).toLowerCase().indexOf(stockSearch.toLowerCase())===-1) return false;
         return true;
       });
-      var totPcs = sList.reduce(function(s,p){ return s+(Number(p.stock)||0); },0);
-      var totCost = sList.reduce(function(s,p){ return s+(Number(p.costPrice)||0)*(Number(p.stock)||0); },0);
-      var totSell = sList.reduce(function(s,p){ return s+(Number(p.price)||0)*(Number(p.stock)||0); },0);
+      var totPcs = sList.reduce(function(s,p){ return s+(isFootwearProduct(p)?totalFootwearPairs(p):(Number(p.stock)||0)); },0);
+      var totCost = sList.reduce(function(s,p){ return s+(Number(p.costPrice)||0)*(isFootwearProduct(p)?totalFootwearPairs(p):(Number(p.stock)||0)); },0);
+      var totSell = sList.reduce(function(s,p){ return s+(Number(p.price)||0)*(isFootwearProduct(p)?totalFootwearPairs(p):(Number(p.stock)||0)); },0);
       var totProf = totSell - totCost;
 
       var stdM = getStdMeters(db.settings), u48M = getU48Meters(db.settings);
       var sCards = sList.map(function(p){
         var cat = db.categories.find(function(c){ return c.id===p.categoryId; });
-        var cost = Number(p.costPrice)||0, price = Number(p.price)||0, qty = Number(p.stock)||0;
-        var isFab = isFabricRoll(p), hasVars = hasFabricVariants(p), mQty = totalFabricMeters(p);
+        var cost = Number(p.costPrice)||0, price = Number(p.price)||0;
+        var isFab = isFabricRoll(p), isFw = isFootwearProduct(p), hasVars = hasFabricVariants(p), mQty = totalFabricMeters(p);
+        var qty = isFw ? totalFootwearPairs(p) : (Number(p.stock)||0);
         var stdPcs = isFab ? stitchablePiecesForProduct(p, stdM) : qty;
         var u48Pcs = isFab ? stitchablePiecesForProduct(p, u48M) : qty;
         var unitProf = price - cost, costAmt = cost * (isFab?mQty:qty), sellAmt = price * (isFab?mQty:qty), profAmt = sellAmt - costAmt;
-        var badgeTxt = isFab ? formatMeters(mQty) : (qty+' pcs');
+        var badgeTxt = isFab ? formatMeters(mQty) : (isFw ? (qty+' prs') : (qty+' pcs'));
+        var lowFlag = isFab ? (mQty < stdM) : (isFw ? (qty <= 3) : (qty <= 5));
         var varStrip = (isFab && hasVars) ? ('<div class="pill-scroll" style="margin-top:6px;gap:5px">'+p.variants.map(function(v){
           var vp = stitchablePieces(v.stockMeters, Number(v.perPieceMeters)>0?Number(v.perPieceMeters):stdM);
           return '<span style="flex-shrink:0;padding:3px 8px 3px 4px;border-radius:99px;border:1px solid #CBD5E1;background:#FFFFFF;font-size:10.5px;font-weight:700;color:#0F172A;display:inline-flex;align-items:center;gap:5px">'+
             variantIconHtml(v, 20, safeImgSrc(v.imageBase64)?'#C5A059':'#64748B', '99px')+'#'+esc(v.number)+(v.colorName?(' '+esc(v.colorName.split(' ').pop())):'')+' · '+formatMeters(v.stockMeters)+' ('+vp+'p)</span>';
         }).join('')+'</div>') : '';
+        var fwStrip = (isFw && Array.isArray(p.footwearSizes) && p.footwearSizes.length) ? ('<div class="pill-scroll" style="margin-top:7px;gap:5px">'+p.footwearSizes.map(function(sz){
+          var out = (Number(sz.stockQty)||0) <= 0, low = Number(sz.stockQty) === 1;
+          return '<span class="mono" style="flex-shrink:0;padding:3px 9px;border-radius:99px;border:1px solid '+(out?'#FCA5A5':low?'#D97706':'#CBD5E1')+';background:'+(out?'#FEF2F2':low?'#FFFBEB':'#F8FAFC')+';font-size:10.5px;font-weight:700;color:'+(out?'#B91C1C':low?'#92400E':'#0F172A')+'">'+
+            esc(sz.size)+': '+Math.max(0,Math.floor(Number(sz.stockQty)||0))+(sz.color?' · '+esc(String(sz.color).slice(0,8)):'')+'</span>';
+        }).join('')+'</div>') : '';
         var fabBanner = isFab
           ? '<div style="margin-top:8px;padding:7px 9px;border-radius:10px;background:'+(mQty<stdM?'#FEF2F2':'#ECFDF5')+';border:1px solid '+(mQty<stdM?'#FCA5A5':'#6EE7B7')+';color:'+(mQty<stdM?'#B91C1C':'#047857')+';font-size:11px;font-weight:700">'+(hasVars?(p.variants.length+' colors · '):'')+'Can stitch: ~'+stdPcs+' pcs ('+formatMeters(stdM)+') · ~'+u48Pcs+' pcs (&lt;48", '+formatMeters(u48M)+')</div>'+varStrip
-          : '';
+          : fwStrip;
+        var fwMetaParts = [];
+        if (p.brandName) fwMetaParts.push(esc(p.brandName));
+        if (p.modelNumber) fwMetaParts.push('Model '+esc(p.modelNumber));
+        if (!fwMetaParts.length) fwMetaParts.push(esc(p.sku));
+        if (Array.isArray(p.footwearSizes) && p.footwearSizes.length) fwMetaParts.push(p.footwearSizes.length+' sizes');
+        var subMeta = isFw
+          ? 'Footwear · '+fwMetaParts.join(' · ')
+          : esc((cat&&cat.name)||'Retail')+' · '+esc(p.sku)+' · Code: '+esc(p.barcode||p.sku)+(isFab&&p.fabric?' · '+esc(p.fabric):'');
         return '<div class="card" style="padding:12px">'+
           '<div class="between" style="align-items:flex-start;gap:10px">'+
             '<div class="row-nowrap" style="gap:10px;align-items:center;min-width:0;flex:1">'+
               productThumbHtml(p, cat, 52)+
               '<div style="min-width:0"><strong style="font-size:14px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(p.name)+'</strong>'+
-              '<div class="muted mono" style="font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc((cat&&cat.name)||'Retail')+' · '+esc(p.sku)+' · Code: '+esc(p.barcode||p.sku)+(isFab&&p.fabric?' · '+esc(p.fabric):'')+'</div></div>'+
+              '<div class="muted mono" style="font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+subMeta+'</div></div>'+
             '</div>'+
-            '<span class="badge '+((isFab?mQty<stdM:qty<=5)?'b-red':'b-green')+' mono" style="flex-shrink:0">'+badgeTxt+'</span></div>'+
+            '<span class="badge '+(lowFlag?'b-red':isFw?'b-blue':'b-green')+' mono" style="flex-shrink:0">'+badgeTxt+'</span></div>'+
           fabBanner+
           '<div class="stk-metrics">'+
-            '<div><div class="sl">Cost / '+(isFab?'m':'Pc')+'</div><div class="sv">'+fmtHtml(cost)+'</div></div>'+
-            '<div><div class="sl">Sell / '+(isFab?'m':'Pc')+'</div><div class="sv" style="color:var(--gold-dark)">'+fmtHtml(price)+'</div></div>'+
+            '<div><div class="sl">Cost / '+(isFab?'m':isFw?'Pr':'Pc')+'</div><div class="sv">'+fmtHtml(cost)+'</div></div>'+
+            '<div><div class="sl">Sell / '+(isFab?'m':isFw?'Pr':'Pc')+'</div><div class="sv" style="color:var(--gold-dark)">'+fmtHtml(price)+'</div></div>'+
             '<div><div class="sl">Unit Profit</div><div class="sv" style="color:'+(unitProf>=0?'var(--green)':'var(--red)')+'">'+fmtHtml(unitProf)+'</div></div>'+
-            '<div><div class="sl">Cost Amt ('+(isFab?formatMeters(mQty):qty+'×')+')</div><div class="sv">'+fmtHtml(costAmt)+'</div></div>'+
-            '<div><div class="sl">Sell Amt ('+(isFab?formatMeters(mQty):qty+'×')+')</div><div class="sv" style="color:var(--gold-dark)">'+fmtHtml(sellAmt)+'</div></div>'+
+            '<div><div class="sl">Cost Amt ('+(isFab?formatMeters(mQty):isFw?qty+' prs':qty+'×')+')</div><div class="sv">'+fmtHtml(costAmt)+'</div></div>'+
+            '<div><div class="sl">Sell Amt ('+(isFab?formatMeters(mQty):isFw?qty+' prs':qty+'×')+')</div><div class="sv" style="color:var(--gold-dark)">'+fmtHtml(sellAmt)+'</div></div>'+
             '<div><div class="sl">Est. Profit</div><div class="sv" style="color:'+(profAmt>=0?'var(--green)':'var(--red)')+'">'+fmtHtml(profAmt)+'</div></div>'+
           '</div>'+
           '<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">'+
             (isFab
               ? (hasVars ? '' : '<button class="btn btn-sm" onclick="adjustStockMeters(\''+esc(p.id)+'\',-'+stdM+')">−'+formatMeters(stdM)+'</button><button class="btn btn-sm" onclick="adjustStockMeters(\''+esc(p.id)+'\','+stdM+')">+'+formatMeters(stdM)+'</button>')
-              : '<button class="btn btn-sm" onclick="adjustStockQty(\''+esc(p.id)+'\',-1)">−1</button><button class="btn btn-sm" onclick="adjustStockQty(\''+esc(p.id)+'\',1)">+1</button>')+
-            '<button class="btn btn-sm btn-navy" style="flex:1" onclick="openStockDetailsModal(\''+esc(p.id)+'\')">'+(hasVars?'Colors / QR':'QR / Details')+'</button>'+
+              : (isFw ? '' : '<button class="btn btn-sm" onclick="adjustStockQty(\''+esc(p.id)+'\',-1)">−1</button><button class="btn btn-sm" onclick="adjustStockQty(\''+esc(p.id)+'\',1)">+1</button>'))+
+            '<button class="btn btn-sm btn-navy" style="flex:1" onclick="openStockDetailsModal(\''+esc(p.id)+'\')">'+(hasVars?'Colors / QR':isFw?'Sizes / QR':'QR / Details')+'</button>'+
             '<button class="btn btn-sm" onclick="'+(isFab?('openAddFabricModal(\''+esc(p.id)+'\')'):('openProductEditorModal(\''+esc(p.id)+'\')'))+'">Edit</button>'+
             '<button class="btn btn-sm btn-red" onclick="confirmDeleteProductItem(\''+esc(p.id)+'\')">Delete</button>'+
-            (isFab ? '' : ('<button class="btn btn-sm btn-gold" onclick="addCart(\''+esc(p.id)+'\')">+ Cart</button>'))+
+            (isFab ? '' : ('<button class="btn btn-sm btn-gold" onclick="addCart(\''+esc(p.id)+'\')">'+(isFw?'Sizes':'+ Cart')+'</button>'))+
           '</div></div>';
       }).join('') || '<div class="card muted" style="text-align:center">No matching stock items.</div>';
 
@@ -4975,14 +5185,15 @@
           '<div class="stk-profit-bar"><span>EST. STOCK PROFIT (SELL − COST)</span><span class="mono" style="font-size:13.5px;color:'+(totProf>=0?'#6EE7B7':'#FCA5A5')+'">'+fmtHtml(totProf)+'</span></div>'+
         '</div>'+
         '<div class="card stack">'+
-          '<div class="scan-row"><input class="field" placeholder="Search stock or scan barcode for full details..." value="'+esc(stockSearch)+'" oninput="stockSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'stock\')">'+
+          '<div class="scan-row"><input class="field" placeholder="Search stock, model, size or scan barcode..." value="'+esc(stockSearch)+'" oninput="stockSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'stock\')">'+
           '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'stock\')" title="Scan Stock Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div>'+
           '<div class="row" style="gap:6px;flex-wrap:wrap">'+
             '<button type="button" class="btn btn-sm" onclick="exportStockCsv()">Export Sheet (.csv)</button>'+
             '<label class="btn btn-sm" style="cursor:pointer">Import Sheet (.csv)<input type="file" accept=".csv,text/csv,text/plain" style="display:none" onchange="importStockCsvFile(event)"></label>'+
             '<button type="button" class="btn btn-sm" onclick="downloadStockCsvTemplate()">Template</button>'+
           '</div>'+
-          '<div class="between" style="gap:6px;flex-wrap:wrap"><div class="pill-scroll" style="flex:1;min-width:140px">'+catPills+'</div><div class="row" style="gap:5px"><button type="button" class="btn btn-sm btn-gold" onclick="openAddFabricModal(\'\')">+ Fabric</button><button class="btn btn-sm btn-navy" onclick="openProductEditorModal(\'\')">+ Add Item</button></div></div>'+
+          '<div class="between" style="gap:6px;flex-wrap:wrap"><div class="pill-scroll" style="flex:1;min-width:140px">'+catPills+'</div><div class="row" style="gap:5px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-gold" onclick="openAddFabricModal(\'\')">+ Fabric</button><button type="button" class="btn btn-sm" style="background:#4338CA;border-color:#4338CA;color:#fff" onclick="openProductEditorModal(\'\',null,false,false,true)">+ Footwear</button><button class="btn btn-sm btn-navy" onclick="openProductEditorModal(\'\')">+ Add Item</button></div></div>'+
+          brandPillsHtml+
         '</div>'+
         '<div style="padding-bottom:24px">'+sCards+'</div>';
     }
@@ -4990,25 +5201,33 @@
     var list = db.products.filter(function(p){
       if(isFabricRoll(p)) return false;
       if(effPosCat!=='ALL'&&p.categoryId!==effPosCat) return false;
-      if(posSearch && (p.name+' '+p.sku+' '+(p.barcode||'')).toLowerCase().indexOf(posSearch.toLowerCase())===-1) return false;
+      if(posBrand!=='ALL' && !(isFootwearProduct(p) && String(p.brandName||'').trim().toLowerCase()===posBrand.toLowerCase())) return false;
+      var fwHay = Array.isArray(p.footwearSizes) ? p.footwearSizes.map(function(sz){ return (sz.size||'')+' '+(sz.barcode||''); }).join(' ') : '';
+      if(posSearch && (p.name+' '+p.sku+' '+(p.barcode||'')+' '+(p.brandName||'')+' '+(p.modelNumber||'')+' '+fwHay).toLowerCase().indexOf(posSearch.toLowerCase())===-1) return false;
       return true;
     });
     var cards = list.map(function(p){
       var cat = db.categories.find(function(c){ return c.id===p.categoryId; });
       var imgUrl = safeImgSrc(p.imageBase64);
+      var isFw = isFootwearProduct(p);
+      var qtyDisp = isFw ? (totalFootwearPairs(p)+' prs') : (p.stock+' left');
+      var topParts = [];
+      if (isFw && p.brandName) topParts.push(String(p.brandName).trim());
+      if (isFw && p.modelNumber) topParts.push(String(p.modelNumber).trim());
+      var topTag = topParts.length ? topParts.join(' · ') : p.sku;
       var artInner = imgUrl
         ? '<img class="pos-art-img" src="'+esc(imgUrl)+'" alt="'+esc(p.name)+'"><div class="pos-art-scrim"></div>'
         : '';
       return '<div class="pos-card"><div class="pos-art" style="background:linear-gradient(135deg,'+esc((cat&&cat.colorHex)||'#0F172A')+',#1E293B)" onclick="addCart(\''+esc(p.id)+'\')">'+
         artInner+
-        '<span class="cat">'+esc((cat&&cat.name)||'Retail')+'</span><span>'+esc(p.sku)+' · '+esc(p.stock)+' left</span></div>'+
+        '<span class="cat">'+esc((cat&&cat.name)||'Retail')+'</span><span>'+esc(topTag)+' · '+esc(qtyDisp)+'</span></div>'+
         '<div class="pos-body"><div class="pos-name">'+esc(p.name)+'</div><div class="between"><span class="pos-price">'+fmt0Html(p.price)+'</span>'+
-        '<button class="btn btn-navy btn-sm" onclick="addCart(\''+esc(p.id)+'\')">+ Add</button></div></div></div>';
+        '<button class="btn btn-navy btn-sm" onclick="addCart(\''+esc(p.id)+'\')">'+(isFw && Array.isArray(p.footwearSizes) && p.footwearSizes.length ? 'Sizes' : '+ Add')+'</button></div></div></div>';
     }).join('') || '<div class="card muted" style="grid-column:1/-1;text-align:center">No matching products.</div>';
 
     return '<div class="page-head"><div><h1 class="page-title">'+tr('POS Register','نقطة البيع')+'</h1><div class="page-sub">'+tr('Discounts ('+curHtml()+'/%), stock valuation, Cancel &amp; Refund','الخصومات وتقييم المخزون والإلغاء والاسترجاع')+'</div></div>'+headBtns+'</div>'+
-      '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search product, SKU, or scan barcode..." value="'+esc(posSearch)+'" oninput="posSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'pos\')">'+
-      '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'pos\')" title="Scan Product Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div><div class="between" style="gap:6px;flex-wrap:wrap"><div class="pill-scroll" style="flex:1;min-width:140px">'+posCatPills+'</div><div class="row" style="gap:5px"><button class="btn btn-sm btn-navy" onclick="openProductEditorModal(\'\')">+ Add Item</button></div></div></div>'+
+      '<div class="card stack"><div class="scan-row"><input class="field" placeholder="Search product, brand, model, SKU, or scan barcode..." value="'+esc(posSearch)+'" oninput="posSearch=this.value;render()" onkeydown="if(event.key===\'Enter\')handleScannedCode(this.value,\'pos\')">'+
+      '<button type="button" class="btn btn-gold" onclick="openBarcodeScanner(\'pos\')" title="Scan Product Barcode / QR">'+ICONS.scan+'<span>Scan</span></button></div><div class="between" style="gap:6px;flex-wrap:wrap"><div class="pill-scroll" style="flex:1;min-width:140px">'+posCatPills+'</div><div class="row" style="gap:5px"><button class="btn btn-sm btn-navy" onclick="openProductEditorModal(\'\')">+ Add Item</button></div></div>'+brandPillsHtml+'</div>'+
       '<div class="pos-grid" style="padding-bottom:76px">'+cards+'</div>';
   }
   window.adjustStockQty = function(pid, delta){
@@ -5088,24 +5307,32 @@
     pendingProductPhoto = '';
     updateProductPhotoPreview();
   };
+  window.adjustFootwearSizeQty = function(pid, variantId, sizeLabel, delta){
+    var p = db.products.find(function(x){ return x.id===pid; }); if(!p) return;
+    adjustProductFootwearSize(p, variantId, sizeLabel, delta);
+    save(); render();
+    if (document.getElementById('stockModalTag') && document.getElementById('stockModalTag').value === pid) window.openStockDetailsModal(pid);
+  };
   window.openStockDetailsModal = function(pid){
     var p = db.products.find(function(x){ return x.id===pid; }); if(!p) return;
     var cat = db.categories.find(function(c){ return c.id===p.categoryId; });
-    var cost = Number(p.costPrice)||0, price = Number(p.price)||0, qty = Number(p.stock)||0;
-    var isFab = isFabricRoll(p), hasVars = hasFabricVariants(p), mQty = totalFabricMeters(p);
+    var cost = Number(p.costPrice)||0, price = Number(p.price)||0;
+    var isFab = isFabricRoll(p), isFw = isFootwearProduct(p), hasVars = hasFabricVariants(p), mQty = totalFabricMeters(p);
+    var hasFwSizes = isFw && Array.isArray(p.footwearSizes) && p.footwearSizes.length > 0;
+    var qty = isFw ? totalFootwearPairs(p) : (Number(p.stock)||0);
     var stdM = getStdMeters(db.settings), u48M = getU48Meters(db.settings);
     var stdPcs = stitchablePiecesForProduct(p, stdM), u48Pcs = stitchablePiecesForProduct(p, u48M);
     var unitProf = price - cost, costAmt = cost * (isFab?mQty:qty), sellAmt = price * (isFab?mQty:qty), profAmt = sellAmt - costAmt;
     var codeStr = String(p.barcode || p.sku || p.id);
-    var qrPayload = 'SKU:'+p.sku+'|CODE:'+codeStr+'|NAME:'+p.name+'|COST:'+cost+'|SELL:'+price+'|QTY:'+(isFab?formatMeters(mQty):qty);
+    var qrPayload = 'SKU:'+p.sku+'|CODE:'+codeStr+(p.brandName?'|BRAND:'+p.brandName:'')+(p.modelNumber?'|MODEL:'+p.modelNumber:'')+'|NAME:'+p.name+'|COST:'+cost+'|SELL:'+price+'|QTY:'+(isFab?formatMeters(mQty):qty);
     var stockRows = isFab
       ? '<div class="between"><strong>Cloth Stock (Total Meters)</strong><span class="badge '+(mQty<stdM?'b-red':'b-green')+' mono">'+formatMeters(mQty)+'</span></div>'+
         '<div style="padding:7px 9px;border-radius:9px;background:#ECFDF5;border:1px solid #6EE7B7;color:#047857;font-size:11px;font-weight:700">'+(hasVars?(p.variants.length+' color variants · '):'')+'Can stitch: ~'+stdPcs+' pcs (48"+, '+formatMeters(stdM)+') · ~'+u48Pcs+' pcs (&lt;48", '+formatMeters(u48M)+')</div>'+
         '<div class="between"><strong>Total Cost Amount ('+formatMeters(mQty)+')</strong><strong class="mono">'+fmtHtml(costAmt)+'</strong></div>'+
         '<div class="between"><strong>Total Selling Amount ('+formatMeters(mQty)+')</strong><strong class="mono" style="color:var(--gold-dark)">'+fmtHtml(sellAmt)+'</strong></div>'
-      : '<div class="between"><strong>Available Pieces</strong><span class="badge '+(qty<=5?'b-red':'b-green')+' mono">'+qty+' pcs</span></div>'+
-        '<div class="between"><strong>Total Cost Amount ('+qty+'×)</strong><strong class="mono">'+fmtHtml(costAmt)+'</strong></div>'+
-        '<div class="between"><strong>Total Selling Amount ('+qty+'×)</strong><strong class="mono" style="color:var(--gold-dark)">'+fmtHtml(sellAmt)+'</strong></div>';
+      : '<div class="between"><strong>'+(isFw?'Available Pairs':'Available Pieces')+'</strong><span class="badge '+((isFw?qty<=3:qty<=5)?'b-red':'b-green')+' mono">'+(isFw?(qty+' prs'):(qty+' pcs'))+'</span></div>'+
+        '<div class="between"><strong>Total Cost Amount ('+(isFw?qty+' prs':qty+'×')+')</strong><strong class="mono">'+fmtHtml(costAmt)+'</strong></div>'+
+        '<div class="between"><strong>Total Selling Amount ('+(isFw?qty+' prs':qty+'×')+')</strong><strong class="mono" style="color:var(--gold-dark)">'+fmtHtml(sellAmt)+'</strong></div>';
     var adjustControls = isFab
       ? (hasVars
         ? '<div class="stack" style="margin-top:10px;gap:7px"><div style="font-size:11px;font-weight:800;color:var(--navy)">Color Variants Stock &amp; Measurements</div>'+p.variants.map(function(vr){
@@ -5136,29 +5363,46 @@
           '<input class="field mono" id="stockModalMetersInput" type="number" step="0.1" min="0" value="'+mQty+'" placeholder="Set Meters (m)" style="text-align:center">'+
           '<button class="btn btn-navy" onclick="setStockMeters(\''+esc(p.id)+'\')">Set (m)</button>'+
         '</div></div>')
-      : '<div class="row" style="margin-top:10px;gap:6px;flex-wrap:nowrap">'+
+      : (hasFwSizes
+        ? '<div class="stack" style="margin-top:10px;gap:6px"><div style="font-size:10.5px;font-weight:800;color:var(--gold-dark);letter-spacing:.4px">FOOTWEAR SIZE STOCK MATRIX ('+p.footwearSizes.length+' sizes · '+qty+' pairs)</div>'+
+          p.footwearSizes.map(function(sz){
+            var sQty = Math.max(0, Math.floor(Number(sz.stockQty)||0));
+            var out = sQty <= 0, low = sQty === 1;
+            return '<div class="between" style="gap:8px;padding:7px 9px;border-radius:11px;border:1px solid '+(out?'#FCA5A5':low?'#C5A059':'#CBD5E1')+';background:'+(out?'#FEF2F2':low?'#FFFBEB':'#FFFFFF')+'">'+
+              '<div class="row-nowrap" style="gap:8px;align-items:center;min-width:0;flex:1">'+
+                '<span class="mono" style="width:38px;height:38px;border-radius:9px;background:'+(out?'#FEE2E2':'#0F172A')+';color:'+(out?'#DC2626':'#E7CFA0')+';font-weight:800;font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">'+esc(sz.size)+'</span>'+
+                '<div style="min-width:0"><strong style="font-size:12.5px;display:block">Size '+esc(sz.size)+(sz.color?' · '+esc(sz.color):'')+'</strong>'+
+                '<div style="font-size:10px;color:'+(out?'#DC2626':low?'#92400E':'#64748B')+'" class="'+(sz.barcode?'mono':'')+'">'+(sz.barcode?('Code: '+esc(sz.barcode)):(out?'Out of stock':low?'Low stock (1 pair)':'In stock'))+'</div></div>'+
+              '</div>'+
+              '<div class="row-nowrap" style="gap:6px;align-items:center">'+
+                '<button type="button" class="btn btn-sm" style="min-width:44px;min-height:44px;padding:0" onclick="adjustFootwearSizeQty(\''+esc(p.id)+'\',\''+esc(sz.id)+'\',\''+esc(sz.size)+'\',-1)">−</button>'+
+                '<strong class="mono" style="min-width:24px;text-align:center;font-size:15px;color:'+(out?'#DC2626':'#0F172A')+'">'+sQty+'</strong>'+
+                '<button type="button" class="btn btn-sm" style="min-width:44px;min-height:44px;padding:0" onclick="adjustFootwearSizeQty(\''+esc(p.id)+'\',\''+esc(sz.id)+'\',\''+esc(sz.size)+'\',1)">+</button>'+
+              '</div></div>';
+          }).join('')+'</div>'
+        : '<div class="row" style="margin-top:10px;gap:6px;flex-wrap:nowrap">'+
           '<button class="btn" onclick="adjustStockQty(\''+esc(p.id)+'\',-1)">−1</button>'+
           '<input class="field mono" id="stockModalSetInput" type="number" min="0" value="'+qty+'" style="text-align:center">'+
           '<button class="btn btn-navy" onclick="setStockQty(\''+esc(p.id)+'\')">Set</button>'+
           '<button class="btn" onclick="adjustStockQty(\''+esc(p.id)+'\',1)">+1</button>'+
-        '</div>';
+        '</div>');
     openModal('<input type="hidden" id="stockModalTag" value="'+esc(p.id)+'">'+
       '<div class="between" style="align-items:flex-start;gap:10px">'+
       '<div class="row-nowrap" style="gap:10px;align-items:center;min-width:0;flex:1">'+
         productThumbHtml(p, cat, 56)+
-        '<div style="min-width:0"><div style="font-size:10px;font-weight:800;color:var(--gold-dark);letter-spacing:.6px">'+(isFab?'CLOTH ROLL DETAILS':'STOCK DETAILS')+'</div>'+
+        '<div style="min-width:0"><div style="font-size:10px;font-weight:800;color:var(--gold-dark);letter-spacing:.6px">'+(isFab?'CLOTH ROLL DETAILS':isFw?'FOOTWEAR STOCK DETAILS':'STOCK DETAILS')+'</div>'+
         '<div class="card-title" style="margin-top:2px">'+esc(p.name)+'</div>'+
-        '<div class="muted mono" style="font-size:11px">'+esc((cat&&cat.name)||'Retail')+' · SKU: '+esc(p.sku)+(isFab&&p.fabric?' · '+esc(p.fabric):'')+'</div></div>'+
+        '<div class="muted mono" style="font-size:11px">'+esc((cat&&cat.name)||'Retail')+(isFw&&p.brandName?' · Brand: '+esc(p.brandName):'')+(isFw&&p.modelNumber?' · Model: '+esc(p.modelNumber):'')+' · SKU: '+esc(p.sku)+(isFab&&p.fabric?' · '+esc(p.fabric):'')+'</div></div>'+
       '</div>'+
       '<button class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
       '<div class="codes-row" style="justify-content:space-between;align-items:center;margin-top:10px;padding:10px;border:1px solid var(--gold);border-radius:12px;background:#FAF8F3">'+
         '<div class="qr-wrap">'+qrSvg(qrPayload,74)+'<div style="font-size:7.5px;color:#64748B;font-weight:700;margin-top:2px">STOCK QR</div></div>'+
         barcodeSvg(codeStr, { thickness:'bold', barHeight:46, maxWidthPx:210, fontSize:11 })+
       '</div>'+
-      '<button type="button" class="btn btn-navy btn-full" style="margin-top:8px" onclick="openStockBarcodeLabelModal(\''+esc(p.id)+'\')">Print Bold Barcode Label ('+(isFab?formatMeters(mQty):qty+' pcs')+')</button>'+
+      '<button type="button" class="btn btn-navy btn-full" style="margin-top:8px" onclick="openStockBarcodeLabelModal(\''+esc(p.id)+'\')">Print Bold Barcode Label ('+(isFab?formatMeters(mQty):isFw?qty+' prs':qty+' pcs')+')</button>'+
       '<div class="card-flat stack" style="margin-top:10px;gap:6px">'+
-        '<div class="between"><span>Cost Price ('+(isFab?'per m':'per pc')+')</span><strong class="mono">'+fmtHtml(cost)+'</strong></div>'+
-        '<div class="between"><span>Selling Price ('+(isFab?'per m':'per pc')+')</span><strong class="mono" style="color:var(--gold-dark)">'+fmtHtml(price)+'</strong></div>'+
+        '<div class="between"><span>Cost Price ('+(isFab?'per m':isFw?'per pr':'per pc')+')</span><strong class="mono">'+fmtHtml(cost)+'</strong></div>'+
+        '<div class="between"><span>Selling Price ('+(isFab?'per m':isFw?'per pr':'per pc')+')</span><strong class="mono" style="color:var(--gold-dark)">'+fmtHtml(price)+'</strong></div>'+
         '<div class="between"><span>Unit Profit</span><strong class="mono" style="color:'+(unitProf>=0?'var(--green)':'var(--red)')+'">'+fmtHtml(unitProf)+'</strong></div>'+
         '<hr style="border:none;border-top:1px solid var(--border);margin:2px 0">'+
         stockRows+
@@ -5167,7 +5411,7 @@
       adjustControls+
       '<div class="row" style="margin-top:10px;gap:8px">'+
         '<button class="btn" style="flex:1" onclick="'+(isFab?('openAddFabricModal(\''+esc(p.id)+'\')'):('openProductEditorModal(\''+esc(p.id)+'\')'))+'">'+(isFab?'Edit Fabric &amp; Photos':'Edit Item')+'</button>'+
-        (isFab ? '' : '<button class="btn btn-gold" style="flex:1" onclick="addCart(\''+esc(p.id)+'\');closeModal()">Add to Cart</button>')+
+        (isFab ? '' : '<button class="btn btn-gold" style="flex:1" onclick="'+(hasFwSizes?('openFootwearSizePickerModal(\''+esc(p.id)+'\')'):('addCart(\''+esc(p.id)+'\');closeModal()'))+'">'+(hasFwSizes?'Select Size':'Add to Cart')+'</button>')+
       '</div>'+
       '<button type="button" class="btn btn-red btn-full" style="margin-top:8px;min-height:44px" onclick="confirmDeleteProductItem(\''+esc(p.id)+'\')">'+(isFab?'Delete Fabric Roll':'Delete Item')+'</button>', false);
   };
@@ -5400,18 +5644,118 @@
       if (r > 0) rateEl.value = String(r);
     }
   };
-  window.toggleProductEditorMode = function(isFab){
+  var pendingFootwearSizes = [];
+  function renderPeFootwearSizesHtml(){
+    var totalPrs = pendingFootwearSizes.reduce(function(s, sz){ return s + Math.max(0, Math.floor(Number(sz.stockQty)||0)); }, 0);
+    var chips = FOOTWEAR_SIZES.map(function(sz){
+      var active = pendingFootwearSizes.some(function(r){ return String(r.size).toLowerCase() === sz.toLowerCase(); });
+      return '<button type="button" onclick="togglePeFootwearPresetSize(\''+sz+'\')" class="mono" style="min-width:44px;min-height:42px;border-radius:10px;border:1px solid '+(active?'#C5A059':'#CBD5E1')+';background:'+(active?'#0F172A':'#FFFFFF')+';color:'+(active?'#E7CFA0':'#0F172A')+';font-weight:800;font-size:12.5px;cursor:pointer;flex-shrink:0">'+sz+'</button>';
+    }).join('');
+    var rows = pendingFootwearSizes.length ? pendingFootwearSizes.map(function(r, i){
+      return '<div style="padding:8px;border:1px solid #E2E8F0;border-radius:10px;background:#fff;display:flex;flex-direction:column;gap:6px">'+
+        '<div style="display:flex;gap:6px;align-items:center">'+
+          '<input class="field mono" style="width:66px;height:38px;padding:0 8px;font-size:12px" placeholder="Size" value="'+esc(r.size)+'" oninput="updatePeFootwearRow('+i+',\'size\',this.value)">'+
+          '<input class="field mono" style="width:68px;height:38px;padding:0 8px;font-size:12px" type="number" min="0" placeholder="Pairs" value="'+esc(r.stockQty)+'" oninput="updatePeFootwearRow('+i+',\'stockQty\',this.value)">'+
+          '<input class="field" style="flex:1;min-width:60px;height:38px;padding:0 8px;font-size:12px" placeholder="Color (opt)" value="'+esc(r.color||'')+'" oninput="updatePeFootwearRow('+i+',\'color\',this.value)">'+
+          '<button type="button" class="btn btn-sm btn-red" style="min-width:38px;min-height:38px;padding:0" onclick="removePeFootwearRow('+i+')">×</button>'+
+        '</div>'+
+        '<input class="field mono" style="height:36px;padding:0 8px;font-size:11px" placeholder="Size Barcode (opt — auto-picks size on scan)" value="'+esc(r.barcode||'')+'" oninput="updatePeFootwearRow('+i+',\'barcode\',this.value)">'+
+      '</div>';
+    }).join('') : '<div class="muted" style="font-size:11px">Tap size chips above or "Quick Run 39–44" to track pairs per size.</div>';
+    return '<div class="between" style="gap:6px;margin-bottom:6px"><div><strong style="font-size:12px;color:var(--navy)">Footwear Sizes &amp; Pairs</strong><div class="muted" style="font-size:10px">'+pendingFootwearSizes.length+' sizes · '+totalPrs+' total pairs</div></div>'+
+      '<button type="button" class="btn btn-sm" onclick="addPeFootwearQuickRun()">Quick Run 39–44</button></div>'+
+      '<div class="pill-scroll" style="gap:5px;margin-bottom:7px">'+chips+'</div>'+
+      '<div class="row-nowrap" style="gap:6px;margin-bottom:7px"><input class="field" id="peCustomFwSize" placeholder="Custom size (e.g. 47, UK 9)" style="height:38px;font-size:12px"><button type="button" class="btn btn-sm btn-navy" onclick="addPeCustomFootwearSize()">+ Add</button></div>'+
+      '<div class="stack" style="gap:6px">'+rows+'</div>';
+  }
+  function refreshPeFootwearBox(){
+    var box = document.getElementById('peFootwearSizesBox');
+    if (box) box.innerHTML = renderPeFootwearSizesHtml();
+    var st = document.getElementById('peStock');
+    var stLbl = document.getElementById('peStockLbl');
+    var mode = (document.getElementById('peItemMode')||{}).value || 'retail';
+    if (mode === 'footwear' && pendingFootwearSizes.length > 0) {
+      var tot = pendingFootwearSizes.reduce(function(s, sz){ return s + Math.max(0, Math.floor(Number(sz.stockQty)||0)); }, 0);
+      if (st) { st.value = String(tot); st.readOnly = true; }
+      if (stLbl) stLbl.textContent = 'Total prs';
+    } else if (mode === 'footwear') {
+      if (st) st.readOnly = false;
+      if (stLbl) stLbl.textContent = 'Qty (prs)';
+    } else {
+      if (st) st.readOnly = false;
+      if (stLbl) stLbl.textContent = 'Qty (pcs)';
+    }
+  }
+  window.togglePeFootwearPresetSize = function(sz){
+    var idx = pendingFootwearSizes.findIndex(function(r){ return String(r.size).toLowerCase() === sz.toLowerCase(); });
+    if (idx >= 0) pendingFootwearSizes.splice(idx, 1);
+    else pendingFootwearSizes.push({ id:'fs_'+Date.now().toString(36)+'_'+Math.floor(Math.random()*999), size:sz, color:'', stockQty:1, barcode:'' });
+    pendingFootwearSizes.sort(function(a, b){ return (parseFloat(a.size)||999) - (parseFloat(b.size)||999); });
+    refreshPeFootwearBox();
+  };
+  window.addPeFootwearQuickRun = function(){
+    FOOTWEAR_RUN_PRESET.forEach(function(sz){
+      if (!pendingFootwearSizes.some(function(r){ return String(r.size).toLowerCase() === sz.toLowerCase(); })) {
+        pendingFootwearSizes.push({ id:'fs_'+Date.now().toString(36)+'_'+sz, size:sz, color:'', stockQty:1, barcode:'' });
+      }
+    });
+    pendingFootwearSizes.sort(function(a, b){ return (parseFloat(a.size)||999) - (parseFloat(b.size)||999); });
+    refreshPeFootwearBox();
+  };
+  window.addPeCustomFootwearSize = function(){
+    var el = document.getElementById('peCustomFwSize');
+    var v = String((el && el.value) || '').trim();
+    if (!v) return;
+    if (!pendingFootwearSizes.some(function(r){ return String(r.size).toLowerCase() === v.toLowerCase(); })) {
+      pendingFootwearSizes.push({ id:'fs_'+Date.now().toString(36)+'_'+Math.floor(Math.random()*999), size:v, color:'', stockQty:1, barcode:'' });
+    }
+    refreshPeFootwearBox();
+  };
+  window.updatePeFootwearRow = function(i, key, val){
+    if (!pendingFootwearSizes[i]) return;
+    if (key === 'stockQty') {
+      pendingFootwearSizes[i].stockQty = Math.max(0, Math.floor(Number(val)||0));
+      var tot = pendingFootwearSizes.reduce(function(s, sz){ return s + Math.max(0, Math.floor(Number(sz.stockQty)||0)); }, 0);
+      var st = document.getElementById('peStock');
+      if (st) st.value = String(tot);
+    } else {
+      pendingFootwearSizes[i][key] = String(val||'');
+    }
+  };
+  window.removePeFootwearRow = function(i){
+    pendingFootwearSizes.splice(i, 1);
+    refreshPeFootwearBox();
+  };
+  window.toggleProductEditorMode = function(mode){
+    var m = (mode === true || mode === 'fabric') ? 'fabric' : (mode === 'footwear' ? 'footwear' : 'retail');
+    var isFab = (m === 'fabric'), isFw = (m === 'footwear');
     var h = document.getElementById('peIsFabric'); if (h) h.value = isFab ? '1' : '0';
-    var bR = document.getElementById('peModeRetail'), bF = document.getElementById('peModeFabric');
-    if (bR) bR.className = 'pill ' + (!isFab ? 'active' : '');
+    var hm = document.getElementById('peItemMode'); if (hm) hm.value = m;
+    var bR = document.getElementById('peModeRetail'), bFw = document.getElementById('peModeFootwear'), bF = document.getElementById('peModeFabric');
+    if (bR) bR.className = 'pill ' + (m==='retail' ? 'active' : '');
+    if (bFw) bFw.className = 'pill ' + (isFw ? 'active' : '');
     if (bF) bF.className = 'pill ' + (isFab ? 'active' : '');
     var fabRow = document.getElementById('peFabricRow'), mRow = document.getElementById('peMetersWrap'), qRow = document.getElementById('peQtyWrap'), vRow = document.getElementById('peVariantsBox');
     var rateRow = document.getElementById('peFabricRatesRow');
+    var modelRow = document.getElementById('peModelNoWrap'), fwBox = document.getElementById('peFootwearSizesBox');
     if (fabRow) fabRow.style.display = isFab ? 'block' : 'none';
     if (rateRow) rateRow.style.display = isFab ? 'grid' : 'none';
     if (mRow) mRow.style.display = isFab ? 'block' : 'none';
     if (qRow) qRow.style.display = isFab ? 'none' : 'block';
     if (vRow) vRow.style.display = isFab ? 'block' : 'none';
+    if (modelRow) modelRow.style.display = isFw ? 'block' : 'none';
+    if (fwBox) fwBox.style.display = isFw ? 'block' : 'none';
+    if (isFw) {
+      var catSel = document.getElementById('peCat');
+      if (catSel) {
+        var curOpt = catSel.options[catSel.selectedIndex];
+        if (!curOpt || !isFootwearCategoryName(curOpt.text)) {
+          var fwCatMatch = findFootwearCategory(db.categories);
+          if (fwCatMatch) catSel.value = fwCatMatch.id;
+        }
+      }
+    }
+    refreshPeFootwearBox();
     window.updatePeFabricPreview();
   };
   window.updatePeFabricPreview = function(){
@@ -5438,7 +5782,7 @@
     prev.style.display = 'block';
     prev.textContent = (hasV ? (pendingProductVariants.length+' colors · Total '+formatMeters(mVal)+' · ') : '') + 'Can stitch: ~'+pcsStd+' pcs (48"+, '+formatMeters(stdM)+') · ~'+pcsU48+' pcs (<48", '+formatMeters(u48M)+')';
   };
-  window.openProductEditorModal = function(pid, targetBranchId, reopenBranchMgrAfter, restoreDraft){
+  window.openProductEditorModal = function(pid, targetBranchId, reopenBranchMgrAfter, restoreDraft, forceFootwear){
     var brId = targetBranchId ? cleanBranchId(targetBranchId) : activeBranchId;
     var isOtherBranch = brId !== activeBranchId;
     var targetDb = isOtherBranch ? loadBranchDb(brId) : db;
@@ -5451,12 +5795,33 @@
     pendingProductVariants = dr && Array.isArray(dr.variants)
       ? JSON.parse(JSON.stringify(dr.variants))
       : (p && Array.isArray(p.variants) ? JSON.parse(JSON.stringify(p.variants)) : []);
+    pendingFootwearSizes = (p && Array.isArray(p.footwearSizes))
+      ? JSON.parse(JSON.stringify(p.footwearSizes))
+      : [];
     var cats = (targetDb.categories && targetDb.categories.length) ? targetDb.categories : db.categories;
-    var selCatId = dr ? dr.catId : (p ? p.categoryId : '');
+    var valIsFab = dr ? !!dr.isFabric : isFabricRoll(p);
+    var valIsFw = !valIsFab && (p ? isFootwearProduct(p) : !!forceFootwear);
+    var valMode = valIsFab ? 'fabric' : (valIsFw ? 'footwear' : 'retail');
+    var fwDefCat = (!p && valIsFw) ? findFootwearCategory(cats) : null;
+    var selCatId = dr ? dr.catId : (p ? p.categoryId : (fwDefCat ? fwDefCat.id : ''));
     var catOpts = cats.map(function(c){
       return '<option value="'+esc(c.id)+'" '+(selCatId===c.id?'selected':'')+'>'+esc(c.name)+'</option>';
     }).join('');
-    var valIsFab = dr ? !!dr.isFabric : isFabricRoll(p);
+    var valBrandName = (p && p.brandName) || '';
+    var valModelNo = (p && p.modelNumber) || '';
+    var peBrandList = [];
+    (targetDb.products||[]).forEach(function(x){
+      if (isFootwearProduct(x) && x.brandName && String(x.brandName).trim()) {
+        var bx = String(x.brandName).trim();
+        if (!peBrandList.some(function(y){ return y.toLowerCase() === bx.toLowerCase(); })) peBrandList.push(bx);
+      }
+    });
+    peBrandList.sort(function(a,b){ return a.localeCompare(b); });
+    var peBrandChipsHtml = peBrandList.length
+      ? '<div class="pill-scroll" style="gap:5px;margin-top:6px">'+peBrandList.map(function(b){
+          return '<button type="button" class="pill '+(valBrandName.toLowerCase()===b.toLowerCase()?'active':'')+'" onclick="var el=document.getElementById(\'peBrandName\');if(el)el.value=\''+esc(b).replace(/'/g,"\\'")+'\'">'+esc(b)+'</button>';
+        }).join('')+'</div>'
+      : '';
     var valFabName = dr ? (dr.fabricName||'') : ((p && p.fabric) || '');
     var valMeters = pendingProductVariants.length > 0
       ? roundMeters(pendingProductVariants.reduce(function(s, v){ return s + (Number(v.stockMeters)||0); }, 0))
@@ -5471,18 +5836,22 @@
     var valBarcode = dr ? dr.barcode : (p ? (p.barcode||p.sku) : ('629'+Math.floor(100000+Math.random()*899999)));
     var valCost = dr ? dr.cost : (p ? (p.costPrice||0) : '');
     var valPrice = dr ? dr.price : (p ? (p.price||0) : '');
-    var valStock = dr ? dr.stock : (p ? (p.stock||0) : 0);
+    var valStock = (valIsFw && pendingFootwearSizes.length)
+      ? pendingFootwearSizes.reduce(function(s, sz){ return s + Math.max(0, Math.floor(Number(sz.stockQty)||0)); }, 0)
+      : (dr ? dr.stock : (p ? (p.stock||0) : 0));
     var stdM = getStdMeters(targetDb.settings || db.settings), u48M = getU48Meters(targetDb.settings || db.settings);
     var prevInner = pendingProductPhoto ? '<img src="'+esc(pendingProductPhoto)+'" alt="Preview">' : 'No Photo';
     var badgeLine = (isOtherBranch || reopenBranchMgrAfter) ? '<div style="font-size:11px;font-weight:700;color:var(--gold-dark);margin-top:2px">Branch: '+esc(targetBrLabel)+((targetBrInfo&&targetBrInfo.shopName)?' ('+esc(targetBrInfo.shopName)+')':'')+'</div>' : '';
     var scanBtnText = pendingProductEditorScanNote ? esc(pendingProductEditorScanNote) : 'Scan Product Barcode / QR';
     var scanBtnColor = pendingProductEditorScanNote ? 'color:var(--green)' : 'color:var(--navy)';
-    openModal('<div class="between"><div><div class="card-title">'+(p?'Edit Stock Item':'Add New Stock Item')+'</div>'+badgeLine+'</div><button class="btn btn-sm" onclick="pendingProductEditorDraft=null;pendingProductEditorScanNote=\'\';'+(reopenBranchMgrAfter?'openBranchManagerModal(\'list\')':'closeModal()')+'">Close</button></div>'+
+    openModal('<div class="between"><div><div class="card-title">'+(p?(valIsFw?'Edit Footwear Item':'Edit Stock Item'):(valIsFw?'Add Footwear / Sandal':'Add New Stock Item'))+'</div>'+badgeLine+'</div><button class="btn btn-sm" onclick="pendingProductEditorDraft=null;pendingProductEditorScanNote=\'\';'+(reopenBranchMgrAfter?'openBranchManagerModal(\'list\')':'closeModal()')+'">Close</button></div>'+
       '<div class="stack" style="margin-top:10px">'+
         '<input type="hidden" id="peIsFabric" value="'+(valIsFab?'1':'0')+'">'+
-        '<div class="row" style="gap:6px">'+
-          '<button type="button" id="peModeRetail" class="pill '+(!valIsFab?'active':'')+'" style="flex:1;justify-content:center" onclick="toggleProductEditorMode(false)">Retail Item (pcs)</button>'+
-          '<button type="button" id="peModeFabric" class="pill '+(valIsFab?'active':'')+'" style="flex:1;justify-content:center" onclick="toggleProductEditorMode(true)">Cloth Roll (m)</button>'+
+        '<input type="hidden" id="peItemMode" value="'+valMode+'">'+
+        '<div class="row" style="gap:5px">'+
+          '<button type="button" id="peModeRetail" class="pill '+(valMode==='retail'?'active':'')+'" style="flex:1;justify-content:center" onclick="toggleProductEditorMode(\'retail\')">Retail (pcs)</button>'+
+          '<button type="button" id="peModeFootwear" class="pill '+(valMode==='footwear'?'active':'')+'" style="flex:1;justify-content:center" onclick="toggleProductEditorMode(\'footwear\')">Footwear</button>'+
+          '<button type="button" id="peModeFabric" class="pill '+(valMode==='fabric'?'active':'')+'" style="flex:1;justify-content:center" onclick="toggleProductEditorMode(\'fabric\')">Cloth (m)</button>'+
         '</div>'+
         '<div class="pe-photo-box">'+
           '<div class="pe-photo-prev '+(pendingProductPhoto?'has-img':'')+'" id="pePhotoPreview" onclick="var el=document.getElementById(\'pePhotoInput\');if(el)el.click()">'+prevInner+'</div>'+
@@ -5497,7 +5866,8 @@
             '</div>'+
           '</div>'+
         '</div>'+
-        '<div><div class="lbl">Product Name *</div><input class="field" id="peName" value="'+esc(valName)+'" placeholder="e.g., Toyobo Royal White"></div>'+
+        '<div><div class="lbl">Product Name *</div><input class="field" id="peName" value="'+esc(valName)+'" placeholder="e.g., Arabic Leather Sandal"></div>'+
+        '<div id="peModelNoWrap" style="display:'+(valIsFw?'block':'none')+'"><div class="grid2"><div><div class="lbl">Brand Name</div><input class="field" id="peBrandName" value="'+esc(valBrandName)+'" placeholder="e.g. Tamima / Clarks"></div><div><div class="lbl">Model Number</div><input class="field mono" id="peModelNumber" value="'+esc(valModelNo)+'" placeholder="e.g. MS-402"></div></div>'+peBrandChipsHtml+'</div>'+
         '<div id="peFabricRow" style="display:'+(valIsFab?'block':'none')+'"><div class="lbl">Link Fabric (Auto-deduct on Order)</div><select class="field" id="peFabricLink" onchange="onPeFabricLinkChange(this.value)">'+fabOpts+'</select></div>'+
         '<div id="peFabricRatesRow" class="grid2" style="display:'+(valIsFab?'grid':'none')+'">'+
           '<div><div class="lbl">Order Rate / Pc (opt)</div><input class="field mono" id="peBespokeRate" type="number" step="1" min="0" value="'+esc(valBespokeRate)+'" placeholder="e.g. 800"></div>'+
@@ -5509,8 +5879,9 @@
         '<div><div class="lbl">Category</div><select class="field" id="peCat">'+catOpts+'</select></div>'+
         '<div class="grid3"><div><div class="lbl">Cost Price</div><input class="field mono" id="peCost" type="number" step="0.01" min="0" value="'+esc(valCost)+'" oninput="updatePeCostCipherPreview()"><div id="peCostCipherNote" class="mono" style="font-size:10px;font-weight:700;color:var(--gold-dark);margin-top:3px">Code: '+esc(encodeCostCipher(valCost, db.settings.costCipherKey)||'—')+'</div></div>'+
         '<div><div class="lbl">Sell Price *</div><input class="field mono" id="pePrice" type="number" step="0.01" min="0" value="'+esc(valPrice)+'"></div>'+
-        '<div id="peQtyWrap" style="display:'+(valIsFab?'none':'block')+'"><div class="lbl">Qty (pcs)</div><input class="field mono" id="peStock" type="number" min="0" value="'+esc(valStock)+'"></div>'+
+        '<div id="peQtyWrap" style="display:'+(valIsFab?'none':'block')+'"><div class="lbl" id="peStockLbl">'+(valIsFw?(pendingFootwearSizes.length?'Total prs':'Qty (prs)'):'Qty (pcs)')+'</div><input class="field mono" id="peStock" type="number" min="0" value="'+esc(valStock)+'" '+((valIsFw&&pendingFootwearSizes.length)?'readonly':'')+'></div>'+
         '<div id="peMetersWrap" style="display:'+(valIsFab?'block':'none')+'"><div class="lbl">'+(pendingProductVariants.length?'Total (m)':'Meters (m)')+'</div><input class="field mono" id="peMeters" type="number" step="0.1" min="0" value="'+esc(valMeters)+'" '+(pendingProductVariants.length?'readonly':'')+' oninput="updatePeFabricPreview()"></div></div>'+
+        '<div id="peFootwearSizesBox" style="display:'+(valIsFw?'block':'none')+';padding:9px;border:1px solid #CBD5E1;border-radius:12px;background:#F8FAFC">'+renderPeFootwearSizesHtml()+'</div>'+
         '<div id="peVariantsBox" style="display:'+(valIsFab?'block':'none')+';padding:9px;border:1px solid #CBD5E1;border-radius:12px;background:#F8FAFC">'+
           '<div class="between" style="margin-bottom:6px"><div><strong style="font-size:12px;color:var(--navy)">Color Variants (#1, #2, #3...)</strong><div class="muted" style="font-size:10px">Separate meters per color number</div></div>'+
           '<button type="button" class="btn btn-sm btn-navy" onclick="addPeVariant()">+ Add Color</button></div>'+
@@ -5535,7 +5906,21 @@
     var categoryId = (document.getElementById('peCat').value||'');
     var costPrice = Math.max(0, Number(document.getElementById('peCost').value)||0);
     var price = Math.max(0, Number(document.getElementById('pePrice').value)||0);
-    var isFab = (document.getElementById('peIsFabric')||{}).value === '1';
+    var itemMode = (document.getElementById('peItemMode')||{}).value || ((document.getElementById('peIsFabric')||{}).value==='1'?'fabric':'retail');
+    var isFab = (itemMode === 'fabric'), isFw = (itemMode === 'footwear');
+    var brandName = isFw ? String((document.getElementById('peBrandName')||{}).value||'').trim() : '';
+    var modelNumber = isFw ? String((document.getElementById('peModelNumber')||{}).value||'').trim() : '';
+    var savedFwSizes = (isFw && pendingFootwearSizes.length > 0)
+      ? pendingFootwearSizes.filter(function(r){ return String(r.size||'').trim(); }).map(function(r, i){
+          return {
+            id: r.id || ('fs_'+Date.now().toString(36)+'_'+i),
+            size: String(r.size||'').trim(),
+            color: String(r.color||'').trim(),
+            stockQty: Math.max(0, Math.floor(Number(r.stockQty)||0)),
+            barcode: String(r.barcode||'').trim()
+          };
+        })
+      : [];
     var fabName = isFab ? ((document.getElementById('peFabricLink')||{}).value||'').trim() : '';
     var bespokeRate = isFab ? Math.max(0, Number((document.getElementById('peBespokeRate')||{}).value)||0) : 0;
     var perPieceMeters = isFab ? Math.max(0, roundMeters(parseFloat((document.getElementById('pePerPieceMeters')||{}).value)||0)) : 0;
@@ -5560,22 +5945,24 @@
     var stdM = getStdMeters(targetDb.settings || db.settings);
     var stock = isFab
       ? (savedVariants.length ? savedVariants.reduce(function(s, v){ return s + stitchablePieces(v.stockMeters, (v.perPieceMeters>0?v.perPieceMeters:(perPieceMeters>0?perPieceMeters:stdM))); }, 0) : stitchablePieces(stockMeters, (perPieceMeters>0?perPieceMeters:stdM)))
-      : Math.max(0, Math.floor(Number(document.getElementById('peStock').value)||0));
+      : (isFw && savedFwSizes.length ? savedFwSizes.reduce(function(s, sz){ return s + sz.stockQty; }, 0) : Math.max(0, Math.floor(Number(document.getElementById('peStock').value)||0)));
+    var savedKind = isFab ? 'fabric' : (isFw ? 'footwear' : 'retail');
     var imgData = safeImgSrc(pendingProductPhoto);
     var savedId = pid;
     if (!Array.isArray(targetDb.products)) targetDb.products = [];
     var nowStamp = new Date().toISOString();
     if (pid) {
       var ex = targetDb.products.find(function(x){ return x.id===pid; });
-      if (ex) { ex.name=name; ex.sku=sku; ex.barcode=barcode; ex.categoryId=categoryId; ex.costPrice=costPrice; ex.price=price; ex.stock=stock; ex.imageBase64=imgData; ex.isFabricMeters=isFab; ex.kind=isFab?'fabric':'retail'; ex.fabric=fabName; ex.bespokeRate=bespokeRate; ex.perPieceMeters=perPieceMeters; ex.stockMeters=stockMeters; ex.variants=savedVariants; ex.updatedAtIso=nowStamp; }
-      toast('Updated '+name+(isFab?(' ('+formatMeters(stockMeters)+(savedVariants.length?(', '+savedVariants.length+' colors'):'')+')'):'')+(isOtherBranch?' in '+targetBrLabel:''));
+      if (ex) { ex.name=name; ex.sku=sku; ex.barcode=barcode; ex.categoryId=categoryId; ex.costPrice=costPrice; ex.price=price; ex.stock=stock; ex.imageBase64=imgData; ex.isFabricMeters=isFab; ex.isFootwear=isFw; ex.kind=savedKind; ex.brandName=brandName; ex.modelNumber=modelNumber; ex.footwearSizes=savedFwSizes; ex.fabric=fabName; ex.bespokeRate=bespokeRate; ex.perPieceMeters=perPieceMeters; ex.stockMeters=stockMeters; ex.variants=savedVariants; ex.updatedAtIso=nowStamp; }
+      toast('Updated '+name+(isFab?(' ('+formatMeters(stockMeters)+(savedVariants.length?(', '+savedVariants.length+' colors'):'')+')'):isFw?(' ('+stock+' prs)'):'')+(isOtherBranch?' in '+targetBrLabel:''));
     } else {
       savedId = 'pr-' + Date.now().toString(36) + '-' + Math.floor(Math.random()*999);
-      targetDb.products.unshift({ id:savedId, name:name, sku:sku, barcode:barcode, categoryId:categoryId, kind:isFab?'fabric':'retail', style:'', fabric:fabName, bespokeRate:bespokeRate, perPieceMeters:perPieceMeters, description:'', costPrice:costPrice, price:price, stock:stock, isFabricMeters:isFab, stockMeters:stockMeters, variants:savedVariants, imageBase64:imgData, updatedAtIso:nowStamp });
-      toast('Added '+name+(isFab?(' ('+formatMeters(stockMeters)+(savedVariants.length?(', '+savedVariants.length+' colors'):'')+')'):'')+' to '+targetBrLabel);
+      targetDb.products.unshift({ id:savedId, name:name, sku:sku, barcode:barcode, categoryId:categoryId, kind:savedKind, style:'', fabric:fabName, bespokeRate:bespokeRate, perPieceMeters:perPieceMeters, description:'', costPrice:costPrice, price:price, stock:stock, isFabricMeters:isFab, isFootwear:isFw, brandName:brandName, modelNumber:modelNumber, footwearSizes:savedFwSizes, stockMeters:stockMeters, variants:savedVariants, imageBase64:imgData, updatedAtIso:nowStamp });
+      toast('Added '+name+(isFab?(' ('+formatMeters(stockMeters)+(savedVariants.length?(', '+savedVariants.length+' colors'):'')+')'):isFw?(' ('+stock+' prs)'):'')+' to '+targetBrLabel);
     }
     pendingProductPhoto = '';
     pendingProductVariants = [];
+    pendingFootwearSizes = [];
     pendingProductEditorDraft = null;
     pendingProductEditorScanNote = '';
     if (isOtherBranch) {
@@ -5913,12 +6300,55 @@
     var t = posCartTotals();
     host.innerHTML = '<div class="pos-cart-bar"><div><div style="font-size:10px;color:#E7CFA0;font-weight:700">'+t.qty+' ITEM'+(t.qty>1?'S':'')+(t.disc>0?' · DISC -'+fmtHtml(t.disc):'')+'</div><div class="mono" style="font-size:16px;font-weight:700">'+fmtHtml(t.total)+'</div></div><button class="btn btn-gold" onclick="openCartModal()">View Cart &amp; Pay</button></div>';
   }
-  window.addCart = function(id){
+  window.openFootwearSizePickerModal = function(pid){
+    var p = db.products.find(function(x){ return x.id===pid; }); if(!p) return;
+    var cat = db.categories.find(function(c){ return c.id===p.categoryId; });
+    var totPrs = totalFootwearPairs(p);
+    var grid = (p.footwearSizes||[]).map(function(sz){
+      var sQty = Math.max(0, Math.floor(Number(sz.stockQty)||0));
+      var inCart = cart.filter(function(c){ return c.productId===p.id && (c.selectedSizeVariantId||'')===sz.id; }).reduce(function(s,c){ return s+c.qty; }, 0);
+      var left = Math.max(0, sQty - inCart);
+      var dis = sQty <= 0;
+      return '<button type="button" '+(dis?'disabled':'onclick="addCart(\''+esc(p.id)+'\',\''+esc(sz.id)+'\');closeModal()"')+' style="min-height:68px;padding:8px 6px;border-radius:14px;border:'+(inCart?'1.5px solid #C5A059':'1px solid #CBD5E1')+';background:'+(dis?'#F1F5F9':inCart?'#FAF6EC':'#FFFFFF')+';cursor:'+(dis?'not-allowed':'pointer')+';display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px">'+
+        '<span class="mono" style="font-size:17px;font-weight:800;color:'+(dis?'#94A3B8':'#0F172A')+'">'+esc(sz.size)+'</span>'+
+        (sz.color?'<span style="font-size:9.5px;color:'+(dis?'#94A3B8':'#475569')+'">'+esc(sz.color)+'</span>':'')+
+        '<span style="font-size:10px;font-weight:800;color:'+(dis?'#DC2626':sQty===1?'#D97706':'#059669')+'">'+(dis?'Out':inCart?(left+' left (×'+inCart+')'):(sQty+' prs'))+'</span></button>';
+    }).join('');
+    var pkHdrParts = [];
+    if (p.brandName) pkHdrParts.push(esc(String(p.brandName).trim().toUpperCase()));
+    if (p.modelNumber) pkHdrParts.push('MODEL '+esc(p.modelNumber));
+    openModal('<div class="between" style="align-items:flex-start;gap:10px">'+
+      '<div class="row-nowrap" style="gap:10px;align-items:center;min-width:0;flex:1">'+productThumbHtml(p, cat, 52)+
+      '<div style="min-width:0"><div class="mono" style="font-size:10px;font-weight:800;color:#4338CA">'+(pkHdrParts.length?pkHdrParts.join(' · '):'SELECT SIZE')+'</div>'+
+      '<div class="card-title" style="font-size:16px">'+esc(p.name)+'</div>'+
+      '<div class="mono" style="font-size:12px;font-weight:700;color:var(--gold-dark)">'+fmtHtml(p.price)+' <span class="muted" style="font-weight:500">· '+totPrs+' pairs</span></div></div></div>'+
+      '<button type="button" class="btn btn-sm" onclick="closeModal()">Close</button></div>'+
+      '<div style="margin:12px 0 8px;font-size:12px;font-weight:800;color:#0F172A">Choose Footwear Size</div>'+
+      '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'+grid+'</div>', false);
+  };
+  window.addCart = function(id, sizeVariantId){
     var p=db.products.find(function(x){ return x.id===id; }); if(!p) return;
     if (isFabricRoll(p)) { toast('Cloth roll — select while stitching in Bespoke Orders.'); return; }
-    var ex=cart.find(function(x){ return x.productId===id; });
-    if(ex) ex.qty++; else cart.push({ productId:p.id, name:p.name, sku:p.sku, price:Number(p.price)||0, qty:1, note:'' });
-    renderPosCartBar(); toast('Added '+p.name);
+    var isFw = isFootwearProduct(p);
+    var hasSz = isFw && Array.isArray(p.footwearSizes) && p.footwearSizes.length > 0;
+    if (hasSz && !sizeVariantId) {
+      if (totalFootwearPairs(p) <= 0) { toast(p.name+' is out of stock.'); return; }
+      window.openFootwearSizePickerModal(p.id);
+      return;
+    }
+    var szObj = sizeVariantId ? findFootwearSize(p, sizeVariantId, '') : null;
+    var maxQty = szObj ? Math.max(0, Math.floor(Number(szObj.stockQty)||0)) : (isFw ? totalFootwearPairs(p) : Math.max(0, Math.floor(Number(p.stock)||0)));
+    var vId = szObj ? szObj.id : '';
+    var dispName = szObj ? (p.name+' · Size '+szObj.size) : p.name;
+    if (maxQty <= 0) { toast(dispName+' is out of stock.'); return; }
+    var ex=cart.find(function(x){ return x.productId===id && (x.selectedSizeVariantId||'')===vId; });
+    if (ex) {
+      if (ex.qty >= maxQty) { toast('Only '+maxQty+' left: '+dispName); return; }
+      ex.qty++;
+    } else {
+      cart.push({ productId:p.id, name:p.name, sku:p.sku, price:Number(p.price)||0, qty:1, note:'', selectedSize:szObj?szObj.size:'', selectedSizeVariantId:vId, brandName:isFw?(p.brandName||''):'', modelNumber:isFw?(p.modelNumber||''):'' });
+    }
+    renderPosCartBar(); toast('Added '+dispName);
   };
   var posCustName = '', posCustPhone = '';
   function closePosFullOverlays(){
@@ -5931,6 +6361,15 @@
   };
   window.posCartSetQty = function(i, d){
     if (!cart[i]) return;
+    if (d > 0) {
+      var prod = db.products.find(function(p){ return p.id === cart[i].productId; });
+      if (prod) {
+        var maxQ = (isFootwearProduct(prod) && cart[i].selectedSizeVariantId)
+          ? ((findFootwearSize(prod, cart[i].selectedSizeVariantId, cart[i].selectedSize)||{}).stockQty || 0)
+          : (Number(prod.stock)||0);
+        if (maxQ > 0 && cart[i].qty >= maxQ) { toast('Only '+maxQ+' left: '+cart[i].name+(cart[i].selectedSize?' (Size '+cart[i].selectedSize+')':'')); return; }
+      }
+    }
     cart[i].qty += d;
     if (cart[i].qty <= 0) cart.splice(i, 1);
     var sub = cart.reduce(function(s,c){ return s + (Number(c.price)||0)*(Number(c.qty)||0); },0);
@@ -6090,10 +6529,12 @@
     var lines = cart.length ? cart.map(function(c, i){
       var ini = String(c.name||'P').trim().charAt(0).toUpperCase() || 'P';
       var lineTot = (Number(c.price)||0)*(Number(c.qty)||0);
+      var lineSpec = formatCartLineSpec(c);
       return '<div class="pos-item-card">'+
         '<div class="row-nowrap" style="gap:10px;align-items:center">'+
           '<div class="pos-item-avatar">'+esc(ini)+'</div>'+
           '<div style="flex:1;min-width:0"><div style="font-size:14.5px;font-weight:700;color:#0F172A;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.name)+'</div>'+
+          (lineSpec?'<div class="mono" style="font-size:11px;font-weight:700;color:#4338CA">'+esc(lineSpec)+'</div>':'')+
           '<button type="button" class="pos-add-note-link" onclick="posCartEditNote('+i+')">'+(c.note?'Note: '+esc(c.note):'+ Add Note')+'</button></div>'+
           '<div class="mono" style="font-size:13px;font-weight:700;color:#64748B;white-space:nowrap">'+fmtHtml(lineTot)+'</div>'+
         '</div>'+
@@ -6251,7 +6692,12 @@
     var itemsCopy = cart.map(function(c){ return Object.assign({}, c); });
     itemsCopy.forEach(function(line){
       var prod = db.products.find(function(p){ return p.id===line.productId; });
-      if (prod) prod.stock = Math.max(0, (Number(prod.stock)||0)-line.qty);
+      if (!prod) return;
+      if (isFootwearProduct(prod) && Array.isArray(prod.footwearSizes) && prod.footwearSizes.length > 0 && (line.selectedSizeVariantId || line.selectedSize)) {
+        adjustProductFootwearSize(prod, line.selectedSizeVariantId, line.selectedSize, -Math.max(0, Number(line.qty)||0));
+      } else {
+        prod.stock = Math.max(0, (Number(prod.stock)||0)-line.qty);
+      }
     });
     var newSale = {
       id:'pos-'+Date.now(), billNo:billNo,
@@ -6341,7 +6787,8 @@
       '----------------'
     ];
     (s.items||[]).forEach(function(it){
-      lines.push(it.qty+' x '+it.name+' — '+cur+' '+((Number(it.price)||0)*(Number(it.qty)||1)).toFixed(2));
+      var sp = formatCartLineSpec(it);
+      lines.push(it.qty+' x '+it.name+(sp?' ('+sp+')':'')+' — '+cur+' '+((Number(it.price)||0)*(Number(it.qty)||1)).toFixed(2));
       if (it.note) lines.push('  Note / ملاحظة: '+it.note);
     });
     lines.push('----------------');
@@ -6407,7 +6854,8 @@
 
     var itemRows = (s.items||[]).map(function(i, idx){
       var uPrice = Number(i.price)||0, q = Number(i.qty)||1, lineTot = uPrice*q;
-      return '<tr><td class="c">'+(idx+1)+'</td><td><strong>'+esc(i.name)+'</strong>'+(i.sku?' <span style="font-size:8.8px;color:#64748B">('+esc(i.sku)+')</span>':'')+(i.note?'<div style="font-size:8.2px;color:#D97706">Note: '+esc(i.note)+'</div>':'')+'</td><td class="c">'+q+'</td><td class="r">'+fmtHtml(uPrice)+'</td><td class="r"><strong>'+fmtHtml(lineTot)+'</strong></td></tr>';
+      var sp = formatCartLineSpec(i);
+      return '<tr><td class="c">'+(idx+1)+'</td><td><strong>'+esc(i.name)+'</strong>'+(sp?' <span class="mono" style="font-size:8.6px;color:#4338CA;font-weight:700">· '+esc(sp)+'</span>':'')+(i.sku?' <span style="font-size:8.8px;color:#64748B">('+esc(i.sku)+')</span>':'')+(i.note?'<div style="font-size:8.2px;color:#D97706">Note: '+esc(i.note)+'</div>':'')+'</td><td class="c">'+q+'</td><td class="r">'+fmtHtml(uPrice)+'</td><td class="r"><strong>'+fmtHtml(lineTot)+'</strong></td></tr>';
     }).join('');
     var a4Html = '<div class="slip slip-a4 slip-pos"><div class="slip-topbar"></div>'+
       '<div class="slip-hdr">'+brandHdr+'<div style="text-align:right"><span class="slip-badge" style="font-size:9px;padding:3px 8px">TAX INVOICE · POS</span><div style="font-family:var(--mono);font-size:13.5px;font-weight:800;margin-top:2px;color:#0F172A">'+esc(s.billNo)+'</div><div style="font-size:8.8px;color:#64748B">'+esc((s.dateIso||'').slice(0,10))+' · '+esc(s.paymentMode)+'</div></div></div>'+
@@ -6441,8 +6889,9 @@
 
     var thItems = (s.items||[]).map(function(i, idx){
       var uPrice = Number(i.price)||0, q = Number(i.qty)||1, lineTot = uPrice*q;
+      var sp = formatCartLineSpec(i);
       return '<div class="th-item"><div class="th-row"><strong style="flex:1">'+(idx+1)+'. '+esc(i.name)+'</strong><strong class="mono" style="white-space:nowrap">'+fmtHtml(lineTot)+'</strong></div>'+
-        '<div class="th-row" style="font-size:9px;color:#222"><span>'+q+' × '+fmtHtml(uPrice)+(i.sku?' · '+esc(i.sku):'')+'</span></div>'+(i.note?'<div style="font-size:8.5px;color:#333">Note: '+esc(i.note)+'</div>':'')+'</div>';
+        '<div class="th-row" style="font-size:9px;color:#222"><span>'+q+' × '+fmtHtml(uPrice)+(sp?' · '+esc(sp):'')+(i.sku?' · '+esc(i.sku):'')+'</span></div>'+(i.note?'<div style="font-size:8.5px;color:#333">Note: '+esc(i.note)+'</div>':'')+'</div>';
     }).join('');
     var thermalHtml = '<div class="slip-thermal-80">'+
       '<div class="th-hdr">'+
@@ -6506,7 +6955,7 @@
   window.openPosHistory = function(){
     var rows = db.retailSales.map(function(s){
       var isClosed = s.status==='Cancelled'||s.status==='Refunded';
-      var itemsTxt = (s.items||[]).map(function(i){ return esc(i.name)+' ×'+i.qty; }).join(', ');
+      var itemsTxt = (s.items||[]).map(function(i){ var sp = formatCartLineSpec(i); return esc(i.name)+(sp?' ('+esc(sp)+')':'')+' ×'+i.qty; }).join(', ');
       return '<div class="card-flat" style="margin-top:8px"><div class="between"><strong class="mono">'+esc(s.billNo)+'</strong><span class="badge '+(isClosed?'b-red':'b-green')+'">'+esc(s.status)+'</span></div>'+
         '<div class="muted">'+(s.dateIso||'').slice(0,10)+' · '+esc(s.paymentMode)+' · '+itemsTxt+'</div>'+
         '<div class="between" style="margin-top:6px;gap:6px"><strong class="mono">'+fmtHtml(s.totalAmount)+(s.discountAmount>0?' <span style="font-size:10px;color:var(--green)">(Disc -'+fmtHtml(s.discountAmount)+')</span>':'')+'</strong>'+
@@ -6524,14 +6973,152 @@
     s.status = status; s.refundReason = reason.trim() || status;
     (s.items||[]).forEach(function(line){
       var prod = db.products.find(function(p){ return p.id===line.productId; });
-      if (prod) prod.stock = (Number(prod.stock)||0) + (Number(line.qty)||0);
+      if (!prod) return;
+      if (isFootwearProduct(prod) && Array.isArray(prod.footwearSizes) && prod.footwearSizes.length > 0 && (line.selectedSizeVariantId || line.selectedSize)) {
+        adjustProductFootwearSize(prod, line.selectedSizeVariantId, line.selectedSize, Math.max(0, Number(line.qty)||0));
+      } else {
+        prod.stock = (Number(prod.stock)||0) + (Number(line.qty)||0);
+      }
     });
     save(); openPosHistory(); render(); toast(s.billNo+' marked '+status+' & stock restored.');
   };
-  window.promptNewCat = function(){
-    var nm=prompt('New category name:'); if(!nm||!nm.trim()) return;
-    db.categories.push({ id:'cat-'+Date.now(), name:nm.trim(), colorHex:'#0F172A' }); save(); render();
+  var CAT_COLOR_PALETTE = ['#0F172A','#C5A059','#4338CA','#059669','#1D4ED8','#B45309','#BE123C','#475569'];
+  var catMgrNewColor = '#4338CA', catMgrEditId = '', catMgrEditColor = '#0F172A';
+  function catSwatchRowHtml(selHex, fnName){
+    return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+CAT_COLOR_PALETTE.map(function(hx){
+      var act = String(selHex||'').toLowerCase() === hx.toLowerCase();
+      return '<button type="button" onclick="'+fnName+'(\''+hx+'\')" style="width:28px;height:28px;border-radius:99px;background:'+hx+';border:'+(act?'2.5px solid #C5A059':'1px solid #CBD5E1')+';cursor:pointer" title="'+hx+'"></button>';
+    }).join('')+'</div>';
+  }
+  window.setCatMgrNewColor = function(hx){ catMgrNewColor = hx; window.openCategoryManagerModal(); };
+  window.setCatMgrEditColor = function(hx){ catMgrEditColor = hx; window.openCategoryManagerModal(); };
+  window.startEditCatMgr = function(cid){
+    var c = (db.categories||[]).find(function(x){ return x.id===cid; }); if (!c) return;
+    catMgrEditId = c.id; catMgrEditColor = c.colorHex || '#0F172A';
+    window.openCategoryManagerModal();
   };
+  window.cancelEditCatMgr = function(){ catMgrEditId = ''; window.openCategoryManagerModal(); };
+  window.addCatFromManager = function(){
+    var inp = document.getElementById('catMgrNewName');
+    var nm = String((inp&&inp.value)||'').trim();
+    if (!nm) { toast('Enter category name'); return; }
+    var newId = 'cat-'+Date.now().toString(36);
+    var isFwCat = isFootwearCategoryName(nm);
+    var moved = 0;
+    var oldCats = (db.categories||[]).slice();
+    db.categories.push({ id:newId, name:nm, colorHex:catMgrNewColor || '#0F172A' });
+    if (isFwCat) {
+      var ts = new Date().toISOString();
+      (db.products||[]).forEach(function(p){
+        var cur = oldCats.find(function(x){ return x.id===p.categoryId; });
+        if (isFootwearProduct(p) && !isFootwearCategoryName(cur?cur.name:'')) {
+          p.categoryId = newId; p.updatedAtIso = ts; moved++;
+        }
+      });
+    }
+    save(); render(); window.openCategoryManagerModal();
+    toast(moved > 0 ? ('Added '+nm+' & moved '+moved+' footwear item'+(moved===1?'':'s')+' into it.') : 'Category added.');
+  };
+  window.saveEditCatManager = function(){
+    var inp = document.getElementById('catMgrEditName');
+    var nm = String((inp&&inp.value)||'').trim();
+    if (!nm || !catMgrEditId) { toast('Enter category name'); return; }
+    var c = (db.categories||[]).find(function(x){ return x.id===catMgrEditId; }); if (!c) return;
+    var isFwCat = isFootwearCategoryName(nm);
+    var moved = 0;
+    c.name = nm; c.colorHex = catMgrEditColor || '#0F172A';
+    if (isFwCat) {
+      var ts = new Date().toISOString();
+      (db.products||[]).forEach(function(p){
+        var cur = (db.categories||[]).find(function(x){ return x.id===p.categoryId; });
+        if (isFootwearProduct(p) && p.categoryId !== c.id && !isFootwearCategoryName(cur?cur.name:'')) {
+          p.categoryId = c.id; p.updatedAtIso = ts; moved++;
+        }
+      });
+    }
+    catMgrEditId = '';
+    save(); render(); window.openCategoryManagerModal();
+    toast(moved > 0 ? ('Updated '+nm+' & moved '+moved+' footwear item'+(moved===1?'':'s')+' into it.') : 'Category updated.');
+  };
+  window.moveCatInManager = function(cid, delta){
+    var arr = db.categories || [];
+    var idx = arr.findIndex(function(x){ return x.id===cid; });
+    var tgt = idx + delta;
+    if (idx < 0 || tgt < 0 || tgt >= arr.length) return;
+    var item = arr.splice(idx, 1)[0];
+    arr.splice(tgt, 0, item);
+    save(); render(); window.openCategoryManagerModal();
+  };
+  window.deleteCatFromManager = function(cid){
+    if ((db.categories||[]).length <= 1) { toast('At least 1 category is required.'); return; }
+    var c = db.categories.find(function(x){ return x.id===cid; }); if (!c) return;
+    var cnt = (db.products||[]).filter(function(p){ return p.categoryId===cid; }).length;
+    if (!confirm(cnt>0 ? ('Delete "'+c.name+'"? Its '+cnt+' item'+(cnt===1?'':'s')+' will move to the first remaining category.') : ('Delete "'+c.name+'"?'))) return;
+    db.categories = db.categories.filter(function(x){ return x.id!==cid; });
+    var fb = db.categories[0] ? db.categories[0].id : '';
+    var ts = new Date().toISOString();
+    (db.products||[]).forEach(function(p){
+      if (p.categoryId === cid) { p.categoryId = fb; p.updatedAtIso = ts; }
+    });
+    if (posCat === cid) posCat = 'ALL';
+    if (catMgrEditId === cid) catMgrEditId = '';
+    save(); render(); window.openCategoryManagerModal();
+    toast(cnt>0 ? ('Category deleted ('+cnt+' item'+(cnt===1?'':'s')+' moved).') : 'Category deleted.');
+  };
+  window.moveAllFootwearToCat = function(cid){
+    var c = (db.categories||[]).find(function(x){ return x.id===cid; }); if (!c) return;
+    var moved = 0, ts = new Date().toISOString();
+    (db.products||[]).forEach(function(p){
+      if (isFootwearProduct(p) && p.categoryId !== cid) {
+        p.categoryId = cid; p.updatedAtIso = ts; moved++;
+      }
+    });
+    save(); render(); window.openCategoryManagerModal();
+    toast(moved>0 ? ('Moved '+moved+' footwear item'+(moved===1?'':'s')+' into '+c.name+'.') : ('All footwear items are already in '+c.name+'.'));
+  };
+  window.openCategoryManagerModal = function(){
+    var cats = db.categories || [];
+    var totFw = (db.products||[]).filter(isFootwearProduct).length;
+    var editObj = catMgrEditId ? cats.find(function(x){ return x.id===catMgrEditId; }) : null;
+    var editBox = editObj
+      ? '<div style="padding:10px;border-radius:12px;background:#FAF6EC;border:1.5px solid #C5A059;margin-top:8px">'+
+          '<div style="font-size:11.5px;font-weight:800;color:var(--gold-dark);margin-bottom:6px">Editing: '+esc(editObj.name)+'</div>'+
+          '<input class="field" id="catMgrEditName" value="'+esc(editObj.name)+'" placeholder="Category name">'+
+          catSwatchRowHtml(catMgrEditColor, 'setCatMgrEditColor')+
+          '<div class="grid2" style="margin-top:8px;gap:6px"><button type="button" class="btn btn-sm" onclick="cancelEditCatMgr()">Cancel</button><button type="button" class="btn btn-sm btn-navy" onclick="saveEditCatManager()">Save Changes</button></div>'+
+        '</div>'
+      : '';
+    var rows = cats.map(function(c, idx){
+      var cnt = (db.products||[]).filter(function(p){ return p.categoryId===c.id; }).length;
+      var isFwCat = isFootwearCategoryName(c.name);
+      var fwOut = isFwCat ? (db.products||[]).filter(function(p){ return isFootwearProduct(p) && p.categoryId !== c.id; }).length : 0;
+      return '<div style="padding:8px 10px;border-radius:12px;border:1px solid '+(isFwCat?'rgba(67,56,202,.5)':'#E2E8F0')+';background:#FFFFFF">'+
+        '<div class="between" style="gap:6px">'+
+          '<div class="row-nowrap" style="gap:8px;align-items:center;min-width:0;flex:1">'+
+            '<span class="mono" style="width:26px;height:26px;border-radius:8px;background:'+esc(c.colorHex||'#0F172A')+';color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">'+(idx+1)+'</span>'+
+            '<div style="min-width:0"><strong style="font-size:13px;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(c.name)+'</strong>'+
+            '<div style="font-size:10.5px;color:'+(isFwCat?'#4338CA':'#64748B')+'">'+cnt+' item'+(cnt===1?'':'s')+(isFwCat?' · Footwear Category':'')+'</div></div>'+
+          '</div>'+
+          '<div class="row-nowrap" style="gap:4px">'+
+            '<button type="button" class="btn btn-sm" style="min-width:34px;min-height:36px;padding:0" '+(idx===0?'disabled':'onclick="moveCatInManager(\''+esc(c.id)+'\',-1)"')+' title="Move Up">↑</button>'+
+            '<button type="button" class="btn btn-sm" style="min-width:34px;min-height:36px;padding:0" '+(idx===cats.length-1?'disabled':'onclick="moveCatInManager(\''+esc(c.id)+'\',1)"')+' title="Move Down">↓</button>'+
+            '<button type="button" class="btn btn-sm" style="min-height:36px;padding:0 8px" onclick="startEditCatMgr(\''+esc(c.id)+'\')">Edit</button>'+
+            (cats.length>1?'<button type="button" class="btn btn-sm btn-red" style="min-height:36px;padding:0 8px" onclick="deleteCatFromManager(\''+esc(c.id)+'\')">Del</button>':'')+
+          '</div></div>'+
+        ((isFwCat && totFw>0 && fwOut>0)?'<button type="button" class="btn btn-sm btn-full" style="margin-top:6px;border-color:#4338CA;color:#4338CA;font-weight:800" onclick="moveAllFootwearToCat(\''+esc(c.id)+'\')">Move All '+fwOut+' Footwear Item'+(fwOut===1?'':'s')+' Here</button>':'')+
+      '</div>';
+    }).join('');
+    openModal('<div class="between"><div><div style="font-size:10px;font-weight:800;color:var(--gold-dark);letter-spacing:.5px">MANAGE CATEGORIES</div><div class="card-title">Edit, Arrange &amp; Assign ('+cats.length+')</div></div><button type="button" class="btn btn-sm" onclick="catMgrEditId=\'\';closeModal()">Close</button></div>'+
+      '<div class="muted" style="font-size:11px;margin:4px 0 8px">Use ↑ / ↓ arrows to arrange the order shown in POS and Stock. Naming a category "Footwear" automatically moves all footwear items into it.</div>'+
+      '<div style="padding:10px;border-radius:12px;background:#F8FAFC;border:1px solid #E2E8F0">'+
+        '<div style="font-size:11.5px;font-weight:800;color:var(--navy);margin-bottom:5px">Add New Category</div>'+
+        '<div class="row-nowrap" style="gap:6px"><input class="field" id="catMgrNewName" placeholder="e.g., Footwear, Perfumes" style="flex:1"><button type="button" class="btn btn-navy btn-sm" style="min-height:42px;padding:0 14px" onclick="addCatFromManager()">+ Add</button></div>'+
+        catSwatchRowHtml(catMgrNewColor, 'setCatMgrNewColor')+
+      '</div>'+
+      editBox+
+      '<div class="stack" style="margin-top:10px;gap:7px">'+rows+'</div>', false);
+  };
+  window.promptNewCat = window.openCategoryManagerModal;
 
   // ============== SCREEN 4: ORDERS (PIECE TRACKING + REMINDERS + CANCEL & REFUND) ==============
   function isReminderDue(o){
@@ -6926,16 +7513,18 @@
           '<div class="row-nowrap"><span class="piece-idx">'+(idx+1)+'</span><div><div class="piece-name mono" style="font-size:13.5px">'+esc(o.invoiceNo)+' · '+esc(sp.style||'')+'</div><div style="font-size:10.5px;color:var(--gold-light)">'+esc(shortTailor(nm))+' · '+doneNums.length+'/'+qty+' Done · Due '+esc(o.deliveryDate||'')+'</div></div></div>'+
           '<span class="badge '+(o.isUrgent?'b-red':'b-gold')+'">'+(o.isUrgent?'URGENT':qty+' PC')+'</span></div>'+
           '<div class="piece-body stack">'+
-            '<div class="between"><div class="row-nowrap"><span class="swatch-dot" style="background:'+esc(sp.fabricColorHex||'#fff')+'"></span><strong>'+esc(sp.finishStyle||'Sada')+'</strong><span class="muted">· '+esc(sp.fabric||'')+'</span></div>'+
-            (showWages?'<span class="mono" style="font-size:11px;font-weight:700;color:var(--gold-dark)">'+fmt0Html(rate.total)+'/pc × '+qty+' = '+fmt0Html(rate.total*qty)+'</span>':'')+'</div>'+
-            (sp.mobilePocket?'<div style="font-size:11px;color:var(--text-2)">'+tr('Mobile Pocket','جيب جوال')+': <strong>'+esc(sp.mobilePocket)+'</strong></div>':'')+
+            kotFabricCardHtml(sp, m, qty, showWages)+
             pocketHtml+
             (conv.needed?'<div style="padding:6px 9px;border-radius:9px;background:var(--amber-soft);color:var(--amber);font-size:11px;font-weight:700">⚠ '+esc(conv.summary)+'</div>':'')+
             kotMeasureBlockHtml(sp, m, conv)+
+            kotHighlightsHtml(sp, o.notes)+
             (supportsChestPocket(sp.style)&&sp.pocketSketchStrokes&&sp.pocketSketchStrokes.length?'<div><div class="lbl">Extra Pocket Drawing</div>'+sketchStrokesSvg(sp.pocketSketchStrokes,true,260,110)+(sp.pocketSketchNote?'<div class="muted">'+esc(sp.pocketSketchNote)+'</div>':'')+'</div>':'')+
             (sp.sketchStrokes&&sp.sketchStrokes.length?'<div><div class="lbl">Collar / Front Drawing</div>'+sketchStrokesSvg(sp.sketchStrokes,false,260,110)+'</div>':'')+
             '<div class="row" style="gap:5px">'+pBtns+'<button class="btn btn-xs btn-gold" onclick="stepNextPiece(\''+esc(o.id)+'\','+idx+')">+1 Done</button></div>'+
-            (o.notes?'<div class="muted" style="background:var(--gold-soft);padding:6px 9px;border-radius:9px;color:var(--text)">Note: '+esc(o.notes)+'</div>':'')+
+            '<div class="kot-foot-strip">'+
+              '<div><div style="font-size:8px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.4px">Master Tailor</div><div style="font-size:12.5px;font-weight:800;color:#0F172A">'+esc(shortTailor(nm))+'</div></div>'+
+              '<div class="kot-pcs-corner"><div class="kp-lbl">Pieces</div><div class="kp-val">'+qty+' PCS</div></div>'+
+            '</div>'+
             '<div class="row"><button class="btn btn-sm" onclick="openSlipModal(\''+esc(o.id)+'\',\'kot\')">A3 Slip</button>'+
             ((String(sp.itemStatus||o.status||'In Cutting').trim().toLowerCase()==='in cutting' && o.status!=='Ready for Dispatch' && o.status!=='Delivered' && o.status!=='Cancelled' && o.status!=='Refunded')?'<button class="btn btn-sm btn-navy" onclick="setOrderItemStatus(\''+esc(o.id)+'\','+idx+',\'Cutting Done\')">'+tr('Cutting Done','اكتمل القص')+'</button>':'')+
             '<button class="btn btn-sm btn-green" onclick="setOrderStatus(\''+esc(o.id)+'\',\'Ready for Dispatch\')">All Ready</button></div>'+
@@ -8693,9 +9282,8 @@
       var showPocketOnKot = shouldShowChestPocket(ksp);
       var kQty = Math.max(1, Number(ksp.quantity)||1);
       return '<div class="slip"><div class="slip-topbar"></div><div class="slip-hdr">'+brandHdr+'<span class="slip-badge">TAILOR KOT · A3'+(itemsArr.length>1?' · '+(kIdx+1)+'/'+itemsArr.length:'')+'</span></div>'+
-        '<div style="font-size:12.5px;margin-top:10px"><strong class="mono">'+esc(o.invoiceNo)+'</strong> · <span class="badge b-navy mono" style="font-size:11px">'+esc(buildKotBreadcrumb(ksp))+'</span> · '+esc(ksp.style||'')+' · '+esc(ksp.finishStyle||'')+' · '+kQty+' PCS · Tailor: <strong>'+esc(ksp.assignedTailor||'Unassigned')+'</strong></div>'+
-        (ksp.mobilePocket?'<div style="font-size:11.5px;color:#334155;margin-top:4px"><strong>'+tr('Mobile Pocket / جيب جوال','جيب جوال / Mobile Pocket')+':</strong> <bdi dir="ltr">'+esc(ksp.mobilePocket)+'</bdi></div>':'')+
-        (canViewTailorWages()?'<div style="font-size:11px;color:#9A742E;font-weight:700;margin-top:3px">Rate: '+fmtHtml(calcPieceRate(ksp,km).total)+'/pc</div>':'')+
+        '<div style="font-size:12.5px;margin:10px 0 8px"><strong class="mono">'+esc(o.invoiceNo)+'</strong> · <span class="badge b-navy mono" style="font-size:11px">'+esc(buildKotBreadcrumb(ksp))+'</span> · '+esc(ksp.style||'')+' · '+esc(ksp.finishStyle||'')+' · Due '+esc(o.deliveryDate||'—')+'</div>'+
+        kotFabricCardHtml(ksp, km, kQty, canViewTailorWages())+
         (isKuwaitiStyle(ksp.style)?'<div class="kw-spec-strip" style="margin-top:8px">'+
           '<div class="kw-spec-mini"><div class="k-tag">Collar · الياقة</div><div class="k-ico">'+collarSvg(kcOpt.shape,false,76,42)+'</div><div class="k-lbl">'+esc(kcOpt.label)+'</div></div>'+
           '<div class="kw-spec-mini"><div class="k-tag">Placket · الأزرار</div><div class="k-ico">'+placketSvg(kplOpt.shape,false,70,42)+'</div><div class="k-lbl">'+esc(kplOpt.label)+'</div></div>'+
@@ -8704,10 +9292,17 @@
         (showPocketOnKot?'<div class="pocket-badge" style="margin-top:8px;border:1.5px solid #C5A059"><div class="pb-ico" style="width:86px;height:92px">'+pocketSvg(kpOpt.shape,76,false)+'</div><div><div class="row" style="gap:5px;margin-bottom:3px"><span class="m-num">MODEL '+kpOpt.num+'</span><span style="font-size:9px;font-weight:800;color:#9A742E">TAILOR POCKET · جيب الصدر</span></div><div style="font-size:14px;font-weight:800;color:#0F172A">Model '+kpOpt.num+' · '+esc(kpOpt.label)+'</div><div style="font-size:11.5px;color:#475569">'+esc(kpOpt.ar)+' · '+esc(ksp.chestPocketModel||kpOpt.value)+'</div></div></div>':'')+
         (kConv.needed?'<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:#FEF2F2;border:1px solid #DC2626;color:#991B1B;font-size:11.5px;font-weight:700">⚠ '+esc(kConv.summary)+'</div>':'')+
         kotMeasureBlockHtml(ksp, km, kConv)+
+        '<div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">'+kotHighlightsHtml(ksp, o.notes)+'</div>'+
         (supportsChestPocket(ksp.style)&&ksp.pocketSketchStrokes&&ksp.pocketSketchStrokes.length?'<div style="margin-top:8px"><div style="font-size:10px;font-weight:700;color:#9A742E">Extra Pocket Drawing · رسم الجيب:</div>'+sketchStrokesSvg(ksp.pocketSketchStrokes,true,300,125)+(ksp.pocketSketchNote?'<div style="font-size:11px">'+esc(ksp.pocketSketchNote)+'</div>':'')+'</div>':'')+
         (ksp.sketchStrokes&&ksp.sketchStrokes.length?'<div style="margin-top:8px"><div style="font-size:10px;font-weight:700;color:#9A742E">Collar / Front Drawing:</div>'+sketchStrokesSvg(ksp.sketchStrokes,false,300,120)+'</div>':'')+
-        (o.notes?'<div style="margin-top:8px;font-size:11.5px;background:#FBF6EA;padding:6px 8px;border-radius:6px">Note: '+esc(o.notes)+'</div>':'')+
-        '<div class="codes-row"><div class="qr-wrap">'+qrSvg(qrText,56)+'<div style="font-size:6.5px;color:#64748B;font-weight:700;margin-top:1px">ORDER QR</div></div>'+barcodeSvg(barText,{thickness:'standard',barHeight:32,maxWidthPx:140,fontSize:10})+'</div></div>';
+        '<div class="kot-foot-strip">'+
+          '<div><div style="font-size:8.5px;font-weight:800;color:#64748B;text-transform:uppercase;letter-spacing:.4px">Master Tailor</div><div style="font-size:14px;font-weight:800;color:#0F172A">'+esc(ksp.assignedTailor||'Unassigned')+'</div></div>'+
+          '<div class="row-nowrap" style="gap:10px;align-items:center">'+
+            '<div class="kot-pcs-corner"><div class="kp-lbl">Pieces</div><div class="kp-val">'+kQty+' PCS</div></div>'+
+            '<div class="qr-wrap">'+qrSvg(qrText,52)+'<div style="font-size:6.5px;color:#64748B;font-weight:700;margin-top:1px">ORDER QR</div></div>'+
+            barcodeSvg(barText,{thickness:'standard',barHeight:30,maxWidthPx:136,fontSize:10})+
+          '</div>'+
+        '</div></div>';
     }).join('');
 
     var paperSize = mode==='kot' ? 'A3' : 'A4';
@@ -8795,22 +9390,43 @@
       '.slip-pos .slip-sign-row{margin-top:8px;padding-top:4px;gap:18px;font-size:9px}'+
       '.slip-pos .slip-sign-line{margin-top:16px;padding-top:3px}'+
       '.kot-sheet{border:2px solid #0F172A;border-radius:12px;overflow:hidden;background:#FFFFFF;margin-top:10px;color:#0F172A}'+
-      '.kot-r1{display:grid;grid-template-columns:1fr 1fr 1fr 1.08fr;border-bottom:1.4px solid #CBD5E1}'+
+      '.kot-r1{display:grid;grid-template-columns:1fr 0.95fr 1fr 1.05fr 1fr;border-bottom:1.4px solid #CBD5E1}'+
       '.kot-r2{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1.4px solid #CBD5E1}'+
-      '.kot-cell{padding:11px 6px;text-align:center;border-right:1px solid #CBD5E1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}'+
+      '.kot-cell{padding:11px 5px;text-align:center;border-right:1px solid #CBD5E1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}'+
       '.kot-cell:last-child{border-right:none}'+
       '.kot-cell.conv{background:#FEF2F2;color:#991B1B}'+
-      '.kot-lbl{font-size:9px;font-weight:800;letter-spacing:.35px;color:#64748B;text-transform:uppercase}'+
+      '.kot-cell.sh{background:#FFFBF0}'+
+      '.kot-cell.sh .kot-lbl{color:#9A742E}'+
+      '.kot-lbl{font-size:8.5px;font-weight:800;letter-spacing:.3px;color:#64748B;text-transform:uppercase;white-space:nowrap}'+
       '.kot-cell.conv .kot-lbl{color:#B91C1C}'+
-      '.kot-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:24px;font-weight:800;color:#0F172A;line-height:1.15;white-space:nowrap}'+
+      '.kot-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:21px;font-weight:800;color:#0F172A;line-height:1.15;white-space:nowrap}'+
       '.kot-cell.conv .kot-val{color:#B91C1C}'+
       '.kot-orig{font-size:9px;font-weight:700;color:#475569}'+
-      '.kot-frac{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:18px;font-weight:800;color:#0F172A;line-height:1.15}'+
-      '.kot-frac-line{width:64%;max-width:74px;height:0;border-top:2.4px solid #0F172A;margin:3px 0}'+
+      '.kot-frac{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:800;color:#0F172A;line-height:1.15}'+
+      '.kot-frac-line{width:64%;max-width:70px;height:0;border-top:2.4px solid #0F172A;margin:3px 0}'+
       '.kot-codes{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;background:#FBF6EA;padding:11px 12px}'+
       '.kot-code-chip{background:#0F172A;color:#FFFFFF;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:800;letter-spacing:.6px;padding:5px 15px;border-radius:6px}'+
       '.kot-code-th{background:#FFFFFF;color:#8A6825;border:1.8px solid #C5A059;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:800;letter-spacing:.6px;padding:5px 15px;border-radius:6px}'+
       '.kot-extra{font-size:10.5px;color:#64748B;margin-top:5px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}'+
+      '.kot-fab-card{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#FFFBF0;border:1.8px solid #C5A059;border-radius:11px;padding:10px 13px;color:#0F172A;margin-bottom:8px}'+
+      '.kot-fab-badge{background:#0F172A;color:#FFFFFF;border-radius:9px;padding:6px 12px;text-align:right;flex-shrink:0;line-height:1.25}'+
+      '.kot-fab-badge .kf-lbl{font-size:8px;font-weight:800;letter-spacing:.4px;color:#E7CFA0;text-transform:uppercase}'+
+      '.kot-fab-badge .kf-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13.5px;font-weight:800;color:#FFFFFF;white-space:nowrap}'+
+      '.kot-fab-badge .kf-tot{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;font-weight:700;color:#6EE7B7;white-space:nowrap}'+
+      '.kot-hl-box{border-radius:9px;padding:8px 11px;font-size:12px;font-weight:700;color:#0F172A;line-height:1.35}'+
+      '.kot-hl-box .kh-lbl{font-size:8.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;margin-bottom:2px}'+
+      '.kot-hl-pocket{background:#EEF2FF;border:1.4px solid #6366F1}'+
+      '.kot-hl-pocket .kh-lbl{color:#4338CA}'+
+      '.kot-hl-work{background:#FEF3C7;border:1.4px solid #D97706}'+
+      '.kot-hl-work .kh-lbl{color:#92400E}'+
+      '.kot-hl-tarb{background:#FDF2F8;border:1.4px solid #DB2777}'+
+      '.kot-hl-tarb .kh-lbl{color:#9D174D}'+
+      '.kot-hl-note{background:#FAF6EC;border:1.4px solid #C5A059}'+
+      '.kot-hl-note .kh-lbl{color:#9A742E}'+
+      '.kot-foot-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#F8FAFC;border:1.4px solid #CBD5E1;border-radius:10px;padding:10px 13px;margin-top:12px}'+
+      '.kot-pcs-corner{background:#0F172A;border:1.8px solid #C5A059;border-radius:9px;padding:7px 14px;text-align:center;flex-shrink:0;line-height:1.15}'+
+      '.kot-pcs-corner .kp-lbl{font-size:8px;font-weight:800;letter-spacing:.5px;color:#E7CFA0;text-transform:uppercase}'+
+      '.kot-pcs-corner .kp-val{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:900;color:#FFFFFF;white-space:nowrap}'+
       '.slip-sign-line{border-top:1px solid #64748B;padding-top:5px;margin-top:26px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}'+
       '.codes-row{display:flex;align-items:flex-end;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:8px;border-top:1px dashed #CBD5E1;flex-wrap:nowrap}'+
       '.barcode-wrap{flex:0 0 auto;min-width:0;max-width:146px;background:#fff;border:1px solid #CBD5E1;border-radius:6px;padding:3px 5px;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
@@ -9261,7 +9877,8 @@
       drawAmountCanvas(ctx, lt, wPx - pad, y + 8*s2, '800 '+(7.8*s2)+'px ui-monospace,SFMono-Regular,Menlo,monospace', '#000000', { align:'right' });
       y += 11.5 * s2;
       ctx.font = '400 ' + (6.5*s2) + 'px ui-monospace,SFMono-Regular,Menlo,monospace';
-      ctx.fillText(q + ' x ' + uP.toFixed(2) + (it.sku ? ' · ' + it.sku : ''), pad + 6*s2, y + 6.5*s2);
+      var spTh = formatCartLineSpec(it);
+      ctx.fillText(q + ' x ' + uP.toFixed(2) + (spTh ? ' · ' + spTh : '') + (it.sku ? ' · ' + it.sku : ''), pad + 6*s2, y + 6.5*s2);
       if (it.note) {
         y += 8.5 * s2;
         ctx.fillText('Note: ' + String(it.note).slice(0, 30), pad + 6*s2, y + 6.5*s2);
@@ -9387,7 +10004,8 @@
       ctx.fillText(String(idx+1), cxArr[0]+cw[0]/2, y+15.5*k);
       ctx.fillText(String(q), cxArr[2]+cw[2]/2, y+15.5*k);
       ctx.textAlign='left'; ctx.font='700 '+(9.5*k)+'px sans-serif';
-      ctx.fillText(String(it.name||'')+(it.sku?' ('+it.sku+')':'')+(it.note?' — '+it.note:''), cxArr[1]+8*k, y+15.5*k, cw[1]-14*k);
+      var spA4 = formatCartLineSpec(it);
+      ctx.fillText(String(it.name||'')+(spA4?' · '+spA4:'')+(it.sku?' ('+it.sku+')':'')+(it.note?' — '+it.note:''), cxArr[1]+8*k, y+15.5*k, cw[1]-14*k);
       drawAmountCanvas(ctx, uP, cxArr[3]+cw[3]-8*k, y+15.5*k, '600 '+(9*k)+'px ui-monospace,Menlo,monospace', '#0F172A', { align:'right' });
       drawAmountCanvas(ctx, lt, cxArr[4]+cw[4]-8*k, y+15.5*k, '800 '+(9.5*k)+'px ui-monospace,Menlo,monospace', '#0F172A', { align:'right' });
       y += rh;
@@ -9605,40 +10223,63 @@
         var ksp=kItem.spec||{}, km=kItem.measurements||{};
         var kConv=computeCutConversion(ksp.style, ksp.measurementSystem||'Arabic (عربي)', km.length);
         var isConv=!!(kConv && kConv.needed && kConv.cutStr);
+        var kQty=Math.max(1,Number(ksp.quantity)||1);
         var k3=1.6, wPt3=842, hPt3=1191, W3=Math.round(wPt3*k3), H3=Math.round(hPt3*k3), M3=36*k3;
+        var gw=W3-M3*2;
         var mc3=makeCanvas(W3,H3), c3=mc3.ctx;
         var y3=drawTopHdr(c3, W3, M3, k3, 'TAILOR KOT · A3'+(itemsArr.length>1?' · '+(kIdx+1)+'/'+itemsArr.length:''), String(o.invoiceNo||''), buildKotBreadcrumb(ksp));
-        c3.textAlign='left'; c3.textBaseline='top'; c3.fillStyle='#0F172A'; c3.font='800 '+(15*k3)+'px sans-serif';
-        c3.fillText((ksp.style||'')+' · '+(ksp.finishStyle||'')+' · '+Math.max(1,Number(ksp.quantity)||1)+' PCS · Tailor: '+(ksp.assignedTailor||'Unassigned'), M3, y3, W3-M3*2);
+        c3.textAlign='left'; c3.textBaseline='top'; c3.fillStyle='#0F172A'; c3.font='800 '+(14*k3)+'px sans-serif';
+        c3.fillText((ksp.style||'')+' · '+(ksp.finishStyle||'')+' · Due '+(o.deliveryDate||'—'), M3, y3, gw);
         y3+=24*k3;
-        if (ksp.mobilePocket) {
-          c3.font='700 '+(12*k3)+'px sans-serif'; c3.fillStyle='#334155';
-          c3.fillText('Mobile Pocket: '+ksp.mobilePocket, M3, y3); y3+=18*k3;
+
+        // Highlighted Fabric / Cloth + Tailor Price Card
+        var fabH=62*k3;
+        c3.fillStyle='#FFFBEB'; c3.strokeStyle='#C5A059'; c3.lineWidth=2.2*k3;
+        c3.fillRect(M3,y3,gw,fabH); c3.strokeRect(M3,y3,gw,fabH);
+        var fName=(ksp.fabric||'Cloth')+(ksp.fabricColorName?' — '+ksp.fabricColorName:'')+(ksp.fabricColorNumber?' (#'+ksp.fabricColorNumber+')':'');
+        var fSub=[ksp.fabricMeters||'', ksp.fabricSource||'', ksp.innerCloth?'Inner: '+ksp.innerCloth:''].filter(Boolean).join(' · ');
+        c3.textAlign='left'; c3.textBaseline='top';
+        c3.fillStyle='#9A742E'; c3.font='800 '+(9.5*k3)+'px sans-serif'; c3.fillText('FABRIC / CLOTH', M3+16*k3, y3+10*k3);
+        c3.fillStyle='#0F172A'; c3.font='800 '+(16*k3)+'px sans-serif'; c3.fillText(fName, M3+16*k3, y3+24*k3, gw-(canViewTailorWages()?200*k3:32*k3));
+        if (fSub) { c3.fillStyle='#475569'; c3.font='700 '+(11*k3)+'px sans-serif'; c3.fillText(fSub, M3+16*k3, y3+44*k3, gw-(canViewTailorWages()?200*k3:32*k3)); }
+        if (canViewTailorWages()) {
+          var kRate=calcPieceRate(ksp,km), kWage=Number(kRate.total||0);
+          var wbW=160*k3, wbH=fabH-14*k3, wbX=M3+gw-wbW-10*k3, wbY=y3+7*k3;
+          c3.fillStyle='#0F172A'; c3.fillRect(wbX,wbY,wbW,wbH);
+          c3.textAlign='center'; c3.textBaseline='top';
+          c3.fillStyle='#E7CFA0'; c3.font='800 '+(8.5*k3)+'px sans-serif'; c3.fillText('TAILOR PRICE', wbX+wbW/2, wbY+6*k3);
+          c3.fillStyle='#FFFFFF'; c3.font='800 '+(14.5*k3)+'px ui-monospace,Menlo,monospace'; c3.fillText(cur()+' '+Math.round(kWage)+'/pc', wbX+wbW/2, wbY+19*k3);
+          if (kQty>1) { c3.fillStyle='#6EE7B7'; c3.font='700 '+(10*k3)+'px ui-monospace,Menlo,monospace'; c3.fillText('Tot '+cur()+' '+Math.round(kWage*kQty), wbX+wbW/2, wbY+36*k3); }
         }
-        var gw=W3-M3*2, cw4=gw/4, rh1=108*k3, rh2=96*k3;
+        y3+=fabH+14*k3;
+
+        // 5-column Row 1: LENGTH | SHOULDER | HAND LEN | OPEN / RIGHAL | NECK
+        var cw5=gw/5, rh1=108*k3, rh2=96*k3;
         c3.strokeStyle='#0F172A'; c3.lineWidth=2.4*k3; c3.strokeRect(M3,y3,gw,rh1+rh2+52*k3);
         var cells1=[
           { l:isConv?'CUT LEN':'LENGTH', v:isConv?formatFraction(kConv.cutStr):(formatFraction(km.length)||'—'), conv:isConv, sub:isConv?('Orig '+(formatFraction(km.length)||'-')+'"'):'' },
+          { l:'SHOULDER', v:formatFraction(km.shoulder)||'—', sh:true },
           { l:'HAND LEN', v:formatFraction(km.sleeve)||'—' },
           { l:'OPEN / RIGHAL', frac:[formatFraction(km.cuff)||'—', formatFraction(km.armhole)||'—'] },
           { l:'NECK', v:'N '+(formatFraction(km.neck)||'—') }
         ];
         cells1.forEach(function(cell, i){
-          var cx0=M3+i*cw4;
-          if(cell.conv){ c3.fillStyle='#FEF2F2'; c3.fillRect(cx0,y3,cw4,rh1); }
-          c3.strokeStyle='#CBD5E1'; c3.lineWidth=k3; c3.strokeRect(cx0,y3,cw4,rh1);
-          c3.textAlign='center'; c3.textBaseline='top'; c3.fillStyle=cell.conv?'#B91C1C':'#64748B';
-          c3.font='800 '+(11*k3)+'px sans-serif'; c3.fillText(cell.l, cx0+cw4/2, y3+12*k3);
+          var cx0=M3+i*cw5;
+          if(cell.conv){ c3.fillStyle='#FEF2F2'; c3.fillRect(cx0,y3,cw5,rh1); }
+          else if(cell.sh){ c3.fillStyle='#FFFBF0'; c3.fillRect(cx0,y3,cw5,rh1); }
+          c3.strokeStyle='#CBD5E1'; c3.lineWidth=k3; c3.strokeRect(cx0,y3,cw5,rh1);
+          c3.textAlign='center'; c3.textBaseline='top'; c3.fillStyle=cell.conv?'#B91C1C':(cell.sh?'#9A742E':'#64748B');
+          c3.font='800 '+(10*k3)+'px sans-serif'; c3.fillText(cell.l, cx0+cw5/2, y3+12*k3);
           c3.fillStyle=cell.conv?'#991B1B':'#0F172A';
           if(cell.frac){
-            c3.font='800 '+(26*k3)+'px ui-monospace,Menlo,monospace';
-            c3.fillText(cell.frac[0], cx0+cw4/2, y3+30*k3);
-            c3.strokeStyle='#0F172A'; c3.lineWidth=2.4*k3; c3.beginPath(); c3.moveTo(cx0+cw4*0.24, y3+62*k3); c3.lineTo(cx0+cw4*0.76, y3+62*k3); c3.stroke();
-            c3.fillText(cell.frac[1], cx0+cw4/2, y3+69*k3);
+            c3.font='800 '+(23*k3)+'px ui-monospace,Menlo,monospace';
+            c3.fillText(cell.frac[0], cx0+cw5/2, y3+30*k3);
+            c3.strokeStyle='#0F172A'; c3.lineWidth=2.2*k3; c3.beginPath(); c3.moveTo(cx0+cw5*0.22, y3+61*k3); c3.lineTo(cx0+cw5*0.78, y3+61*k3); c3.stroke();
+            c3.fillText(cell.frac[1], cx0+cw5/2, y3+68*k3);
           } else {
-            c3.font='800 '+(34*k3)+'px ui-monospace,Menlo,monospace';
-            c3.fillText(cell.v, cx0+cw4/2, y3+38*k3);
-            if(cell.sub){ c3.font='700 '+(11*k3)+'px sans-serif'; c3.fillText(cell.sub, cx0+cw4/2, y3+82*k3); }
+            c3.font='800 '+(30*k3)+'px ui-monospace,Menlo,monospace';
+            c3.fillText(cell.v, cx0+cw5/2, y3+38*k3);
+            if(cell.sub){ c3.font='700 '+(10.5*k3)+'px sans-serif'; c3.fillText(cell.sub, cx0+cw5/2, y3+82*k3); }
           }
         });
         var ry2=y3+rh1, cw3=gw/3;
@@ -9652,26 +10293,55 @@
         var codeY=ry2+rh2;
         c3.fillStyle='#FBF6EA'; c3.fillRect(M3,codeY,gw,52*k3);
         c3.fillStyle='#0F172A'; c3.textAlign='center'; c3.textBaseline='middle';
-        var thCode=kotTarbooshaCode(ksp), openCode=kotOpeningCode(ksp);
         c3.font='800 '+(20*k3)+'px ui-monospace,Menlo,monospace';
-        c3.fillText(openCode + (thCode ? '   |   ' + thCode : ''), M3+gw/2, codeY+26*k3);
-        y3=codeY+72*k3;
-        if (shouldShowChestPocket(ksp)) {
-          var po=pocketOptFor(ksp.chestPocketModel);
-          c3.fillStyle='#FAF8F3'; c3.strokeStyle='#C5A059'; c3.lineWidth=1.8*k3; c3.fillRect(M3,y3,gw,46*k3); c3.strokeRect(M3,y3,gw,46*k3);
-          c3.textAlign='left'; c3.textBaseline='middle'; c3.fillStyle='#0F172A'; c3.font='800 '+(15*k3)+'px sans-serif';
-          c3.fillText('POCKET MODEL ' + po.num + ' · ' + po.label + ' (' + po.ar + ')', M3+18*k3, y3+23*k3);
-          y3+=64*k3;
+        c3.fillText(kotStyleCodeParts(ksp).join('   |   '), M3+gw/2, codeY+26*k3);
+        y3=codeY+68*k3;
+
+        // Extra ref without duplicate Shoulder
+        var exRef=[];
+        if(km.neckTotal) exRef.push('Neck Tot: '+formatFraction(km.neckTotal));
+        if(km.seat) exRef.push('Seat: '+formatFraction(km.seat));
+        if(km.bodyFull) exRef.push('Body Full: '+formatFraction(km.bodyFull));
+        if(exRef.length){
+          c3.textAlign='left'; c3.textBaseline='top'; c3.fillStyle='#64748B'; c3.font='700 '+(11*k3)+'px ui-monospace,Menlo,monospace';
+          c3.fillText('EXTRA REF: '+exRef.join(' · '), M3, y3); y3+=20*k3;
         }
-        if (o.notes) {
-          c3.fillStyle='#FBF6EA'; c3.fillRect(M3,y3,gw,40*k3);
-          c3.textAlign='left'; c3.textBaseline='middle'; c3.fillStyle='#0F172A'; c3.font='700 '+(13*k3)+'px sans-serif';
-          c3.fillText('Note: '+String(o.notes), M3+14*k3, y3+20*k3, gw-28*k3); y3+=56*k3;
+
+        // Separate Highlighted Boxes: Pockets, Work & Extras, Tarboosha, Note
+        var kEx=kotExtraParts(ksp);
+        function drawKotBox(label, text, bg, border, lblCol){
+          var bh=48*k3;
+          c3.fillStyle=bg; c3.strokeStyle=border; c3.lineWidth=1.8*k3; c3.fillRect(M3,y3,gw,bh); c3.strokeRect(M3,y3,gw,bh);
+          c3.textAlign='left'; c3.textBaseline='top'; c3.fillStyle=lblCol; c3.font='800 '+(9.5*k3)+'px sans-serif';
+          c3.fillText(label, M3+14*k3, y3+8*k3);
+          c3.fillStyle='#0F172A'; c3.font='800 '+(13.5*k3)+'px sans-serif';
+          c3.fillText(text, M3+14*k3, y3+23*k3, gw-28*k3);
+          y3+=bh+10*k3;
         }
-        var q3=80*k3;
-        c3.strokeStyle='#CBD5E1'; c3.lineWidth=k3; c3.strokeRect(W3-M3-q3-204*k3, y3, q3, q3);
-        drawQrCanvas(c3, spec.qrText, W3-M3-q3-202*k3, y3+2*k3, q3-4*k3);
-        drawBarcodeCanvas(c3, spec.barText, W3-M3-190*k3, y3+10*k3, 190*k3, 62*k3, 13*k3);
+        if (kEx.pocketParts.length) drawKotBox('POCKETS / جيب', kEx.pocketParts.join('  ·  '), '#EEF2FF', '#6366F1', '#4338CA');
+        if (kEx.workParts.length) drawKotBox('WORK & EXTRAS', kEx.workParts.join('  ·  '), '#FEF3C7', '#D97706', '#92400E');
+        if (supportsTarboosha(ksp.style) && ksp.tarbooshaNote) drawKotBox('TARBOOSHA', String(ksp.tarbooshaNote), '#FDF2F8', '#DB2777', '#9D174D');
+        var kNote=[ksp.notes||'', o.notes||''].filter(Boolean).join(' · ');
+        if (kNote) drawKotBox('NOTE', kNote, '#FAF6EC', '#C5A059', '#9A742E');
+
+        // Footer Strip: Master Tailor (left) | Pieces Corner Badge + QR + Barcode (right)
+        var footY=Math.max(y3+12*k3, H3-M3-102*k3);
+        c3.fillStyle='#F8FAFC'; c3.strokeStyle='#CBD5E1'; c3.lineWidth=1.5*k3;
+        c3.fillRect(M3,footY,gw,96*k3); c3.strokeRect(M3,footY,gw,96*k3);
+        c3.textAlign='left'; c3.textBaseline='top';
+        c3.fillStyle='#64748B'; c3.font='800 '+(10*k3)+'px sans-serif'; c3.fillText('MASTER TAILOR', M3+16*k3, footY+20*k3);
+        c3.fillStyle='#0F172A'; c3.font='800 '+(19*k3)+'px sans-serif'; c3.fillText(String(ksp.assignedTailor||'Unassigned'), M3+16*k3, footY+38*k3, gw-440*k3);
+        var q3=76*k3;
+        var pcsW=112*k3, pcsH=76*k3, pcsX=W3-M3-14*k3-190*k3-12*k3-q3-12*k3-pcsW, pcsY=footY+10*k3;
+        c3.fillStyle='#0F172A'; c3.strokeStyle='#C5A059'; c3.lineWidth=2.2*k3;
+        c3.fillRect(pcsX,pcsY,pcsW,pcsH); c3.strokeRect(pcsX,pcsY,pcsW,pcsH);
+        c3.textAlign='center'; c3.textBaseline='top';
+        c3.fillStyle='#E7CFA0'; c3.font='800 '+(9.5*k3)+'px sans-serif'; c3.fillText('PIECES', pcsX+pcsW/2, pcsY+13*k3);
+        c3.fillStyle='#FFFFFF'; c3.font='900 '+(22*k3)+'px ui-monospace,Menlo,monospace'; c3.fillText(kQty+' PCS', pcsX+pcsW/2, pcsY+32*k3);
+        var qrX=W3-M3-14*k3-190*k3-12*k3-q3;
+        c3.strokeStyle='#CBD5E1'; c3.lineWidth=k3; c3.strokeRect(qrX, footY+10*k3, q3, q3);
+        drawQrCanvas(c3, spec.qrText, qrX+2*k3, footY+12*k3, q3-4*k3);
+        drawBarcodeCanvas(c3, spec.barText, W3-M3-14*k3-190*k3, footY+16*k3, 190*k3, 62*k3, 13*k3);
         pages.push({ canvas:mc3.canvas, widthPt:wPt3, heightPt:hPt3 });
       });
     }

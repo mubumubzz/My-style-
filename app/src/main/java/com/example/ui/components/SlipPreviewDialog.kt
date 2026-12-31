@@ -514,21 +514,55 @@ fun SlipPreviewDialog(
                                     fontWeight = FontWeight.Bold,
                                     color = GoldDark
                                 )
-                                Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }} · ${s.fabric} (${s.fabricColorName} #${s.fabricColorNumber})", style = MaterialTheme.typography.labelSmall, color = Color(0xFF334155))
+                                val unitWage = AtelierLogic.calculateTailorPieceRate(item, settings.tailorPricing).total
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = Color(0xFFFFFBF0),
+                                    border = BorderStroke(1.2.dp, BurnishedGold),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text("FABRIC / CLOTH", fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, color = GoldDark)
+                                            Text(
+                                                "${s.fabric.ifBlank { "Cloth" }}${if (s.fabricColorName.isNotBlank()) " — ${s.fabricColorName}" else ""}${if (s.fabricColorNumber.isNotBlank()) " (#${s.fabricColorNumber})" else ""}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = NavyObsidian
+                                            )
+                                            Text("${s.fabricMeters} · ${s.fabricSource} · Inner: ${s.innerCloth}", fontSize = 9.5.sp, color = Color(0xFF475569))
+                                        }
+                                        if (showTailorWages) {
+                                            Surface(shape = RoundedCornerShape(8.dp), color = NavyObsidian) {
+                                                Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), horizontalAlignment = Alignment.End) {
+                                                    Text("TAILOR PRICE", fontSize = 7.sp, fontWeight = FontWeight.Bold, color = GoldLight)
+                                                    Text("${settings.currency} ${unitWage.toInt()}/pc", fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 val showKotPocket = AtelierLogic.shouldShowChestPocket(s)
+                                val pHighlights = buildList {
+                                    if (showKotPocket) add("Chest: M${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} ${s.chestPocketModel}")
+                                    if (s.mobilePocket.isNotBlank()) add("Mobile: ${s.mobilePocket}")
+                                    if (s.penPocket.isNotBlank()) add("Pen: ${s.penPocket}")
+                                    if (s.pockets.isNotEmpty()) add("Side: ${s.pockets.joinToString(", ")}")
+                                }
+                                val eHighlights = buildList {
+                                    if (s.outStitch) add("Out Stitch")
+                                    if (s.handCuff) add("Hand Cuff")
+                                    if (s.handKuwaiti) add("Hand Kuwaiti")
+                                    if (s.includeKuwaitiTag) add("& Kuwaiti")
+                                    addAll(s.emiratiWorks)
+                                    addAll(s.workTags)
+                                }.distinct()
                                 Text(
-                                    if (showKotPocket) {
-                                        "Collar: ${s.collarType} | Placket: ${s.placketType} | Pocket: Model ${AtelierConstants.chestPocketModelNumber(s.chestPocketModel)} · ${s.chestPocketModel}"
-                                    } else {
-                                        "Collar: ${s.collarType} | Placket: ${s.placketType}"
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color(0xFF475569)
-                                )
-                                val thCodePreview = AtelierLogic.kotTarbooshaCode(s)
-                                Text(
-                                    if (thCodePreview.isNotEmpty()) "Opening: ${AtelierLogic.kotOpeningCode(s)} | Tarboosha: $thCodePreview"
-                                    else "Opening: ${AtelierLogic.kotOpeningCode(s)}",
+                                    "Collar: ${s.collarType} | Placket: ${s.placketType} | Opening: ${AtelierLogic.kotOpeningCode(s)}${AtelierLogic.kotTarbooshaCode(s).takeIf { it.isNotEmpty() }?.let { " | Tarboosha: $it" } ?: ""}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFF475569)
                                 )
@@ -549,11 +583,31 @@ fun SlipPreviewDialog(
                                     measurements = m,
                                     conversion = conv
                                 )
+                                if (pHighlights.isNotEmpty()) {
+                                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFEEF2FF), border = BorderStroke(1.dp, Color(0xFF818CF8)), modifier = Modifier.fillMaxWidth()) {
+                                        Text("POCKETS: ${pHighlights.joinToString(" · ")}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF3730A3), modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                    }
+                                }
+                                if (eHighlights.isNotEmpty()) {
+                                    Surface(shape = RoundedCornerShape(8.dp), color = Color(0xFFFEF3C7), border = BorderStroke(1.dp, Color(0xFFD97706)), modifier = Modifier.fillMaxWidth()) {
+                                        Text("WORK & EXTRAS: ${eHighlights.joinToString(" · ")}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF92400E), modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                                    }
+                                }
                                 if (conv.needed) {
                                     Text("⚠ CUT CONVERSION: ${conv.summaryText}", style = MaterialTheme.typography.labelSmall, color = Color(0xFFB45309), fontWeight = FontWeight.Bold)
                                 }
                                 if (s.notes.isNotBlank()) {
                                     Text("Note: ${s.notes}", style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Tailor: ${s.assignedTailor.ifEmpty { "Unassigned" }}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                                    Surface(shape = RoundedCornerShape(6.dp), color = NavyObsidian, border = BorderStroke(1.dp, BurnishedGold)) {
+                                        Text("$itemQty PCS", fontFamily = JetBrainsMonoFamily, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = GoldLight, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                    }
                                 }
                                 if (s.sketchStrokes.isNotEmpty()) {
                                     KandooraSketchCanvas(

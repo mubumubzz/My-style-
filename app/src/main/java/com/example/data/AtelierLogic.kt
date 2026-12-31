@@ -282,8 +282,15 @@ object AtelierLogic {
         }
     }
 
+    fun kotFinishCode(spec: BespokeKandooraItem): String {
+        val f = spec.finishStyle.lowercase()
+        return if (f.contains("bath") || f.contains("باث") || f.contains("بث")) "BATH" else "SADA"
+    }
+
     fun kotStyleCodeParts(spec: BespokeKandooraItem): List<String> {
-        val parts = mutableListOf(kotOpeningCode(spec))
+        val parts = mutableListOf(kotFinishCode(spec))
+        val open = kotOpeningCode(spec)
+        if (open != "SADA") parts.add(open)
         val th = kotTarbooshaCode(spec)
         if (th.isNotEmpty()) parts.add(th)
         return parts
@@ -364,6 +371,70 @@ object AtelierLogic {
 
     fun isFabricRoll(product: ProductItem): Boolean =
         product.isFabricMeters || product.kind.equals("fabric", ignoreCase = true) || product.stockMeters > 0.0 || product.variants.isNotEmpty()
+
+    fun isFootwearProduct(product: ProductItem): Boolean =
+        !isFabricRoll(product) && (product.isFootwear || product.kind.equals("footwear", ignoreCase = true) || product.footwearSizes.isNotEmpty())
+
+    fun totalFootwearPairs(product: ProductItem): Int =
+        if (product.footwearSizes.isNotEmpty()) {
+            product.footwearSizes.sumOf { it.stockQty.coerceAtLeast(0) }
+        } else {
+            product.stock.coerceAtLeast(0)
+        }
+
+    fun findFootwearSize(
+        product: ProductItem,
+        variantId: String = "",
+        sizeLabel: String = ""
+    ): FootwearSizeVariant? {
+        if (product.footwearSizes.isEmpty()) return null
+        val vid = variantId.trim()
+        if (vid.isNotEmpty()) {
+            product.footwearSizes.find { it.id == vid }?.let { return it }
+        }
+        val sz = sizeLabel.trim()
+        if (sz.isNotEmpty()) {
+            product.footwearSizes.find { it.size.equals(sz, ignoreCase = true) }?.let { return it }
+        }
+        return null
+    }
+
+    fun adjustFootwearSizeQty(
+        product: ProductItem,
+        variantId: String,
+        sizeLabel: String = "",
+        delta: Int
+    ): ProductItem {
+        if (product.footwearSizes.isEmpty()) {
+            return product.copy(stock = (product.stock + delta).coerceAtLeast(0))
+        }
+        val match = findFootwearSize(product, variantId, sizeLabel) ?: return product
+        val nextSizes = product.footwearSizes.map { v ->
+            if (v.id == match.id) v.copy(stockQty = (v.stockQty + delta).coerceAtLeast(0)) else v
+        }
+        return product.copy(
+            footwearSizes = nextSizes,
+            stock = nextSizes.sumOf { it.stockQty.coerceAtLeast(0) },
+            isFootwear = true,
+            kind = "footwear"
+        )
+    }
+
+    fun formatCartLineSpec(line: RetailCartLine): String = buildList {
+        if (line.brandName.isNotBlank()) add(line.brandName.trim())
+        if (line.modelNumber.isNotBlank()) add("Model ${line.modelNumber.trim()}")
+        if (line.selectedSize.isNotBlank()) add("Size ${line.selectedSize.trim()}")
+    }.joinToString(" · ")
+
+    fun isFootwearCategoryName(name: String): Boolean {
+        val n = name.trim().lowercase()
+        if (n.isEmpty()) return false
+        return listOf("footwear", "sandal", "shoe", "slipper", "chappal", "naal", "na'al", "نعال", "صندل", "حذاء", "أحذية")
+            .any { n.contains(it) }
+    }
+
+    fun findFootwearCategory(categories: List<Category>): Category? =
+        categories.firstOrNull { isFootwearCategoryName(it.name) }
 
     fun hasFabricVariants(product: ProductItem): Boolean =
         product.variants.isNotEmpty()
@@ -931,10 +1002,9 @@ object AtelierLogic {
                     }
                     val pendQty = (qty - doneQty).coerceAtLeast(0)
                     val bd = calculateTailorPieceRate(item, pricing)
-                    val unitRate = if (item.spec.tailorPieceRate > 0) item.spec.tailorPieceRate else bd.total
-                    val finish = item.spec.finishStyle.lowercase()
-                    val isBath = bd.bath > 0 || finish.contains("bath") || finish.contains("باث")
-                    val isSada = !isBath && (finish.contains("sada") || finish.contains("سادة"))
+                    val unitRate = bd.total
+                    val isBath = bd.bath > 0 || kotFinishCode(item.spec) == "BATH"
+                    val isSada = !isBath
                     map[name] = cur.copy(
                         totalPieces = cur.totalPieces + qty,
                         bathCount = cur.bathCount + if (isBath) qty else 0,

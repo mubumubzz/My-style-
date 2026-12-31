@@ -475,7 +475,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
         val bgBrush = if (isDark) {
             Brush.linearGradient(listOf(Color(0xFF060C18), Color(0xFF0F1E38), Color(0xFF162640)))
         } else {
-            Brush.linearGradient(listOf(Color(0xFFE7E1D5), Color(0xFFC8D3E0), Color(0xFFE2EBF4)))
+            Brush.linearGradient(listOf(Color(0xFFF6F4EF), Color(0xFFF6F4EF)))
         }
 
         BoxWithConstraints(
@@ -483,10 +483,12 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                 .fillMaxSize()
                 .background(bgBrush)
         ) {
-            AmbientLightBackground(
-                darkTheme = isDark,
-                modifier = Modifier.matchParentSize()
-            )
+            if (isDark) {
+                AmbientLightBackground(
+                    darkTheme = true,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
             val useRail = maxWidth >= 700.dp
 
             Scaffold(
@@ -495,8 +497,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     Surface(
-                        color = if (isDark) Color(0xB80B1120) else Color(0xCCFBF9F4),
-                        border = BorderStroke(1.dp, if (isDark) Color(0x2EFFFFFF) else Color(0xCCFFFFFF))
+                        color = if (isDark) Color(0xB80B1120) else Color.White,
+                        border = BorderStroke(1.dp, if (isDark) Color(0x2EFFFFFF) else Color(0xFFE2E8F0))
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
@@ -780,8 +782,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     .fillMaxWidth()
                                     .shadow(10.dp, RoundedCornerShape(22.dp), clip = false),
                                 shape = RoundedCornerShape(22.dp),
-                                color = if (isDark) Color(0xD8111B2E) else Color(0xD8FFFFFF),
-                                border = BorderStroke(1.dp, if (isDark) Color(0x32FFFFFF) else Color(0xE0FFFFFF))
+                                color = if (isDark) Color(0xD8111B2E) else Color.White,
+                                border = BorderStroke(1.dp, if (isDark) Color(0x32FFFFFF) else Color(0xFFE2E8F0))
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -1027,6 +1029,10 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onSaveHeldBill = vm::saveHeldPosBill,
                                     onDeleteHeldBill = vm::deleteHeldPosBill,
                                     onAddCategory = vm::addCategory,
+                                    onUpdateCategory = vm::updateCategory,
+                                    onMoveCategory = vm::moveCategory,
+                                    onDeleteCategory = vm::deleteCategory,
+                                    onMoveAllFootwearToCategory = vm::moveAllFootwearToCategory,
                                     onAddProduct = vm::addProduct,
                                     onUpdateProduct = vm::updateProduct,
                                     onDeleteProduct = vm::deleteProduct,
@@ -1037,6 +1043,7 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onAdjustMeters = vm::adjustProductMeters,
                                     onSetMeters = vm::setProductMeters,
                                     onAdjustVariantMeters = vm::adjustProductVariantMeters,
+                                    onAdjustFootwearSizeQty = vm::adjustProductFootwearSizeQty,
                                     onCancelSale = vm::cancelRetailSale,
                                     onRefundSale = vm::refundRetailSale,
                                     onExportStockCsv = vm::exportActiveStockCsv,
