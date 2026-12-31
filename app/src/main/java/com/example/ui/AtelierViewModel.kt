@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AtelierCloudMerge
+import com.example.data.AtelierConstants
 import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
 import com.example.data.AtelierRepository
@@ -17,6 +18,7 @@ import com.example.data.CallLogRecord
 import com.example.data.CashSessionRecord
 import com.example.data.Category
 import com.example.data.ExpenseRecord
+import com.example.data.HeldPosBill
 import com.example.data.OrderStatuses
 import com.example.data.ProductItem
 import com.example.data.RetailSale
@@ -1228,6 +1230,60 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun updateOrderDetails(updated: BespokeOrder) {
+        var restoredM = 0.0
+        var deductedM = 0.0
+        updateDb { prev ->
+            val existing = prev.orders.find { it.id == updated.id } ?: return@updateDb prev
+            val isClosed = existing.status == OrderStatuses.CANCELLED || existing.status == OrderStatuses.REFUNDED
+            val (productsAfterRestore, rM) = if (!isClosed) {
+                AtelierLogic.restoreFabricForOrder(existing, prev.products, prev.settings)
+            } else {
+                prev.products to 0.0
+            }
+            restoredM = rM
+            val itemsWithRates = updated.items.map { item ->
+                val bd = AtelierLogic.calculateTailorPieceRate(item, prev.settings.tailorPricing)
+                item.copy(
+                    spec = item.spec.copy(
+                        tailorPieceRate = bd.total,
+                        deductedMeters = 0.0,
+                        deductedProductId = ""
+                    )
+                )
+            }
+            val subtotal = itemsWithRates.sumOf { it.spec.price * it.spec.quantity.coerceAtLeast(1) }
+            val discountAmt = AtelierLogic.computeDiscount(subtotal, updated.discountType, updated.discountValue)
+            val totalAmt = (subtotal - discountAmt).coerceAtLeast(0.0)
+            val vatAmt = AtelierLogic.extractIncludedVat(totalAmt, prev.settings.vatRate)
+            val preDeductionOrder = updated.copy(
+                items = itemsWithRates,
+                subtotal = subtotal,
+                discountAmount = discountAmt,
+                totalAmount = totalAmt,
+                vatAmount = vatAmt,
+                updatedAtIso = nowIso()
+            )
+            val (finalOrder, finalProducts, dM) = if (!isClosed) {
+                AtelierLogic.deductFabricForOrder(preDeductionOrder, productsAfterRestore, prev.settings)
+            } else {
+                Triple(preDeductionOrder, productsAfterRestore, 0.0)
+            }
+            deductedM = dM
+            prev.copy(
+                orders = prev.orders.map { if (it.id == finalOrder.id) finalOrder else it },
+                products = finalProducts
+            )
+        }
+        val netDelta = AtelierLogic.roundMeters(deductedM - restoredM)
+        val note = when {
+            netDelta > 0.01 -> " (-${AtelierLogic.formatMeters(netDelta)} fabric)"
+            netDelta < -0.01 -> " (+${AtelierLogic.formatMeters(-netDelta)} fabric restored)"
+            else -> ""
+        }
+        showToast("Order ${updated.invoiceNo} updated!$note")
+    }
+
     fun completeRetailSale(sale: RetailSale) {
         updateDb { prev ->
             prev.copy(
@@ -1240,6 +1296,19 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
             )
         }
         showToast("Retail bill ${sale.billNo} completed!")
+    }
+
+    fun saveHeldPosBill(held: HeldPosBill) {
+        updateDb { prev ->
+            prev.copy(heldPosBills = listOf(held) + prev.heldPosBills.filterNot { it.id == held.id })
+        }
+        showToast("Bill held: ${held.label}")
+    }
+
+    fun deleteHeldPosBill(heldId: String) {
+        updateDb { prev ->
+            prev.copy(heldPosBills = prev.heldPosBills.filterNot { it.id == heldId })
+        }
     }
 
     fun addCategory(category: Category) {
@@ -1718,10 +1787,71 @@ class AtelierViewModel(application: Application) : AndroidViewModel(application)
         val clean = name.trim()
         if (clean.isEmpty()) return
         updateDb { prev ->
-            if (prev.fabricOptions.contains(clean)) prev
-            else prev.copy(fabricOptions = listOf(clean) + prev.fabricOptions)
+            val nextDeleted = prev.settings.deletedFabricOptions.filterNot { it.equals(clean, ignoreCase = true) }
+            val nextOpts = if (prev.fabricOptions.any { it.equals(clean, ignoreCase = true) }) {
+                prev.fabricOptions
+            } else {
+                listOf(clean) + prev.fabricOptions
+            }
+            prev.copy(
+                fabricOptions = nextOpts,
+                settings = prev.settings.copy(deletedFabricOptions = nextDeleted)
+            )
         }
         showToast("Fabric \"$clean\" added.")
+    }
+
+    fun deleteFabricOption(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        var removed = false
+        updateDb { prev ->
+            val nextDeleted = (prev.settings.deletedFabricOptions + clean)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .distinctBy { it.lowercase() }
+            val deletedSet = nextDeleted.map { it.lowercase() }.toSet()
+            val combinedRemaining = (prev.fabricOptions + AtelierConstants.DEFAULT_FABRICS)
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && it.lowercase() !in deletedSet }
+                .distinctBy { it.lowercase() }
+            if (combinedRemaining.isEmpty()) {
+                prev
+            } else {
+                removed = true
+                prev.copy(
+                    fabricOptions = prev.fabricOptions.filterNot { it.trim().equals(clean, ignoreCase = true) },
+                    settings = prev.settings.copy(
+                        deletedFabricOptions = nextDeleted,
+                        fabricPrices = prev.settings.fabricPrices.filterKeys { !it.trim().equals(clean, ignoreCase = true) },
+                        fabricMetersMap = prev.settings.fabricMetersMap.filterKeys { !it.trim().equals(clean, ignoreCase = true) }
+                    )
+                )
+            }
+        }
+        if (removed) showToast("Deleted fabric \"$clean\".")
+        else showToast("Keep at least 1 fabric option.")
+    }
+
+    fun deleteProduct(productId: String) {
+        val clean = productId.trim()
+        if (clean.isEmpty()) return
+        var removedName = ""
+        updateDb { prev ->
+            val target = prev.products.find { it.id == clean }
+            if (target == null) prev
+            else {
+                removedName = target.name
+                val nextDeleted = (prev.settings.deletedProductIds + clean).distinct()
+                prev.copy(
+                    products = prev.products.filterNot { it.id == clean },
+                    settings = prev.settings.copy(deletedProductIds = nextDeleted)
+                )
+            }
+        }
+        if (removedName.isNotBlank()) {
+            showToast("Deleted \"$removedName\".")
+        }
     }
 
     fun addWorkTagOption(name: String) {

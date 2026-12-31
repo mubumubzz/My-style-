@@ -269,6 +269,7 @@ object AtelierConstants {
     val COLOR_NUMBER_PRESETS = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10")
 
     val DEFAULT_FABRICS = listOf(
+        "Riyala (ريالة)",
         "Japanese Toyobo (Super 100)",
         "Shikibo 100% Cotton",
         "Sumitex Cool Linen",
@@ -279,6 +280,20 @@ object AtelierConstants {
         "Semiramis Classic",
         "Al Sado Winter Twill",
         "Tokiwa Wrinkle-Free"
+    )
+
+    val DEFAULT_FABRIC_PRICES = mapOf(
+        "Riyala (ريالة)" to 800.0,
+        "Japanese Toyobo (Super 100)" to 420.0,
+        "Shikibo 100% Cotton" to 460.0,
+        "Sumitex Cool Linen" to 540.0,
+        "Korean Silk-Touch" to 380.0,
+        "Swiss Voile (Fual)" to 520.0,
+        "Egyptian Giza Cotton" to 580.0,
+        "Italian Wool Blend (Winter)" to 690.0,
+        "Semiramis Classic" to 360.0,
+        "Al Sado Winter Twill" to 620.0,
+        "Tokiwa Wrinkle-Free" to 440.0
     )
 
     val DEFAULT_INNER_CLOTHS = listOf(

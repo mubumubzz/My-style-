@@ -170,6 +170,7 @@ data class ShopSettings(
     val trn: String = "100365353000003",
     val phone: String = "050 449 4169",
     val address: String = "New Al Falah Village 2 B Block, Near Starbucks, Shop No. V2 G7, Abu Dhabi - U.A.E",
+    val addressAr: String = "قرية الفلاح الجديدة 2، بلوك ب، بالقرب من ستاربكس، محل رقم V2 G7، أبوظبي - الإمارات العربية المتحدة",
     val website: String = "",
     val socialMedia: String = "@mystylegents",
     val orderBillPrefix: String = "K-",
@@ -204,7 +205,21 @@ data class ShopSettings(
     val deletedBranchIds: List<String> = emptyList(),
     val deletedOrderIds: List<String> = emptyList(),
     val deletedProductIds: List<String> = emptyList(),
-    val appLanguage: String = "en"
+    val deletedFabricOptions: List<String> = emptyList(),
+    val appLanguage: String = "en",
+    val costCipherKey: String = "BLACKHORSE",
+    val showCostCodeOnLabels: Boolean = true,
+    val fabricPrices: Map<String, Double> = emptyMap(),
+    val fabricMetersMap: Map<String, Double> = emptyMap(),
+    val posExchangeDays: Int = 14,
+    val tailorAlterationDays: Int = 7,
+    val uncollectedHoldDays: Int = 60,
+    val loyaltyEnabled: Boolean = false,
+    val loyaltyEarnPer100Aed: Double = 5.0,
+    val loyaltyRedeemValuePerPoint: Double = 1.0,
+    val loyaltyMinRedeemPoints: Int = 10,
+    val walletPassBaseUrl: String = "",
+    val androidApkUrl: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -241,7 +256,11 @@ data class FabricVariant(
     val number: String = "1",
     val colorName: String = "",
     val colorHex: String = "#FFFFFF",
-    val stockMeters: Double = 0.0
+    val stockMeters: Double = 0.0,
+    val orderRate: Double = 0.0,
+    val perPieceMeters: Double = 0.0,
+    val widthLabel: String = "",
+    val imageBase64: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -263,7 +282,10 @@ data class ProductItem(
     val isFabricMeters: Boolean = false,
     val stockMeters: Double = 0.0,
     val variants: List<FabricVariant> = emptyList(),
-    val updatedAtIso: String = ""
+    val updatedAtIso: String = "",
+    val costCode: String = "",
+    val bespokeRate: Double = 0.0,
+    val perPieceMeters: Double = 0.0
 )
 
 @JsonClass(generateAdapter = true)
@@ -303,7 +325,8 @@ data class BespokeOrder(
     val notes: String = "",
     val lastReminderSentIso: String = "",
     val reminderCount: Int = 0,
-    val updatedAtIso: String = ""
+    val updatedAtIso: String = "",
+    val loyaltyPointsRedeemed: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
@@ -312,7 +335,8 @@ data class RetailCartLine(
     val sku: String,
     val name: String,
     val price: Double,
-    val qty: Int
+    val qty: Int,
+    val note: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -337,7 +361,28 @@ data class RetailSale(
     val cashTendered: Double = 0.0,
     val changeDue: Double = 0.0,
     val status: String = "Paid",
-    val refundReason: String? = null
+    val refundReason: String? = null,
+    val shippingAmount: Double = 0.0,
+    val taxRemoved: Boolean = false,
+    val billNote: String = "",
+    val paidAmount: Double = -1.0,
+    val dueAmount: Double = 0.0,
+    val loyaltyPointsRedeemed: Int = 0
+)
+
+@JsonClass(generateAdapter = true)
+data class HeldPosBill(
+    val id: String,
+    val label: String,
+    val customerName: String = "",
+    val customerPhone: String = "",
+    val items: List<RetailCartLine> = emptyList(),
+    val discountType: String = "",
+    val discountValue: Double = 0.0,
+    val removeTax: Boolean = false,
+    val shippingAmount: Double = 0.0,
+    val billNote: String = "",
+    val savedAtIso: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -393,7 +438,8 @@ data class AtelierDatabase(
     val fabricOptions: List<String> = emptyList(),
     val innerClothOptions: List<String> = emptyList(),
     val workTagOptions: List<String> = emptyList(),
-    val pocketOptions: List<String> = emptyList()
+    val pocketOptions: List<String> = emptyList(),
+    val heldPosBills: List<HeldPosBill> = emptyList()
 )
 
 @JsonClass(generateAdapter = true)

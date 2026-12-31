@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -46,6 +47,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +80,11 @@ import com.example.ui.theme.GoldDark
 import com.example.ui.theme.GoldLight
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.theme.NavyObsidian
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.core.content.ContextCompat
+import com.example.util.FabricVariantIcon
 import com.example.util.LogoHelper
 import com.example.util.ProductPhotoImage
 import com.example.util.RealBarcode128Image
@@ -220,6 +227,7 @@ fun StockValuationItemCard(
     onEdit: () -> Unit,
     onAdjustStock: (Int) -> Unit,
     onAddToCart: () -> Unit,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     stdMeters: Double = 3.5,
     u48Meters: Double = 3.0
@@ -272,21 +280,55 @@ fun StockValuationItemCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 if (isFabric) {
+                    val rollPerPc = if (product.perPieceMeters > 0.0) product.perPieceMeters else stdMeters
                     Text(
-                        "Can stitch: ~$stdPcs pcs (${AtelierLogic.formatMeters(stdMeters)}) · ~$u48Pcs pcs (<48\", ${AtelierLogic.formatMeters(u48Meters)})",
+                        "Can stitch: ~$stdPcs pcs (${AtelierLogic.formatMeters(rollPerPc)}) · ~$u48Pcs pcs (<48\", ${AtelierLogic.formatMeters(u48Meters)})",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (lowStock) CrimsonError else GoldDark,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    if (product.bespokeRate > 0.0) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Order Rate:", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
+                            DirhamAmountText(
+                                amount = product.bespokeRate,
+                                currency = currency,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = GoldDark
+                            )
+                            Text("/ pc", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                 }
             }
-            StatusPill(
-                text = if (isFabric) AtelierLogic.formatMeters(totalM) else "${product.stock} pcs",
-                background = if (lowStock) CrimsonError.copy(alpha = 0.14f) else if (isFabric) Color(0xFFFAF6EC) else EmeraldSoft,
-                foreground = if (lowStock) CrimsonError else if (isFabric) GoldDark else EmeraldSuccess
-            )
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                StatusPill(
+                    text = if (isFabric) AtelierLogic.formatMeters(totalM) else "${product.stock} pcs",
+                    background = if (lowStock) CrimsonError.copy(alpha = 0.14f) else if (isFabric) Color(0xFFFAF6EC) else EmeraldSoft,
+                    foreground = if (lowStock) CrimsonError else if (isFabric) GoldDark else EmeraldSuccess
+                )
+                if (onDelete != null) {
+                    IconButton(
+                        onClick = onDelete,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("stock_delete_${product.sku}")
+                    ) {
+                        Icon(
+                            Icons.Default.DeleteOutline,
+                            contentDescription = "Delete ${product.name}",
+                            tint = CrimsonError,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                }
+            }
         }
         if (isFabric && product.variants.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
@@ -306,16 +348,18 @@ fun StockValuationItemCard(
                         border = BorderStroke(1.dp, if (vLow) CrimsonError.copy(alpha = 0.45f) else Color(0xFFCBD5E1))
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(start = 4.dp, end = 8.dp, top = 3.dp, bottom = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(dotCol)
-                                    .border(1.dp, Color(0xFF94A3B8), CircleShape)
+                            FabricVariantIcon(
+                                imageBase64 = v.imageBase64,
+                                colorHex = v.colorHex,
+                                contentDescription = "Color #${v.number} ${v.colorName}",
+                                shape = CircleShape,
+                                borderColor = Color(0xFF94A3B8),
+                                borderWidth = 1.dp,
+                                modifier = Modifier.size(20.dp)
                             )
                             Text(
                                 "#${v.number}${if (v.colorName.isNotBlank()) " ${v.colorName.substringAfterLast(" ")}" else ""} · ${AtelierLogic.formatMeters(v.stockMeters)} (${vPcs}p)",
@@ -429,14 +473,16 @@ fun StockValuationItemCard(
                     Icon(Icons.Default.Edit, contentDescription = "Edit product", tint = NavyObsidian, modifier = Modifier.size(17.dp))
                 }
             }
-            Surface(
-                onClick = onAddToCart,
-                shape = RoundedCornerShape(10.dp),
-                color = BurnishedGold,
-                modifier = Modifier.size(48.dp).testTag("stock_cart_${product.sku}")
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.ShoppingBag, contentDescription = "Add to POS cart", tint = Color.White, modifier = Modifier.size(17.dp))
+            if (!isFabric) {
+                Surface(
+                    onClick = onAddToCart,
+                    shape = RoundedCornerShape(10.dp),
+                    color = BurnishedGold,
+                    modifier = Modifier.size(48.dp).testTag("stock_cart_${product.sku}")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.ShoppingBag, contentDescription = "Add to POS cart", tint = Color.White, modifier = Modifier.size(17.dp))
+                    }
                 }
             }
         }
@@ -479,6 +525,7 @@ fun StockDetailsDialog(
     onAdjustMeters: (Double) -> Unit = {},
     onSetMeters: (Double) -> Unit = {},
     onAdjustVariantMeters: (String, Double) -> Unit = { _, _ -> },
+    onDelete: (() -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val isFabric = AtelierLogic.isFabricRoll(product)
@@ -635,10 +682,13 @@ fun StockDetailsDialog(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         product.variants.forEach { v ->
-                            val vStd = AtelierLogic.stitchablePieces(v.stockMeters, stdMeters)
+                            val effPerPc = if (v.perPieceMeters > 0.0) v.perPieceMeters else if (product.perPieceMeters > 0.0) product.perPieceMeters else stdMeters
+                            val vStd = AtelierLogic.stitchablePieces(v.stockMeters, effPerPc)
                             val vU48 = AtelierLogic.stitchablePieces(v.stockMeters, u48Meters)
-                            val vLow = v.stockMeters + 1e-6 < stdMeters
+                            val vLow = v.stockMeters + 1e-6 < effPerPc
                             val dotCol = runCatching { Color(android.graphics.Color.parseColor(v.colorHex)) }.getOrDefault(Color.White)
+                            val effRate = if (v.orderRate > 0.0) v.orderRate else product.bespokeRate
+                            var addIncomingStr by remember(v.id) { mutableStateOf("") }
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = if (vLow) Color(0xFFFEF2F2) else Color.White,
@@ -651,26 +701,39 @@ fun StockDetailsDialog(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.SpaceBetween
                                     ) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(16.dp)
-                                                    .clip(CircleShape)
-                                                    .background(dotCol)
-                                                    .border(1.dp, Color(0xFF64748B), CircleShape)
+                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                                            FabricVariantIcon(
+                                                imageBase64 = v.imageBase64,
+                                                colorHex = v.colorHex,
+                                                contentDescription = "Color #${v.number} ${v.colorName} fabric photo",
+                                                shape = RoundedCornerShape(10.dp),
+                                                borderColor = if (v.imageBase64.isNotBlank()) BurnishedGold else Color(0xFF64748B),
+                                                borderWidth = 1.2.dp,
+                                                modifier = Modifier.size(42.dp)
                                             )
                                             Column {
                                                 Text(
-                                                    "#${v.number}${if (v.colorName.isNotBlank()) " · ${v.colorName}" else ""}",
+                                                    "#${v.number}${if (v.colorName.isNotBlank()) " · ${v.colorName}" else ""}${if (v.widthLabel.isNotBlank()) " (${v.widthLabel})" else ""}",
                                                     fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = NavyObsidian
                                                 )
-                                                Text(
-                                                    "~$vStd pcs (${AtelierLogic.formatMeters(stdMeters)}) · ~$vU48 pcs (<48\")",
-                                                    fontSize = 10.sp,
-                                                    color = if (vLow) CrimsonError else Color(0xFF64748B)
-                                                )
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    Text(
+                                                        "~$vStd pcs (${AtelierLogic.formatMeters(effPerPc)}/pc) · ~$vU48 (<48\")",
+                                                        fontSize = 10.sp,
+                                                        color = if (vLow) CrimsonError else Color(0xFF64748B)
+                                                    )
+                                                    if (effRate > 0.0) {
+                                                        DirhamAmountText(
+                                                            amount = effRate,
+                                                            currency = currency,
+                                                            fontSize = 10.sp,
+                                                            fontWeight = FontWeight.ExtraBold,
+                                                            color = GoldDark
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                         StatusPill(
@@ -680,7 +743,7 @@ fun StockDetailsDialog(
                                         )
                                     }
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        listOf(-stdMeters to "-${AtelierLogic.formatMeters(stdMeters)}", -u48Meters to "-${AtelierLogic.formatMeters(u48Meters)}", stdMeters to "+${AtelierLogic.formatMeters(stdMeters)}", 10.0 to "+10m").forEach { (delta, lbl) ->
+                                        listOf(-effPerPc to "-${AtelierLogic.formatMeters(effPerPc)}", effPerPc to "+${AtelierLogic.formatMeters(effPerPc)}", 10.0 to "+10m", 25.0 to "+25m").forEach { (delta, lbl) ->
                                             OutlinedButton(
                                                 onClick = { onAdjustVariantMeters(v.id, delta) },
                                                 shape = RoundedCornerShape(9.dp),
@@ -689,6 +752,37 @@ fun StockDetailsDialog(
                                             ) {
                                                 Text(lbl, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = if (delta < 0) CrimsonError else EmeraldSuccess, maxLines = 1)
                                             }
+                                        }
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        OutlinedTextField(
+                                            value = addIncomingStr,
+                                            onValueChange = { addIncomingStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                            label = { Text("Add incoming stock (m)", fontSize = 10.sp) },
+                                            placeholder = { Text("e.g. 22.5", fontSize = 11.sp) },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Button(
+                                            onClick = {
+                                                val addM = addIncomingStr.toDoubleOrNull() ?: 0.0
+                                                if (addM > 0.0) {
+                                                    onAdjustVariantMeters(v.id, addM)
+                                                    addIncomingStr = ""
+                                                }
+                                            },
+                                            colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.height(48.dp).testTag("variant_add_stock_${v.number}")
+                                        ) {
+                                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(15.dp))
+                                            Spacer(modifier = Modifier.width(3.dp))
+                                            Text("Add (m)", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -790,17 +884,31 @@ fun StockDetailsDialog(
                     ) {
                         Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Edit Item", fontWeight = FontWeight.Bold)
+                        Text(if (isFabric) "Edit Fabric & Photos" else "Edit Item", fontWeight = FontWeight.Bold)
                     }
-                    Button(
-                        onClick = { onAddToCart(); onDismiss() },
-                        colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = Color.White),
+                    if (!isFabric) {
+                        Button(
+                            onClick = { onAddToCart(); onDismiss() },
+                            colors = ButtonDefaults.buttonColors(containerColor = BurnishedGold, contentColor = Color.White),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.weight(1.1f).height(48.dp).testTag("stock_modal_add_cart_button")
+                        ) {
+                            Icon(Icons.Default.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Add to Cart", fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+                if (onDelete != null) {
+                    OutlinedButton(
+                        onClick = onDelete,
+                        border = BorderStroke(1.dp, CrimsonError),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1.1f).height(48.dp).testTag("stock_modal_add_cart_button")
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("stock_modal_delete_button")
                     ) {
-                        Icon(Icons.Default.ShoppingBag, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = CrimsonError, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Add to Cart", fontWeight = FontWeight.Bold)
+                        Text(if (isFabric) "Delete Fabric Roll" else "Delete Item", color = CrimsonError, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -839,6 +947,7 @@ fun ProductEditorDialog(
     categories: List<Category>,
     onSave: (ProductItem) -> Unit,
     onSaveAndPrintLabel: ((ProductItem) -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     branchBadge: String? = null,
     fabricOptions: List<String> = emptyList(),
     stdMeters: Double = 3.5,
@@ -847,6 +956,7 @@ fun ProductEditorDialog(
 ) {
     val context = LocalContext.current
     val isEdit = initial != null
+    var confirmDeleteItem by remember { mutableStateOf(false) }
     var name by remember(initial) { mutableStateOf(initial?.name ?: "") }
     var sku by remember(initial) { mutableStateOf(initial?.sku ?: "SKU-${(100..999).random()}") }
     var barcode by remember(initial) { mutableStateOf(initial?.barcode ?: "629${(100000..999999).random()}") }
@@ -867,9 +977,23 @@ fun ProductEditorDialog(
                     number = v.number,
                     colorName = v.colorName,
                     colorHex = v.colorHex.ifBlank { "#FFFFFF" },
-                    metersText = if (v.stockMeters % 1.0 == 0.0) v.stockMeters.toInt().toString() else v.stockMeters.toString()
+                    metersText = if (v.stockMeters % 1.0 == 0.0) v.stockMeters.toInt().toString() else v.stockMeters.toString(),
+                    orderRateText = if (v.orderRate <= 0.0) "" else if (v.orderRate % 1.0 == 0.0) v.orderRate.toInt().toString() else v.orderRate.toString(),
+                    perPieceMetersText = if (v.perPieceMeters <= 0.0) "" else if (v.perPieceMeters % 1.0 == 0.0) v.perPieceMeters.toInt().toString() else v.perPieceMeters.toString(),
+                    widthLabel = v.widthLabel,
+                    imageBase64 = v.imageBase64
                 )
             } ?: emptyList()
+        )
+    }
+    var bespokeRateStr by remember(initial) {
+        mutableStateOf(
+            initial?.bespokeRate?.takeIf { it > 0.0 }?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
+        )
+    }
+    var perPieceMetersStr by remember(initial) {
+        mutableStateOf(
+            initial?.perPieceMeters?.takeIf { it > 0.0 }?.let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() } ?: ""
         )
     }
     var linkedFabric by remember(initial, fabricOptions) { mutableStateOf(initial?.fabric.orEmpty()) }
@@ -1110,9 +1234,36 @@ fun ProductEditorDialog(
                         onSelect = { picked ->
                             linkedFabric = picked
                             if (name.isBlank()) name = picked
+                            if (bespokeRateStr.isBlank()) {
+                                AtelierConstants.DEFAULT_FABRIC_PRICES[picked]?.let { r ->
+                                    bespokeRateStr = if (r % 1.0 == 0.0) r.toInt().toString() else r.toString()
+                                }
+                            }
                         },
                         prefix = "Link Fabric: "
                     )
+                }
+                if (isFabricMeters) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedTextField(
+                            value = bespokeRateStr,
+                            onValueChange = { bespokeRateStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Order Rate / Pc (AED)", fontSize = 10.sp) },
+                            placeholder = { Text("e.g. 800", fontSize = 11.sp) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1.2f).testTag("product_editor_bespoke_rate")
+                        )
+                        OutlinedTextField(
+                            value = perPieceMetersStr,
+                            onValueChange = { perPieceMetersStr = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                            label = { Text("Cloth / Pc (m)", fontSize = 10.sp) },
+                            placeholder = { Text("e.g. 3.5", fontSize = 11.sp) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("product_editor_per_piece_meters")
+                        )
+                    }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
@@ -1230,29 +1381,28 @@ fun ProductEditorDialog(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                // Tappable color swatch cycles preset swatches
-                                                Surface(
-                                                    onClick = {
-                                                        val curIdx = AtelierConstants.FABRIC_SWATCHES.indexOfFirst { it.hex.equals(vr.colorHex, true) }
-                                                        val nextSw = AtelierConstants.FABRIC_SWATCHES[(curIdx + 1) % AtelierConstants.FABRIC_SWATCHES.size]
-                                                        variantsState = variantsState.mapIndexed { i, item ->
-                                                            if (i == idx) item.copy(colorHex = nextSw.hex, colorName = nextSw.name) else item
-                                                        }
-                                                    },
-                                                    shape = RoundedCornerShape(10.dp),
-                                                    color = Color(0xFFF1F5F9),
-                                                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
-                                                    modifier = Modifier.size(48.dp)
+                                                // Tappable color icon shows photo if set, cycles preset swatches when no photo
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(48.dp)
+                                                        .clickable {
+                                                            val curIdx = AtelierConstants.FABRIC_SWATCHES.indexOfFirst { it.hex.equals(vr.colorHex, true) }
+                                                            val nextSw = AtelierConstants.FABRIC_SWATCHES[(curIdx + 1) % AtelierConstants.FABRIC_SWATCHES.size]
+                                                            variantsState = variantsState.mapIndexed { i, item ->
+                                                                if (i == idx) item.copy(colorHex = nextSw.hex, colorName = nextSw.name) else item
+                                                            }
+                                                        },
+                                                    contentAlignment = Alignment.Center
                                                 ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(22.dp)
-                                                                .clip(CircleShape)
-                                                                .background(dotCol)
-                                                                .border(1.5.dp, Color(0xFF475569), CircleShape)
-                                                        )
-                                                    }
+                                                    FabricVariantIcon(
+                                                        imageBase64 = vr.imageBase64,
+                                                        colorHex = vr.colorHex,
+                                                        contentDescription = "Color #${vr.number} icon",
+                                                        shape = RoundedCornerShape(10.dp),
+                                                        borderColor = if (vr.imageBase64.isNotBlank()) BurnishedGold else Color(0xFF475569),
+                                                        borderWidth = 1.5.dp,
+                                                        modifier = Modifier.size(36.dp)
+                                                    )
                                                 }
                                                 OutlinedTextField(
                                                     value = vr.number,
@@ -1296,16 +1446,62 @@ fun ProductEditorDialog(
                                                             if (i == idx) item.copy(metersText = filtered) else item
                                                         }
                                                     },
-                                                    label = { Text("Meters (m)", fontSize = 10.sp) },
+                                                    label = { Text("Stock (m)", fontSize = 10.sp) },
                                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                                     singleLine = true,
                                                     modifier = Modifier.weight(1f)
                                                 )
+                                                OutlinedTextField(
+                                                    value = vr.orderRateText,
+                                                    onValueChange = { nr ->
+                                                        val filtered = nr.filter { ch -> ch.isDigit() || ch == '.' }
+                                                        variantsState = variantsState.mapIndexed { i, item ->
+                                                            if (i == idx) item.copy(orderRateText = filtered) else item
+                                                        }
+                                                    },
+                                                    label = { Text("Rate (opt)", fontSize = 10.sp) },
+                                                    placeholder = { Text(bespokeRateStr.ifBlank { "auto" }, fontSize = 10.sp) },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                    singleLine = true,
+                                                    modifier = Modifier.weight(0.95f)
+                                                )
                                                 Text(
-                                                    "~$vPcs pcs (${AtelierLogic.formatMeters(stdMeters)})",
-                                                    fontSize = 11.sp,
+                                                    "~$vPcs p",
+                                                    fontSize = 10.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = GoldDark
+                                                )
+                                            }
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                OutlinedTextField(
+                                                    value = vr.perPieceMetersText,
+                                                    onValueChange = { np ->
+                                                        val filtered = np.filter { ch -> ch.isDigit() || ch == '.' }
+                                                        variantsState = variantsState.mapIndexed { i, item ->
+                                                            if (i == idx) item.copy(perPieceMetersText = filtered) else item
+                                                        }
+                                                    },
+                                                    label = { Text("m / pc (opt)", fontSize = 10.sp) },
+                                                    placeholder = { Text(perPieceMetersStr.ifBlank { AtelierLogic.formatMeters(stdMeters).replace(" ", "") }, fontSize = 10.sp) },
+                                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                                    singleLine = true,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                OutlinedTextField(
+                                                    value = vr.widthLabel,
+                                                    onValueChange = { nw ->
+                                                        variantsState = variantsState.mapIndexed { i, item ->
+                                                            if (i == idx) item.copy(widthLabel = nw.take(16)) else item
+                                                        }
+                                                    },
+                                                    label = { Text("Width / Note", fontSize = 10.sp) },
+                                                    placeholder = { Text("58\" Wide", fontSize = 10.sp) },
+                                                    singleLine = true,
+                                                    modifier = Modifier.weight(1f)
                                                 )
                                             }
                                         }
@@ -1379,7 +1575,11 @@ fun ProductEditorDialog(
                                 number = vr.number.trim().removePrefix("#").ifBlank { (idx + 1).toString() },
                                 colorName = vr.colorName.trim().ifBlank { "Color ${idx + 1}" },
                                 colorHex = vr.colorHex.ifBlank { "#FFFFFF" },
-                                stockMeters = AtelierLogic.roundMeters((vr.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0))
+                                stockMeters = AtelierLogic.roundMeters((vr.metersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)),
+                                orderRate = (vr.orderRateText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
+                                perPieceMeters = AtelierLogic.roundMeters((vr.perPieceMetersText.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)),
+                                widthLabel = vr.widthLabel.trim(),
+                                imageBase64 = vr.imageBase64
                             )
                         }
                     } else emptyList()
@@ -1388,8 +1588,8 @@ fun ProductEditorDialog(
                         else AtelierLogic.roundMeters((metersStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0))
                     } else 0.0
                     val safeStock = if (isFabricMeters) {
-                        if (savedVariants.isNotEmpty()) savedVariants.sumOf { AtelierLogic.stitchablePieces(it.stockMeters, stdMeters) }
-                        else AtelierLogic.stitchablePieces(safeM, stdMeters)
+                        if (savedVariants.isNotEmpty()) savedVariants.sumOf { AtelierLogic.stitchablePieces(it.stockMeters, if (it.perPieceMeters > 0.0) it.perPieceMeters else stdMeters) }
+                        else AtelierLogic.stitchablePieces(safeM, perPieceMetersStr.toDoubleOrNull()?.takeIf { it > 0.0 } ?: stdMeters)
                     } else (stockStr.toIntOrNull() ?: 0).coerceAtLeast(0)
                     return ProductItem(
                         id = initial?.id ?: AtelierLogic.uid("pr"),
@@ -1408,8 +1608,22 @@ fun ProductEditorDialog(
                         imageBase64 = imageBase64,
                         isFabricMeters = isFabricMeters,
                         stockMeters = safeM,
-                        variants = savedVariants
+                        variants = savedVariants,
+                        bespokeRate = if (isFabricMeters) (bespokeRateStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0) else 0.0,
+                        perPieceMeters = if (isFabricMeters) AtelierLogic.roundMeters((perPieceMetersStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)) else 0.0
                     )
+                }
+                if (isEdit && onDelete != null) {
+                    OutlinedButton(
+                        onClick = { confirmDeleteItem = true },
+                        border = BorderStroke(1.dp, CrimsonError),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("product_editor_delete_button")
+                    ) {
+                        Icon(Icons.Default.DeleteOutline, contentDescription = null, tint = CrimsonError, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Delete This Item", color = CrimsonError, fontWeight = FontWeight.Bold)
+                    }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -1452,6 +1666,29 @@ fun ProductEditorDialog(
         }
     }
 
+    if (confirmDeleteItem && onDelete != null && initial != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteItem = false },
+            title = { Text("Delete Item?", fontWeight = FontWeight.Bold) },
+            text = { Text("Remove \"${initial.name}\" from POS and Stock?") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDeleteItem = false
+                        onDelete()
+                        onDismiss()
+                    },
+                    modifier = Modifier.testTag("confirm_delete_product_editor_button")
+                ) {
+                    Text("Delete", color = CrimsonError, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteItem = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (showBarcodeScanner) {
         BarcodeScannerDialog(
             title = "Scan Product Barcode / QR",
@@ -1489,5 +1726,9 @@ private data class EditableFabricVariant(
     val number: String,
     val colorName: String,
     val colorHex: String,
-    val metersText: String
+    val metersText: String,
+    val orderRateText: String = "",
+    val perPieceMetersText: String = "",
+    val widthLabel: String = "",
+    val imageBase64: String = ""
 )

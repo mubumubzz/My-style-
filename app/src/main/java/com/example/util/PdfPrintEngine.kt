@@ -177,12 +177,14 @@ object PdfPrintEngine {
         copies: Int,
         showStockQty: Boolean,
         showPrice: Boolean,
+        showCostCode: Boolean = false,
         logoBitmap: Bitmap? = null
     ): PdfDocument {
         val doc = PdfDocument()
         val safeCopies = copies.coerceIn(1, 200)
         val lvl = thicknessLevel.coerceIn(1, 3)
         val code = product.barcode.ifBlank { product.sku }.ifBlank { "629000001" }
+        val costCodeTxt = if (showCostCode) AtelierLogic.effectiveCostCode(product, settings) else ""
         val barBmp = CodeGenerators.generateBarcode128Bitmap(code, 1080, 240, thicknessLevel = lvl)
         val barPaint = crispBarcodePaint()
         val mode = labelMode.uppercase()
@@ -232,11 +234,11 @@ object PdfPrintEngine {
                         alignCenter = true
                     )
                 }
-                val subLine = when {
-                    showStockQty -> "STK: ${product.stock} PCS"
-                    !showPrice -> "SKU: ${product.sku}"
-                    else -> ""
-                }
+                val subLine = buildList {
+                    if (showStockQty) add("STK: ${product.stock} PCS")
+                    if (costCodeTxt.isNotEmpty()) add(costCodeTxt)
+                    if (!showPrice && isEmpty()) add("SKU: ${product.sku}")
+                }.joinToString(" · ")
                 if (subLine.isNotEmpty()) {
                     curY += if (mode == "THERMAL_58") 8.5f else 6.5f
                     c.drawText(subLine, wPt / 2f, curY, paint(Color.BLACK, subSize, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
@@ -315,11 +317,11 @@ object PdfPrintEngine {
                             alignCenter = true
                         )
                     }
-                    val subMeta = when {
-                        showStockQty -> "STK: ${product.stock} PCS"
-                        !showPrice -> product.sku
-                        else -> ""
-                    }
+                    val subMeta = buildList {
+                        if (showStockQty) add("STK: ${product.stock} PCS")
+                        if (costCodeTxt.isNotEmpty()) add(costCodeTxt)
+                        if (!showPrice && isEmpty()) add(product.sku)
+                    }.joinToString(" · ")
                     if (subMeta.isNotEmpty()) {
                         cellY += 9.5f
                         c.drawText(subMeta, left + cellW / 2f, cellY, paint(Color.BLACK, 7f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
@@ -346,6 +348,7 @@ object PdfPrintEngine {
         copies: Int = 1,
         showStockQty: Boolean = true,
         showPrice: Boolean = true,
+        showCostCode: Boolean = false,
         showLogo: Boolean = true
     ) {
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
@@ -376,7 +379,7 @@ object PdfPrintEngine {
                     return
                 }
                 pdf?.close()
-                pdf = buildStockBarcodeLabelsPdf(product, settings, mode, thicknessLevel, copies, showStockQty, showPrice, logoBmp)
+                pdf = buildStockBarcodeLabelsPdf(product, settings, mode, thicknessLevel, copies, showStockQty, showPrice, showCostCode, logoBmp)
                 val info = PrintDocumentInfo.Builder("$jobName.pdf")
                     .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
                     .setPageCount(pdf?.pages?.size ?: PrintDocumentInfo.PAGE_COUNT_UNKNOWN)
@@ -391,7 +394,7 @@ object PdfPrintEngine {
                 callback: WriteResultCallback?
             ) {
                 try {
-                    val d = pdf ?: buildStockBarcodeLabelsPdf(product, settings, mode, thicknessLevel, copies, showStockQty, showPrice, logoBmp)
+                    val d = pdf ?: buildStockBarcodeLabelsPdf(product, settings, mode, thicknessLevel, copies, showStockQty, showPrice, showCostCode, logoBmp)
                     FileOutputStream(destination?.fileDescriptor).use { d.writeTo(it) }
                     callback?.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
                 } catch (e: Exception) {
@@ -623,16 +626,258 @@ object PdfPrintEngine {
         printManager.print(jobName, adapter, attrs)
     }
 
-    fun sharePosReceiptPdf(
+    fun buildPosReceiptThermalPdf(
         context: Context,
         sale: RetailSale,
         settings: ShopSettings
+    ): PdfDocument {
+        val doc = PdfDocument()
+        val logo = LogoHelper.loadShopLogoBitmap(context, settings)
+        val wPt = 227 // 80mm at 72 dpi
+        val itemCount = sale.items.size.coerceAtLeast(1)
+        val hasDisc = sale.discountAmount > 0.0
+        val hasCash = sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0
+        val hPt = (412 + itemCount * 24 + (if (hasDisc) 13 else 0) + (if (hasCash) 26 else 0)).coerceIn(430, 1460)
+        val page = doc.startPage(PdfDocument.PageInfo.Builder(wPt, hPt, 1).create())
+        drawPosReceiptThermal(page.canvas, wPt.toFloat(), hPt.toFloat(), sale, settings, logo)
+        doc.finishPage(page)
+        return doc
+    }
+
+    fun printPosReceiptThermal(
+        context: Context,
+        sale: RetailSale,
+        settings: ShopSettings
+    ) {
+        val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
+        val jobName = "${sale.billNo}_POS_THERMAL_80MM"
+        val itemCount = sale.items.size.coerceAtLeast(1)
+        val hasDisc = sale.discountAmount > 0.0
+        val hasCash = sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0
+        val hPt = (412 + itemCount * 24 + (if (hasDisc) 13 else 0) + (if (hasCash) 26 else 0)).coerceIn(430, 1460)
+        val hMils = ((hPt / 72f) * 1000f).toInt().coerceIn(5800, 21000)
+
+        val adapter = object : PrintDocumentAdapter() {
+            override fun onLayout(
+                oldAttributes: PrintAttributes?,
+                newAttributes: PrintAttributes?,
+                cancellationSignal: CancellationSignal?,
+                callback: LayoutResultCallback,
+                extras: Bundle?
+            ) {
+                if (cancellationSignal?.isCanceled == true) {
+                    callback.onLayoutCancelled()
+                    return
+                }
+                val info = PrintDocumentInfo.Builder("$jobName.pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT)
+                    .setPageCount(1)
+                    .build()
+                callback.onLayoutFinished(info, true)
+            }
+
+            override fun onWrite(
+                pages: Array<out PageRange>?,
+                destination: ParcelFileDescriptor,
+                cancellationSignal: CancellationSignal?,
+                callback: WriteResultCallback
+            ) {
+                val doc = buildPosReceiptThermalPdf(context, sale, settings)
+                try {
+                    FileOutputStream(destination.fileDescriptor).use { out -> doc.writeTo(out) }
+                    callback.onWriteFinished(arrayOf(PageRange.ALL_PAGES))
+                } catch (e: Exception) {
+                    callback.onWriteFailed(e.message)
+                } finally {
+                    doc.close()
+                }
+            }
+        }
+        val thermalSize = PrintAttributes.MediaSize("THERMAL_80MM", "Thermal 80mm Roll", 3150, hMils)
+        val attrs = PrintAttributes.Builder()
+            .setMediaSize(thermalSize)
+            .setResolution(PrintAttributes.Resolution("thermal", "Thermal", 203, 203))
+            .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+            .build()
+        printManager.print(jobName, adapter, attrs)
+    }
+
+    private fun drawPosReceiptThermal(
+        c: Canvas,
+        w: Float,
+        h: Float,
+        sale: RetailSale,
+        settings: ShopSettings,
+        logo: Bitmap?
+    ) {
+        c.drawColor(Color.WHITE)
+        val pad = 9f
+        val cx = w / 2f
+        val isClosed = sale.status.equals("Cancelled", true) || sale.status.equals("Refunded", true)
+        val hasCash = sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0
+        val taxableNet = (sale.totalAmount - sale.vatAmount).coerceAtLeast(0.0)
+        val dash = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.BLACK
+            strokeWidth = 0.8f
+            pathEffect = DashPathEffect(floatArrayOf(3f, 2f), 0f)
+        }
+        var y = 10f
+        if (logo != null) {
+            c.drawBitmap(logo, null, RectF(cx - 17f, y, cx + 17f, y + 34f), null)
+            y += 40f
+        }
+        c.drawText(settings.name.take(30), cx, y + 6f, paint(Color.BLACK, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        y += 14f
+        c.drawText(AtelierLogic.shopNameAr(settings), cx, y + 5f, paint(Color.BLACK, 9f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        y += 12f
+        if (settings.address.isNotBlank()) {
+            c.drawText(settings.address.take(44), cx, y + 4f, paint(Color.BLACK, 6.2f).apply { textAlign = Paint.Align.CENTER })
+            y += 8.5f
+            if (settings.address.length > 44) {
+                c.drawText(settings.address.substring(44).trim().take(44), cx, y + 4f, paint(Color.BLACK, 6.2f).apply { textAlign = Paint.Align.CENTER })
+                y += 8.5f
+            }
+        }
+        val addrAr = AtelierLogic.shopAddressAr(settings)
+        if (addrAr.isNotBlank()) {
+            val mid = addrAr.indexOf(' ', (addrAr.length / 2).coerceAtLeast(10))
+            if (mid > 0 && addrAr.length > 44) {
+                c.drawText(addrAr.substring(0, mid), cx, y + 4f, paint(Color.BLACK, 6.4f).apply { textAlign = Paint.Align.CENTER })
+                y += 9f
+                c.drawText(addrAr.substring(mid + 1), cx, y + 4f, paint(Color.BLACK, 6.4f).apply { textAlign = Paint.Align.CENTER })
+                y += 9f
+            } else {
+                c.drawText(addrAr, cx, y + 4f, paint(Color.BLACK, 6.4f).apply { textAlign = Paint.Align.CENTER })
+                y += 9f
+            }
+        }
+        c.drawText("TRN: ${settings.trn}", cx, y + 5f, paint(Color.BLACK, 6.8f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        y += 9.5f
+        if (settings.phone.isNotBlank()) {
+            c.drawText("Tel: ${settings.phone}", cx, y + 5f, paint(Color.BLACK, 7f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+            y += 9.5f
+            c.drawText("هاتف: ${AtelierLogic.shopPhoneAr(settings)}", cx, y + 5f, paint(Color.BLACK, 7.2f, bold = true).apply { textAlign = Paint.Align.CENTER })
+            y += 10f
+        }
+        val badgeRect = RectF(cx - 64f, y + 1f, cx + 64f, y + 15f)
+        c.drawRect(badgeRect, strokePaint(Color.BLACK, 1f))
+        c.drawText(if (isClosed) sale.status.uppercase() else "TAX INVOICE · فاتورة ضريبية", cx, y + 10.8f, paint(Color.BLACK, 6.8f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        y += 21f
+
+        c.drawLine(pad, y, w - pad, y, dash)
+        y += 10f
+        c.drawText("Bill: ${sale.billNo}", pad, y, paint(Color.BLACK, 7.4f, bold = true, mono = true))
+        c.drawText(sale.dateIso.take(10), w - pad, y, paint(Color.BLACK, 7.2f, mono = true).apply { textAlign = Paint.Align.RIGHT })
+        y += 10.5f
+        c.drawText("Client: ${sale.customerName.ifBlank { "Walk-in" }.take(22)}", pad, y, paint(Color.BLACK, 7.2f, bold = true))
+        c.drawText(sale.paymentMode, w - pad, y, paint(Color.BLACK, 7.2f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        if (sale.customerPhone.isNotBlank()) {
+            y += 10f
+            c.drawText("Mobile: ${sale.customerPhone}", pad, y, paint(Color.BLACK, 7f, mono = true))
+        }
+        y += 7f
+        c.drawLine(pad, y, w - pad, y, dash)
+        y += 9f
+        c.drawText("ITEM / الصنف", pad, y, paint(Color.BLACK, 6.6f, bold = true))
+        c.drawText("AMOUNT", w - pad, y, paint(Color.BLACK, 6.6f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        y += 3.5f
+        c.drawLine(pad, y, w - pad, y, strokePaint(Color.BLACK, 0.8f))
+        y += 10f
+
+        sale.items.forEachIndexed { idx, line ->
+            val lt = line.price * line.qty
+            c.drawText("${idx + 1}. ${line.name.take(26)}", pad, y, paint(Color.BLACK, 7.4f, bold = true))
+            DirhamCanvasDrawer.drawAmount(c, lt, w - pad, y, paint(Color.BLACK, 7.6f, bold = true, mono = true), settings.currency, alignRight = true)
+            y += 9.5f
+            c.drawText("${line.qty} × ${"%.2f".format(line.price)}${if (line.sku.isNotBlank()) " · ${line.sku}" else ""}", pad + 6f, y, paint(Color.BLACK, 6.2f, mono = true))
+            if (line.note.isNotBlank()) {
+                y += 8f
+                c.drawText("Note: ${line.note.take(30)}", pad + 6f, y, paint(Color.BLACK, 6f))
+            }
+            y += 12f
+        }
+        y -= 2f
+        c.drawLine(pad, y, w - pad, y, dash)
+        y += 10f
+
+        val effPaidTh = if (sale.paidAmount >= 0.0) sale.paidAmount else (sale.totalAmount - sale.dueAmount).coerceAtLeast(0.0)
+        val effDueTh = sale.dueAmount.coerceAtLeast(0.0)
+
+        fun thRow(lbl: String, amt: Double, bold: Boolean = false, size: Float = 7.4f, pfx: String = "") {
+            c.drawText(lbl, pad, y, paint(Color.BLACK, size, bold = bold))
+            DirhamCanvasDrawer.drawAmount(c, amt, w - pad, y, paint(Color.BLACK, size, bold = bold, mono = true), settings.currency, prefix = pfx, alignRight = true)
+            y += if (bold) 12.5f else 10.5f
+        }
+        thRow("Subtotal / الفرعي", sale.subtotal)
+        if (sale.discountAmount > 0.0) thRow("Discount", sale.discountAmount, pfx = "-")
+        if (sale.taxRemoved) {
+            thRow("Tax (Removed)", 0.0)
+        } else {
+            thRow("Taxable (Excl. VAT)", taxableNet)
+            thRow("VAT 5% (incl.) / الضريبة", sale.vatAmount)
+        }
+        if (sale.shippingAmount > 0.0) thRow("Shipping / التوصيل", sale.shippingAmount)
+        y -= 2f
+        c.drawLine(pad, y, w - pad, y, strokePaint(Color.BLACK, 1.2f))
+        y += 12f
+        thRow(if (isClosed) sale.status.uppercase() else "TOTAL / الإجمالي", sale.totalAmount, bold = true, size = 10f)
+        c.drawLine(pad, y - 5f, w - pad, y - 5f, strokePaint(Color.BLACK, 1.2f))
+        y += 5f
+        if (effDueTh > 0.01) {
+            thRow("Paid / المدفوع", effPaidTh, size = 7.2f)
+            thRow("Due / المتبقي", effDueTh, bold = true, size = 7.6f)
+        }
+        if (hasCash) {
+            thRow("Cash Tendered", sale.cashTendered, size = 7f)
+            thRow("Change Due", sale.changeDue, bold = true, size = 7.4f)
+        }
+        if (sale.billNote.isNotBlank()) {
+            c.drawText("Note: ${sale.billNote.take(36)}", pad, y + 3f, paint(Color.BLACK, 6.2f))
+            y += 10f
+        }
+        c.drawLine(pad, y, w - pad, y, dash)
+        y += 7f
+
+        val qrBmp = CodeGenerators.generateQrBitmap(buildPosQrPayload(sale, settings), 200)
+        val cleanBar = sale.billNo.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "POS-1" }
+        val barBmp = CodeGenerators.generateBarcode128Bitmap(cleanBar, 720, 160, thicknessLevel = 2)
+        val qrSz = 42f
+        c.drawRect(RectF(pad + 2f, y, pad + 2f + qrSz, y + qrSz), strokePaint(Color.BLACK, 0.7f))
+        c.drawBitmap(qrBmp, null, RectF(pad + 4f, y + 2f, pad + qrSz, y + qrSz - 2f), null)
+        val barLeft = pad + qrSz + 10f
+        val barW = (w - pad - barLeft).coerceAtLeast(80f)
+        c.drawBitmap(barBmp, null, RectF(barLeft, y + 4f, barLeft + barW, y + 32f), crispBarcodePaint())
+        c.drawText(cleanBar, barLeft + barW / 2f, y + 41f, paint(Color.BLACK, 7f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+        y += qrSz + 12f
+
+        c.drawText("Thank you! · شكراً لتسوقكم معنا", cx, y, paint(Color.BLACK, 7f, bold = true).apply { textAlign = Paint.Align.CENTER })
+        y += 9.5f
+        AtelierLogic.posThermalPolicyLines(settings).forEachIndexed { idx, line ->
+            if (y < h - 4f) {
+                c.drawText(
+                    line,
+                    cx,
+                    y,
+                    paint(Color.BLACK, if (idx == 0) 5.8f else 5.3f, bold = idx == 0).apply { textAlign = Paint.Align.CENTER }
+                )
+                y += 8f
+            }
+        }
+    }
+
+    fun sharePosReceiptPdf(
+        context: Context,
+        sale: RetailSale,
+        settings: ShopSettings,
+        thermal: Boolean = false
     ): Boolean {
         return try {
             val dir = File(context.cacheDir, "pdfs").apply { mkdirs() }
             val safeBill = sale.billNo.replace(Regex("[^A-Za-z0-9_-]"), "")
-            val file = File(dir, "${safeBill}_POS_A4.pdf")
-            val doc = buildPosReceiptPdf(context, sale, settings)
+            val tag = if (thermal) "THERMAL_80MM" else "A4"
+            val file = File(dir, "${safeBill}_POS_$tag.pdf")
+            val doc = if (thermal) buildPosReceiptThermalPdf(context, sale, settings) else buildPosReceiptPdf(context, sale, settings)
             FileOutputStream(file).use { out -> doc.writeTo(out) }
             doc.close()
 
@@ -640,10 +885,10 @@ object PdfPrintEngine {
             val intent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
                 putExtra(Intent.EXTRA_STREAM, uri)
-                putExtra(Intent.EXTRA_SUBJECT, "${settings.name} · ${sale.billNo} (POS Tax Invoice A4)")
+                putExtra(Intent.EXTRA_SUBJECT, "${settings.name} · ${sale.billNo} (POS $tag)")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            context.startActivity(Intent.createChooser(intent, "Share / Save POS Invoice PDF (A4)"))
+            context.startActivity(Intent.createChooser(intent, "Share / Save POS Invoice PDF ($tag)"))
             true
         } catch (_: Exception) {
             false
@@ -661,7 +906,12 @@ object PdfPrintEngine {
         return "CLIENT:${client.key}|NAME:${client.name}|TEL:${client.phone}|INV:$lastInv|SHOP:${settings.name}"
     }
 
-    fun printClientQrCard(context: Context, client: CustomerSummary, settings: ShopSettings) {
+    fun printClientQrCard(
+        context: Context,
+        client: CustomerSummary,
+        settings: ShopSettings,
+        loyalty: AtelierLogic.LoyaltySummary? = null
+    ) {
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
         val safeName = client.name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Client" }
         val jobName = "MY_STYLE_Client_QR_$safeName"
@@ -692,7 +942,8 @@ object PdfPrintEngine {
                 c.drawColor(Color.WHITE)
                 val logo = LogoHelper.loadShopLogoBitmap(context, settings)
                 val cx = A4_WIDTH / 2f
-                val card = RectF(64f, 64f, A4_WIDTH - 64f, 520f)
+                val cardBottom = if (loyalty != null && settings.loyaltyEnabled) 560f else 520f
+                val card = RectF(64f, 64f, A4_WIDTH - 64f, cardBottom)
                 c.drawRoundRect(card, 18f, 18f, fillPaint(Color.parseColor("#FAF8F3")))
                 c.drawRoundRect(card, 18f, 18f, strokePaint(GOLD, 2.5f))
                 c.drawRoundRect(RectF(64f, 64f, A4_WIDTH - 64f, 146f), 18f, 18f, fillPaint(NAVY))
@@ -702,25 +953,47 @@ object PdfPrintEngine {
                     c.drawBitmap(logo, null, RectF(90f, 84f, 130f, 124f), null)
                 }
                 val qx = if (logo != null) 148f else 88f
-                c.drawText(settings.name, qx, 100f, paint(Color.WHITE, 18f, bold = true))
-                val qAr = settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
-                c.drawText(qAr, qx, 117f, paint(Color.parseColor("#E7CFA0"), 11f, bold = true))
-                c.drawText("CUSTOMER QR PASS · بطاقة العميل", qx, 134f, paint(Color.parseColor("#CBD5E1"), 9.2f, bold = true))
+                val passLbl = if (loyalty != null && settings.loyaltyEnabled) "LOYALTY PASS · بطاقة الولاء" else "CUSTOMER QR PASS · بطاقة العميل"
+                c.drawText(settings.name, qx, 96f, paint(Color.WHITE, 17f, bold = true))
+                c.drawText(AtelierLogic.shopNameAr(settings), qx, 111f, paint(Color.parseColor("#E7CFA0"), 10.5f, bold = true))
+                c.drawText(AtelierLogic.shopAddressAr(settings).take(66), qx, 124f, paint(Color.parseColor("#CBD5E1"), 7.4f))
+                c.drawText("هاتف: ${AtelierLogic.shopPhoneAr(settings)}  ·  $passLbl", qx, 137f, paint(Color.parseColor("#CBD5E1"), 8.2f, bold = true))
 
                 c.drawText(client.name, cx, 182f, paint(NAVY, 22f, bold = true).apply { textAlign = Paint.Align.CENTER })
                 c.drawText(client.phone, cx, 206f, paint(SLATE, 13f, mono = true).apply { textAlign = Paint.Align.CENTER })
                 c.drawText("${client.vipTier.uppercase()} · ${client.ordersCount} ORDERS", cx, 228f, paint(GOLD_DARK, 10.5f, bold = true).apply { textAlign = Paint.Align.CENTER })
 
-                val qrBmp = CodeGenerators.generateQrBitmap(buildClientQrPayload(client, settings), 420)
-                val qrRect = RectF(cx - 88f, 244f, cx + 88f, 420f)
+                val qrTop: Float
+                val qrPayload: String
+                val barCode: String
+                if (loyalty != null && settings.loyaltyEnabled) {
+                    val box = RectF(cx - 140f, 240f, cx + 140f, 272f)
+                    c.drawRoundRect(box, 10f, 10f, fillPaint(Color.parseColor("#FAF3E0")))
+                    c.drawRoundRect(box, 10f, 10f, strokePaint(GOLD, 1.5f))
+                    c.drawText(
+                        "★ ${loyalty.availablePoints} pts = ${AtelierLogic.formatMoney(loyalty.valueAed, settings.currency)}",
+                        cx, 261f,
+                        paint(NAVY, 13f, bold = true).apply { textAlign = Paint.Align.CENTER }
+                    )
+                    qrTop = 286f
+                    qrPayload = AtelierLogic.buildLoyaltyQrPayload(client.name, client.phone, client.key, loyalty, settings)
+                    barCode = AtelierLogic.buildLoyaltyBarcode(client.phone, client.key)
+                } else {
+                    qrTop = 244f
+                    qrPayload = buildClientQrPayload(client, settings)
+                    barCode = (client.lastOrder?.invoiceNo ?: client.phone).filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "CLIENT" }
+                }
+
+                val qrBmp = CodeGenerators.generateQrBitmap(qrPayload, 420)
+                val qrRect = RectF(cx - 88f, qrTop, cx + 88f, qrTop + 176f)
                 c.drawRoundRect(RectF(qrRect.left - 8f, qrRect.top - 8f, qrRect.right + 8f, qrRect.bottom + 8f), 12f, 12f, fillPaint(Color.WHITE))
                 c.drawRoundRect(RectF(qrRect.left - 8f, qrRect.top - 8f, qrRect.right + 8f, qrRect.bottom + 8f), 12f, 12f, strokePaint(BORDER, 1.5f))
                 c.drawBitmap(qrBmp, null, qrRect, null)
 
-                val barCode = (client.lastOrder?.invoiceNo ?: client.phone).filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "CLIENT" }
                 val barBmp = CodeGenerators.generateBarcode128Bitmap(barCode, 960, 220, thicknessLevel = 2)
-                c.drawBitmap(barBmp, null, RectF(cx - 125f, 434f, cx + 125f, 484f), crispBarcodePaint())
-                c.drawText(barCode, cx, 502f, paint(NAVY, 11f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+                val barTop = qrTop + 190f
+                c.drawBitmap(barBmp, null, RectF(cx - 125f, barTop, cx + 125f, barTop + 50f), crispBarcodePaint())
+                c.drawText(barCode, cx, barTop + 68f, paint(NAVY, 11f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
 
                 doc.finishPage(page)
                 try {
@@ -738,6 +1011,93 @@ object PdfPrintEngine {
             .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
             .build()
         printManager.print(jobName, adapter, attrs)
+    }
+
+    fun shareLoyaltyPassPng(
+        context: Context,
+        client: CustomerSummary,
+        loyalty: AtelierLogic.LoyaltySummary,
+        settings: ShopSettings,
+        captionText: String
+    ): Boolean {
+        return try {
+            val w = 900
+            val h = 1320
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+
+            // Dark luxury card backdrop with gold border
+            c.drawColor(Color.parseColor("#0B1120"))
+            val outer = RectF(28f, 28f, (w - 28).toFloat(), (h - 28).toFloat())
+            c.drawRoundRect(outer, 44f, 44f, fillPaint(NAVY))
+            c.drawRoundRect(outer, 44f, 44f, strokePaint(GOLD, 6f))
+            // Soft gold top accent strip
+            c.drawRoundRect(RectF(62f, 62f, (w - 62).toFloat(), 210f), 26f, 26f, fillPaint(Color.parseColor("#162238")))
+            c.drawRoundRect(RectF(62f, 62f, (w - 62).toFloat(), 210f), 26f, 26f, strokePaint(Color.parseColor("#5C4A26"), 2f))
+
+            val logo = LogoHelper.loadShopLogoBitmap(context, settings)
+            if (logo != null) {
+                val logoBg = RectF(90f, 88f, 184f, 182f)
+                c.drawRoundRect(logoBg, 20f, 20f, fillPaint(Color.WHITE))
+                c.drawBitmap(logo, null, RectF(98f, 96f, 176f, 174f), null)
+            }
+            val tx = if (logo != null) 210f else 92f
+            c.drawText(settings.name.take(28), tx, 126f, paint(Color.WHITE, 34f, bold = true))
+            c.drawText(AtelierLogic.shopNameAr(settings).take(32), tx, 162f, paint(Color.parseColor("#E7CFA0"), 23f, bold = true))
+            c.drawText("LOYALTY PASS · بطاقة الولاء", tx, 192f, paint(Color.parseColor("#94A3B8"), 19f, bold = true))
+
+            val cx = w / 2f
+            c.drawText(client.name.take(28), cx, 290f, paint(Color.WHITE, 46f, bold = true).apply { textAlign = Paint.Align.CENTER })
+            c.drawText(client.phone, cx, 336f, paint(Color.parseColor("#CBD5E1"), 26f, mono = true).apply { textAlign = Paint.Align.CENTER })
+            c.drawText("${client.vipTier.uppercase()} MEMBER · ${client.ordersCount} ORDERS", cx, 376f, paint(Color.parseColor("#E7CFA0"), 21f, bold = true).apply { textAlign = Paint.Align.CENTER })
+
+            // Balance Highlight Box
+            val balBox = RectF(84f, 412f, (w - 84).toFloat(), 540f)
+            c.drawRoundRect(balBox, 26f, 26f, fillPaint(Color.parseColor("#FAF3E0")))
+            c.drawRoundRect(balBox, 26f, 26f, strokePaint(GOLD, 4f))
+            c.drawText("AVAILABLE LOYALTY BALANCE · الرصيد المتاح", cx, 456f, paint(GOLD_DARK, 19f, bold = true).apply { textAlign = Paint.Align.CENTER })
+            c.drawText(
+                "★ ${loyalty.availablePoints} pts = ${AtelierLogic.formatMoney(loyalty.valueAed, settings.currency)}",
+                cx, 512f,
+                paint(NAVY, 42f, bold = true).apply { textAlign = Paint.Align.CENTER }
+            )
+
+            val passId = AtelierLogic.buildLoyaltyBarcode(client.phone, client.key)
+            val qrPayload = AtelierLogic.buildLoyaltyQrPayload(client.name, client.phone, client.key, loyalty, settings)
+            val qrBmp = CodeGenerators.generateQrBitmap(qrPayload, 520)
+            val qrCard = RectF(cx - 210f, 578f, cx + 210f, 998f)
+            c.drawRoundRect(qrCard, 30f, 30f, fillPaint(Color.WHITE))
+            c.drawBitmap(qrBmp, null, RectF(qrCard.left + 26f, qrCard.top + 26f, qrCard.right - 26f, qrCard.bottom - 26f), null)
+
+            // Barcode strip
+            val barCard = RectF(84f, 1028f, (w - 84).toFloat(), 1190f)
+            c.drawRoundRect(barCard, 24f, 24f, fillPaint(Color.WHITE))
+            val barBmp = CodeGenerators.generateBarcode128Bitmap(passId, 960, 220, thicknessLevel = 2)
+            c.drawBitmap(barBmp, null, RectF(barCard.left + 40f, barCard.top + 20f, barCard.right - 40f, barCard.top + 118f), crispBarcodePaint())
+            c.drawText(passId, cx, barCard.top + 148f, paint(NAVY, 24f, bold = true, mono = true).apply { textAlign = Paint.Align.CENTER })
+
+            c.drawText("Scan at checkout to earn & redeem points", cx, 1236f, paint(Color.parseColor("#CBD5E1"), 20f).apply { textAlign = Paint.Align.CENTER })
+            c.drawText("امسح الرمز عند الدفع لكسب واستبدال النقاط", cx, 1266f, paint(Color.parseColor("#E7CFA0"), 20f, bold = true).apply { textAlign = Paint.Align.CENTER })
+
+            val dir = File(context.cacheDir, "passes").apply { mkdirs() }
+            val safe = client.name.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "Member" }
+            val file = File(dir, "LoyaltyPass_${safe}.png")
+            FileOutputStream(file).use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
+            bmp.recycle()
+
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, captionText)
+                putExtra(Intent.EXTRA_SUBJECT, "${settings.name} Loyalty Pass · ${client.name}")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(Intent.createChooser(intent, "Share Loyalty Pass (WhatsApp / Save)"))
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun drawInvoiceA4(
@@ -762,12 +1122,12 @@ object PdfPrintEngine {
             c.drawBitmap(it, null, RectF(m + 4f, 26f, m + 60f, 82f), null)
         }
         val textX = if (logo != null) m + 78f else m
-        c.drawText(settings.name, textX, 46f, paint(Color.WHITE, 20f, bold = true))
-        if (settings.nameAr.isNotBlank()) {
-            c.drawText(settings.nameAr, textX, 64f, paint(GOLD, 11f))
-        }
-        c.drawText("TRN: ${settings.trn}  ·  Tel: ${settings.phone}", textX, 82f, paint(Color.parseColor("#CBD5E1"), 9.5f))
-        c.drawText(settings.address.take(78), textX, 96f, paint(Color.parseColor("#94A3B8"), 8f))
+        c.drawText(settings.name, textX, 37f, paint(Color.WHITE, 18.5f, bold = true))
+        c.drawText(AtelierLogic.shopNameAr(settings), textX, 53f, paint(GOLD, 10.5f))
+        c.drawText("TRN: ${settings.trn}  ·  Tel: ${settings.phone}", textX, 68f, paint(Color.parseColor("#CBD5E1"), 8.8f))
+        c.drawText("هاتف: ${AtelierLogic.shopPhoneAr(settings)}  ·  الرقم الضريبي: ${AtelierLogic.toArabicDigits(settings.trn)}", textX, 80f, paint(Color.parseColor("#E2E8F0"), 8.2f))
+        c.drawText(settings.address.take(78), textX, 93f, paint(Color.parseColor("#94A3B8"), 7.3f))
+        c.drawText(AtelierLogic.shopAddressAr(settings).take(82), textX, 104f, paint(Color.parseColor("#CBD5E1"), 7.2f))
 
         val invBadgePaint = paint(GOLD, 11f, bold = true).apply { textAlign = Paint.Align.RIGHT }
         c.drawText("TAX INVOICE (A4)", A4_WIDTH - m, 42f, invBadgePaint)
@@ -863,8 +1223,20 @@ object PdfPrintEngine {
         }
         c.drawText("Served by: ${order.staffName}", m, y + boxH - 10f, paint(MUTED, 9f))
 
+        // Tailoring & Kandoora Exchange Policy Box
+        val policyTop = (y + boxH + 12f).coerceAtMost(A4_HEIGHT - 296f)
+        val policyH = drawPolicyBoxOnCanvas(
+            c = c,
+            left = m,
+            top = policyTop,
+            width = contentW,
+            title = "TAILORING & KANDOORA POLICY · سياسة التفصيل والكندورة (UAE)",
+            enLines = AtelierLogic.tailoringPolicyLinesEn(settings),
+            arSummary = AtelierLogic.tailoringPolicySummaryAr(settings)
+        )
+
         // Signature lines
-        val sigY = A4_HEIGHT - 172f
+        val sigY = (policyTop + policyH + 22f).coerceAtLeast(A4_HEIGHT - 160f).coerceAtMost(A4_HEIGHT - 128f)
         c.drawLine(m, sigY, m + 168f, sigY, strokePaint(BORDER, 1f))
         c.drawText("Customer Signature", m, sigY + 13f, paint(MUTED, 8.2f, bold = true))
         c.drawLine(A4_WIDTH - m - 168f, sigY, A4_WIDTH - m, sigY, strokePaint(BORDER, 1f))
@@ -910,29 +1282,29 @@ object PdfPrintEngine {
         val taxableNet = (sale.totalAmount - sale.vatAmount).coerceAtLeast(0.0)
 
         // Compact Header Band
-        val hdrH = 84f
+        val hdrH = 98f
         c.drawRect(RectF(0f, 0f, A4_WIDTH.toFloat(), hdrH), fillPaint(NAVY))
         c.drawRect(RectF(0f, hdrH - 3.5f, A4_WIDTH.toFloat(), hdrH), fillPaint(GOLD))
 
         logo?.let {
-            c.drawRoundRect(RectF(m, 16f, m + 50f, 66f), 8f, 8f, fillPaint(Color.WHITE))
-            c.drawBitmap(it, null, RectF(m + 3f, 19f, m + 47f, 63f), null)
+            c.drawRoundRect(RectF(m, 20f, m + 54f, 74f), 8f, 8f, fillPaint(Color.WHITE))
+            c.drawBitmap(it, null, RectF(m + 3f, 23f, m + 51f, 71f), null)
         }
-        val textX = if (logo != null) m + 60f else m
-        c.drawText(settings.name, textX, 34f, paint(Color.WHITE, 16.5f, bold = true))
-        if (settings.nameAr.isNotBlank()) {
-            c.drawText(settings.nameAr, textX, 49f, paint(GOLD, 9.5f))
-        }
-        c.drawText("TRN: ${settings.trn}  ·  Tel: ${settings.phone}", textX, 62f, paint(Color.parseColor("#CBD5E1"), 8.5f))
-        c.drawText(settings.address.take(82), textX, 74f, paint(Color.parseColor("#94A3B8"), 7.5f))
+        val textX = if (logo != null) m + 64f else m
+        c.drawText(settings.name, textX, 30f, paint(Color.WHITE, 15.5f, bold = true))
+        c.drawText(AtelierLogic.shopNameAr(settings), textX, 44f, paint(GOLD, 9.5f))
+        c.drawText("TRN: ${settings.trn}  ·  Tel: ${settings.phone}", textX, 57f, paint(Color.parseColor("#CBD5E1"), 8f))
+        c.drawText("هاتف: ${AtelierLogic.shopPhoneAr(settings)}  ·  الرقم الضريبي: ${AtelierLogic.toArabicDigits(settings.trn)}", textX, 68f, paint(Color.parseColor("#E2E8F0"), 7.6f))
+        c.drawText(settings.address.take(80), textX, 80f, paint(Color.parseColor("#94A3B8"), 6.9f))
+        c.drawText(AtelierLogic.shopAddressAr(settings).take(84), textX, 90f, paint(Color.parseColor("#CBD5E1"), 6.9f))
 
         c.drawText("TAX INVOICE · POS", A4_WIDTH - m, 30f, paint(GOLD, 9.5f, bold = true).apply { textAlign = Paint.Align.RIGHT })
         c.drawText(sale.billNo, A4_WIDTH - m, 50f, paint(Color.WHITE, 16.5f, bold = true, mono = true).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText("Date: ${sale.dateIso.take(10)}", A4_WIDTH - m, 63f, paint(Color.parseColor("#CBD5E1"), 8f).apply { textAlign = Paint.Align.RIGHT })
-        c.drawText("Status: ${sale.status.ifBlank { "Paid" }}", A4_WIDTH - m, 75f, paint(if (isClosed) Color.parseColor("#FCA5A5") else Color.parseColor("#86EFAC"), 8f, bold = true).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("Date: ${sale.dateIso.take(10)}", A4_WIDTH - m, 65f, paint(Color.parseColor("#CBD5E1"), 8f).apply { textAlign = Paint.Align.RIGHT })
+        c.drawText("Status: ${sale.status.ifBlank { "Paid" }}", A4_WIDTH - m, 78f, paint(if (isClosed) Color.parseColor("#FCA5A5") else Color.parseColor("#86EFAC"), 8f, bold = true).apply { textAlign = Paint.Align.RIGHT })
 
         // Compact Bill To / Invoice Details
-        var y = hdrH + 12f
+        var y = hdrH + 10f
         c.drawRoundRect(RectF(m, y, m + contentW, y + 48f), 8f, 8f, fillPaint(LIGHT_BG))
         c.drawRoundRect(RectF(m, y, m + contentW, y + 48f), 8f, 8f, strokePaint(BORDER, 0.9f))
         c.drawText("BILL TO", m + 12f, y + 14f, paint(GOLD_DARK, 7.5f, bold = true))
@@ -946,8 +1318,12 @@ object PdfPrintEngine {
 
         // Pre-compute bottom section height so EVERY item always fits on ONE single A4 page
         val hasDisc = sale.discountAmount > 0.0
+        val hasShip = sale.shippingAmount > 0.0
+        val effPaidA4 = if (sale.paidAmount >= 0.0) sale.paidAmount else (sale.totalAmount - sale.dueAmount).coerceAtLeast(0.0)
+        val effDueA4 = sale.dueAmount.coerceAtLeast(0.0)
+        val hasDue = effDueA4 > 0.01
         val hasCashDetail = sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0
-        val boxH = 82f + (if (hasDisc) 14f else 0f) + (if (hasCashDetail) 28f else 0f)
+        val boxH = 82f + (if (hasDisc) 14f else 0f) + (if (hasShip) 14f else 0f) + (if (hasDue) 28f else 0f) + (if (hasCashDetail) 28f else 0f)
         val footerReserve = 96f // QR + small barcode + signatures + thank-you
         val tableHeaderY = y + 58f
         val tableHeaderH = 22f
@@ -978,8 +1354,9 @@ object PdfPrintEngine {
             if (idx % 2 == 1) {
                 c.drawRect(RectF(m, y, m + contentW, y + rowH), fillPaint(LIGHT_BG))
             }
+            val desc = if (line.note.isNotBlank()) "${line.name} (${line.note})".take(44) else line.name.take(44)
             c.drawText("${idx + 1}", m + 8f, y + rowTextOffset, paint(NAVY, rowFont - 0.3f, bold = true, mono = true))
-            c.drawText(line.name.take(44), m + 28f, y + rowTextOffset, paint(NAVY, rowFont, bold = true))
+            c.drawText(desc, m + 28f, y + rowTextOffset, paint(NAVY, rowFont, bold = true))
             c.drawText(line.sku.take(12), m + 284f, y + rowTextOffset, paint(MUTED, (rowFont - 1f).coerceAtLeast(6.5f), mono = true))
             c.drawText("${line.qty}", m + 358f, y + rowTextOffset, paint(NAVY, rowFont - 0.2f, bold = true, mono = true))
             DirhamCanvasDrawer.drawAmount(c, line.price, m + 394f, y + rowTextOffset, paint(SLATE, (rowFont - 0.5f).coerceAtLeast(6.8f), mono = true), settings.currency)
@@ -1003,12 +1380,39 @@ object PdfPrintEngine {
             drawCurrencyLine(c, "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}", sale.discountAmount, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.6f, prefix = "-", valueColor = EMERALD)
             ty += 14f
         }
-        drawCurrencyLine(c, "Taxable Net (Excl. VAT)", taxableNet, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
-        ty += 14f
-        drawCurrencyLine(c, "VAT Included (5%)", sale.vatAmount, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
-        ty += 15f
+        if (sale.taxRemoved) {
+            drawCurrencyLine(c, "Tax (Removed)", 0.0, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
+            ty += 14f
+        } else {
+            drawCurrencyLine(c, "Taxable Net (Excl. VAT)", taxableNet, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
+            ty += 14f
+            drawCurrencyLine(c, "VAT Included (5%)", sale.vatAmount, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
+            ty += 14f
+        }
+        if (hasShip) {
+            drawCurrencyLine(c, "Shipping", sale.shippingAmount, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.4f)
+            ty += 14f
+        }
+        ty += 1f
         c.drawLine(totX + 10f, ty - 6f, totX + totW - 10f, ty - 6f, strokePaint(GOLD, 0.9f))
-        drawCurrencyLine(c, if (isClosed) sale.status.uppercase() else "TOTAL PAID", sale.totalAmount, totX + 10f, totX + totW - 10f, ty + 6f, true, settings.currency, size = 11f, valueColor = if (isClosed) CRIMSON else NAVY)
+        drawCurrencyLine(
+            c,
+            if (isClosed) sale.status.uppercase() else if (hasDue) "GRAND TOTAL" else "TOTAL PAID",
+            sale.totalAmount,
+            totX + 10f,
+            totX + totW - 10f,
+            ty + 6f,
+            true,
+            settings.currency,
+            size = 11f,
+            valueColor = if (isClosed) CRIMSON else NAVY
+        )
+        if (hasDue) {
+            ty += 19f
+            drawCurrencyLine(c, "Paid Amount", effPaidA4, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.2f, valueColor = EMERALD)
+            ty += 13f
+            drawCurrencyLine(c, "Balance Due", effDueA4, totX + 10f, totX + totW - 10f, ty, true, settings.currency, size = 8.5f, valueColor = CRIMSON)
+        }
         if (hasCashDetail) {
             ty += 19f
             drawCurrencyLine(c, "Cash Tendered", sale.cashTendered, totX + 10f, totX + totW - 10f, ty, false, settings.currency, size = 8.2f)
@@ -1020,8 +1424,15 @@ object PdfPrintEngine {
         if (isClosed && !sale.refundReason.isNullOrBlank()) {
             c.drawText("REASON: ${sale.refundReason.take(52)}", m, sumY + 14f, paint(CRIMSON, 8.5f, bold = true))
         }
-        c.drawText("UAE Tax Invoice · 5% VAT Inclusive · Exchange within 7 days", m, sumY + 26f, paint(MUTED, 7.6f))
+        c.drawText(
+            if (sale.taxRemoved) "Tax Removed · No cash refund · Exchange ${AtelierLogic.posExchangeDays(settings)} days"
+            else "UAE Tax Invoice · 5% VAT Incl. · No cash refund · Exchange ${AtelierLogic.posExchangeDays(settings)} days",
+            m, sumY + 26f, paint(MUTED, 7.2f)
+        )
         c.drawText("Payment Mode: ${sale.paymentMode}", m, sumY + 39f, paint(SLATE, 8.2f, bold = true))
+        if (sale.billNote.isNotBlank()) {
+            c.drawText("Note: ${sale.billNote.take(52)}", m, sumY + 52f, paint(GOLD_DARK, 7.8f, bold = true))
+        }
 
         val sigY = sumY + boxH - 12f
         c.drawLine(m, sigY, m + 126f, sigY, strokePaint(BORDER, 0.8f))
@@ -1029,8 +1440,19 @@ object PdfPrintEngine {
         c.drawLine(m + 142f, sigY, m + 268f, sigY, strokePaint(BORDER, 0.8f))
         c.drawText("Authorized Signatory", m + 142f, sigY + 10f, paint(MUTED, 7.2f, bold = true))
 
+        val posPolicyTop = (sumY + boxH + 14f).coerceAtMost(A4_HEIGHT - 178f)
+        val posPolicyH = drawPolicyBoxOnCanvas(
+            c = c,
+            left = m,
+            top = posPolicyTop,
+            width = contentW,
+            title = "EXCHANGE & RETURN POLICY · سياسة الاستبدال والاسترجاع (UAE)",
+            enLines = AtelierLogic.posPolicyLinesEn(settings),
+            arSummary = AtelierLogic.posPolicySummaryAr(settings)
+        )
+
         // Compact QR & Small Barcode tucked into bottom-right corner
-        val footY = (sumY + boxH + 14f).coerceAtMost(A4_HEIGHT - 74f)
+        val footY = (posPolicyTop + posPolicyH + 14f).coerceAtMost(A4_HEIGHT - 74f)
         c.drawLine(m, footY - 7f, A4_WIDTH - m, footY - 7f, strokePaint(BORDER, 0.7f))
 
         val barCode = sale.billNo.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "POS-501" }
@@ -1052,6 +1474,59 @@ object PdfPrintEngine {
         c.drawText("Scan QR", qrLeft + qrSize / 2f, footY + qrSize + 8f, paint(MUTED, 6.2f).apply { textAlign = Paint.Align.CENTER })
 
         c.drawText("Thank you for shopping at ${settings.name}", m, footY + 26f, paint(MUTED, 7.6f, bold = true))
+    }
+
+    private fun wrapCanvasText(text: String, p: Paint, maxWidth: Float): List<String> {
+        val words = text.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        val lines = mutableListOf<String>()
+        var current = StringBuilder(words[0])
+        for (i in 1 until words.size) {
+            val candidate = "${current} ${words[i]}"
+            if (p.measureText(candidate) <= maxWidth) {
+                current.append(' ').append(words[i])
+            } else {
+                lines.add(current.toString())
+                current = StringBuilder(words[i])
+            }
+        }
+        lines.add(current.toString())
+        return lines
+    }
+
+    private fun drawPolicyBoxOnCanvas(
+        c: Canvas,
+        left: Float,
+        top: Float,
+        width: Float,
+        title: String,
+        enLines: List<String>,
+        arSummary: String
+    ): Float {
+        val padX = 9f
+        val innerW = width - padX * 2f
+        val titleP = paint(NAVY, 6.9f, bold = true)
+        val bodyP = paint(SLATE, 6.1f)
+        val arP = paint(GOLD_DARK, 6.0f)
+        val wrappedEn = enLines.flatMap { wrapCanvasText("• $it", bodyP, innerW) }
+        val wrappedAr = wrapCanvasText(arSummary, arP, innerW)
+        val boxH = 15f + wrappedEn.size * 8.2f + 4f + wrappedAr.size * 8.6f + 7f
+        val rect = RectF(left, top, left + width, top + boxH)
+        c.drawRoundRect(rect, 6f, 6f, fillPaint(LIGHT_BG))
+        c.drawRoundRect(rect, 6f, 6f, strokePaint(BORDER, 0.8f))
+        var yy = top + 11f
+        c.drawText(title, left + padX, yy, titleP)
+        yy += 9.2f
+        wrappedEn.forEach { ln ->
+            c.drawText(ln, left + padX, yy, bodyP)
+            yy += 8.2f
+        }
+        yy += 3f
+        wrappedAr.forEach { ln ->
+            c.drawText(ln, left + padX, yy, arP)
+            yy += 8.6f
+        }
+        return boxH
     }
 
     /**
@@ -1085,11 +1560,10 @@ object PdfPrintEngine {
             c.drawBitmap(it, null, RectF(m + 22f, m + 22f, m + 72f, m + 72f), null)
         }
         val hx = if (logo != null) m + 90f else m + 20f
-        c.drawText(settings.name, hx, m + 36f, paint(Color.WHITE, 19f, bold = true))
-        val dAr = settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
-        c.drawText(dAr, hx, m + 54f, paint(GOLD, 11.5f, bold = true))
-        c.drawText("DELIVERY PRINT · PICKUP SLIP (A4)", hx, m + 71f, paint(Color.parseColor("#E2E8F0"), 10.5f, bold = true))
-        c.drawText("Tel: ${settings.phone}", hx, m + 86f, paint(Color.parseColor("#CBD5E1"), 9.5f))
+        c.drawText(settings.name, hx, m + 32f, paint(Color.WHITE, 18.5f, bold = true))
+        c.drawText(AtelierLogic.shopNameAr(settings), hx, m + 49f, paint(GOLD, 11f, bold = true))
+        c.drawText("DELIVERY PRINT · PICKUP SLIP (A4)", hx, m + 65f, paint(Color.parseColor("#E2E8F0"), 9.5f, bold = true))
+        c.drawText("Tel: ${settings.phone}  ·  هاتف: ${AtelierLogic.shopPhoneAr(settings)}", hx, m + 81f, paint(Color.parseColor("#CBD5E1"), 8.8f))
 
         val invRight = paint(GOLD, 22f, bold = true, mono = true).apply { textAlign = Paint.Align.RIGHT }
         c.drawText(order.invoiceNo, A4_WIDTH - m - 20f, m + 50f, invRight)
@@ -1240,8 +1714,9 @@ object PdfPrintEngine {
         c.drawText("Order QR", qrLeft + qrSize / 2f, footY + qrSize + 9f, paint(MUTED, 6.8f).apply { textAlign = Paint.Align.CENTER })
 
         // Footer info on left
-        c.drawText("Status: ${order.status} · Due: ${order.deliveryDate}", m + 16f, footY + 24f, paint(NAVY, 8.8f, bold = true))
-        c.drawText(settings.address.take(54), m + 16f, footY + 38f, paint(MUTED, 7.6f))
+        c.drawText("Status: ${order.status} · Due: ${order.deliveryDate}", m + 16f, footY + 20f, paint(NAVY, 8.6f, bold = true))
+        c.drawText(settings.address.take(58), m + 16f, footY + 32f, paint(MUTED, 7.2f))
+        c.drawText(AtelierLogic.shopAddressAr(settings).take(62), m + 16f, footY + 44f, paint(SLATE, 7.2f))
     }
 
     /**

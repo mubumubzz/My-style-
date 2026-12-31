@@ -188,14 +188,25 @@ fun SlipPreviewDialog(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(settings.name, style = MaterialTheme.typography.titleMedium, color = NavyObsidian, fontWeight = FontWeight.Bold)
-                            if (settings.nameAr.isNotEmpty()) {
-                                Text(settings.nameAr, style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569))
+                            Text(AtelierLogic.shopNameAr(settings), style = MaterialTheme.typography.labelSmall, color = GoldDark, fontWeight = FontWeight.SemiBold)
+                            if (settings.address.isNotBlank()) {
+                                Text(settings.address, style = MaterialTheme.typography.labelSmall, color = Color(0xFF64748B), maxLines = 2)
                             }
+                            Text(AtelierLogic.shopAddressAr(settings), style = MaterialTheme.typography.labelSmall, color = Color(0xFF475569), maxLines = 2)
                             Text(
                                 "TRN: ${settings.trn} · Tel: ${settings.phone}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF64748B)
                             )
+                            val phAr = AtelierLogic.shopPhoneAr(settings)
+                            if (phAr.isNotBlank()) {
+                                Text(
+                                    "هاتف: $phAr · الرقم الضريبي: ${AtelierLogic.toArabicDigits(settings.trn)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = NavyObsidian,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
 
@@ -268,6 +279,36 @@ fun SlipPreviewDialog(
                                 code = primaryBarcode,
                                 height = 30.dp,
                                 modifier = Modifier.width(126.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFF8FAFC))
+                                .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(
+                                "TAILORING & KANDOORA POLICY · سياسة التفصيل والكندورة (UAE)",
+                                fontSize = 8.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NavyObsidian
+                            )
+                            AtelierLogic.tailoringPolicyLinesEn(settings).forEach { line ->
+                                Text(
+                                    "• $line",
+                                    fontSize = 7.5.sp,
+                                    lineHeight = 10.sp,
+                                    color = Color(0xFF334155)
+                                )
+                            }
+                            Text(
+                                AtelierLogic.tailoringPolicySummaryAr(settings),
+                                fontSize = 7.3.sp,
+                                lineHeight = 10.5.sp,
+                                color = GoldDark
                             )
                         }
                     }

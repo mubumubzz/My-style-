@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -65,14 +67,22 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.AtelierConstants
 import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
 import com.example.data.DeliveryScheduler
 import com.example.data.ShopSettings
 import com.example.data.StaffMember
 import com.example.data.TailorMaster
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import com.example.data.ProductItem
+import com.example.ui.components.AddFabricDialog
+import com.example.ui.components.AtelierAiCard
 import com.example.ui.components.AtelierCard
 import com.example.ui.components.AtelierDropdown
+import com.example.ui.components.DirhamAmountText
 import com.example.ui.components.GoldPrimaryButton
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SelectChip
@@ -106,6 +116,9 @@ fun SettingsScreen(
     onAddTailor: (TailorMaster) -> Unit,
     onToggleTailor: (String) -> Unit,
     onDeleteTailor: (String) -> Unit,
+    onAddFabric: (String) -> Unit = {},
+    onDeleteFabric: (String) -> Unit = {},
+    onAddProduct: (ProductItem) -> Unit = {},
     onExportJson: () -> String,
     onResetDemo: () -> Unit,
     onShowToast: (String) -> Unit
@@ -147,10 +160,46 @@ fun SettingsScreen(
     var shopTrn by remember(db.settings.trn) { mutableStateOf(db.settings.trn) }
     var shopPhone by remember(db.settings.phone) { mutableStateOf(db.settings.phone) }
     var shopAddress by remember(db.settings.address) { mutableStateOf(db.settings.address) }
+    var shopAddressAr by remember(db.settings.addressAr) { mutableStateOf(AtelierLogic.shopAddressAr(db.settings)) }
     var orderBillPrefix by remember(db.settings.branchId, db.settings.orderBillPrefix) { mutableStateOf(db.settings.orderBillPrefix) }
     var nextOrderNumStr by remember(db.settings.branchId, db.settings.nextOrderNumber) { mutableStateOf(db.settings.nextOrderNumber.coerceAtLeast(1).toString()) }
     var posBillPrefix by remember(db.settings.branchId, db.settings.posBillPrefix) { mutableStateOf(db.settings.posBillPrefix) }
     var nextPosNumStr by remember(db.settings.branchId, db.settings.nextRetailBillNumber) { mutableStateOf(db.settings.nextRetailBillNumber.coerceAtLeast(1).toString()) }
+    var costCipherInput by remember(db.settings.branchId, db.settings.costCipherKey) {
+        mutableStateOf(AtelierLogic.normalizeCostCipherKey(db.settings.costCipherKey))
+    }
+    var posExDaysStr by remember(db.settings.branchId, db.settings.posExchangeDays) {
+        mutableStateOf(AtelierLogic.posExchangeDays(db.settings).toString())
+    }
+    var tailorAltDaysStr by remember(db.settings.branchId, db.settings.tailorAlterationDays) {
+        mutableStateOf(AtelierLogic.tailorAlterationDays(db.settings).toString())
+    }
+    var holdDaysStr by remember(db.settings.branchId, db.settings.uncollectedHoldDays) {
+        mutableStateOf(AtelierLogic.uncollectedHoldDays(db.settings).toString())
+    }
+    var loyaltyEarnStr by remember(db.settings.branchId, db.settings.loyaltyEarnPer100Aed) {
+        mutableStateOf(
+            AtelierLogic.loyaltyEarnPer100(db.settings).let {
+                if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
+            }
+        )
+    }
+    var loyaltyRedeemValStr by remember(db.settings.branchId, db.settings.loyaltyRedeemValuePerPoint) {
+        mutableStateOf(
+            AtelierLogic.loyaltyRedeemValue(db.settings).let {
+                if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()
+            }
+        )
+    }
+    var loyaltyMinStr by remember(db.settings.branchId, db.settings.loyaltyMinRedeemPoints) {
+        mutableStateOf(AtelierLogic.loyaltyMinRedeem(db.settings).toString())
+    }
+    var walletPassUrlStr by remember(db.settings.branchId, db.settings.walletPassBaseUrl) {
+        mutableStateOf(db.settings.walletPassBaseUrl)
+    }
+    var androidApkUrlStr by remember(db.settings.branchId, db.settings.androidApkUrl) {
+        mutableStateOf(db.settings.androidApkUrl)
+    }
 
     var showAddTailor by remember { mutableStateOf(false) }
     var newTailorName by remember { mutableStateOf("") }
@@ -298,6 +347,10 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+
+        item {
+            AtelierAiCard(db = db)
         }
 
         item {
@@ -552,13 +605,22 @@ fun SettingsScreen(
                     OutlinedTextField(value = shopPhone, onValueChange = { shopPhone = it }, label = { Text("Phone") }, singleLine = true, modifier = Modifier.weight(1f))
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(value = shopAddress, onValueChange = { shopAddress = it }, label = { Text("Address") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = shopAddress, onValueChange = { shopAddress = it }, label = { Text("Address (English)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                Spacer(modifier = Modifier.height(6.dp))
+                OutlinedTextField(value = shopAddressAr, onValueChange = { shopAddressAr = it }, label = { Text("Address (Arabic) · العنوان بالعربية") }, minLines = 2, modifier = Modifier.fillMaxWidth())
                 Spacer(modifier = Modifier.height(8.dp))
                 GoldPrimaryButton(
                     text = "Save Profile",
                     onClick = {
                         onUpdateSettings {
-                            it.copy(name = shopName, nameAr = shopNameAr.ifBlank { "ماي ستايل للملابس الرجالية" }, trn = shopTrn, phone = shopPhone, address = shopAddress)
+                            it.copy(
+                                name = shopName,
+                                nameAr = shopNameAr.ifBlank { AtelierLogic.DEFAULT_NAME_AR },
+                                trn = shopTrn,
+                                phone = shopPhone,
+                                address = shopAddress,
+                                addressAr = shopAddressAr.ifBlank { AtelierLogic.DEFAULT_ADDRESS_AR }
+                            )
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -684,6 +746,341 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.fillMaxWidth().testTag("save_bill_numbers_button")
                 )
+            }
+        }
+
+        item {
+            val cleanedCipher = costCipherInput.trim().uppercase().filter { it in 'A'..'Z' }
+            val cipherValid = AtelierLogic.isValidCostCipherKey(cleanedCipher)
+            val displayKey = if (cipherValid) cleanedCipher else AtelierLogic.normalizeCostCipherKey(db.settings.costCipherKey)
+            val digitsOrder = listOf('1', '2', '3', '4', '5', '6', '7', '8', '9', '0')
+            AtelierCard {
+                Text("Barcode Cost Code Cipher", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Set 10 unique English letters to encode product cost prices (1–9, 0) secretly on price tags.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = costCipherInput,
+                    onValueChange = { raw ->
+                        costCipherInput = raw.uppercase().filter { it in 'A'..'Z' }.take(10)
+                    },
+                    label = { Text("10-Letter Cipher Key (1–9, 0)") },
+                    placeholder = { Text("BLACKHORSE") },
+                    singleLine = true,
+                    isError = cleanedCipher.isNotEmpty() && !cipherValid,
+                    supportingText = {
+                        Text(
+                            if (cipherValid) "Valid 10 unique letters"
+                            else "${cleanedCipher.length}/10 letters · ${cleanedCipher.toSet().size} unique required (A–Z only)"
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("settings_cost_cipher_input")
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    digitsOrder.forEachIndexed { idx, digit ->
+                        val ch = displayKey.getOrNull(idx) ?: '?'
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                        ) {
+                            Text(
+                                text = "$digit=$ch",
+                                fontFamily = JetBrainsMonoFamily,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = Color(0xFFFAF8F3),
+                    border = BorderStroke(1.dp, Color(0xFFD9D1C0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val ex1 = AtelierLogic.encodeCostCipher(125.0, displayKey)
+                    val ex2 = AtelierLogic.encodeCostCipher(100.0, displayKey)
+                    val ex3 = AtelierLogic.encodeCostCipher(45.5, displayKey)
+                    Text(
+                        "Sample:  125 → $ex1   ·   100 → $ex2   ·   45.50 → $ex3",
+                        fontFamily = JetBrainsMonoFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = NavyObsidian,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Show Cost Code on Barcode Labels by default",
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = db.settings.showCostCodeOnLabels,
+                        onCheckedChange = { checked -> onUpdateSettings { it.copy(showCostCodeOnLabels = checked) } },
+                        modifier = Modifier.testTag("settings_show_cost_code_default_switch")
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                GoldPrimaryButton(
+                    text = "Save Cost Cipher",
+                    onClick = {
+                        if (!cipherValid) {
+                            onShowToast("Enter exactly 10 unique A–Z letters for the cipher key.")
+                        } else {
+                            onUpdateSettings { it.copy(costCipherKey = cleanedCipher) }
+                            onShowToast("Cost cipher saved: $cleanedCipher")
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("save_cost_cipher_button")
+                )
+            }
+        }
+
+        item {
+            AtelierCard {
+                Text("Exchange & Return Policy (UAE)", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Printed on POS receipts (A4 & Thermal 80mm) and Bespoke Kandoora invoices in English & Arabic. No cash refund · UAE Federal Law No. 15 of 2020 applies to defective items.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = posExDaysStr,
+                        onValueChange = { posExDaysStr = it.filter { ch -> ch.isDigit() }.take(2) },
+                        label = { Text("POS Exch (Days)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("settings_pos_exchange_days_input")
+                    )
+                    OutlinedTextField(
+                        value = tailorAltDaysStr,
+                        onValueChange = { tailorAltDaysStr = it.filter { ch -> ch.isDigit() }.take(2) },
+                        label = { Text("Alteration (Days)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("settings_tailor_alt_days_input")
+                    )
+                    OutlinedTextField(
+                        value = holdDaysStr,
+                        onValueChange = { holdDaysStr = it.filter { ch -> ch.isDigit() }.take(3) },
+                        label = { Text("Hold (Days)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.weight(1f).testTag("settings_uncollected_hold_days_input")
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                GoldPrimaryButton(
+                    text = "Save Bill Policies",
+                    onClick = {
+                        val exD = (posExDaysStr.toIntOrNull() ?: 14).coerceIn(1, 90)
+                        val altD = (tailorAltDaysStr.toIntOrNull() ?: 7).coerceIn(1, 60)
+                        val hD = (holdDaysStr.toIntOrNull() ?: 60).coerceIn(7, 180)
+                        onUpdateSettings {
+                            it.copy(
+                                posExchangeDays = exD,
+                                tailorAlterationDays = altD,
+                                uncollectedHoldDays = hD
+                            )
+                        }
+                        onShowToast("Policy saved! POS: ${exD}d · Alteration: ${altD}d · Hold: ${hD}d")
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("save_bill_policy_button")
+                )
+            }
+        }
+
+        item {
+            AtelierCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text("Loyalty Program (Optional)", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (db.settings.loyaltyEnabled) "ON — Points active across Clients, Bespoke, POS & WhatsApp."
+                            else "OFF — Hidden everywhere. Turn ON only if you want customer points.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (db.settings.loyaltyEnabled) EmeraldSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = db.settings.loyaltyEnabled,
+                        onCheckedChange = { checked ->
+                            onUpdateSettings { it.copy(loyaltyEnabled = checked) }
+                            onShowToast(if (checked) "Loyalty Program turned ON" else "Loyalty Program turned OFF")
+                        },
+                        modifier = Modifier.testTag("settings_loyalty_enabled_switch")
+                    )
+                }
+                if (db.settings.loyaltyEnabled) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(
+                            value = loyaltyEarnStr,
+                            onValueChange = { loyaltyEarnStr = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) },
+                            label = { Text("Pts / 100") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("settings_loyalty_earn_input")
+                        )
+                        OutlinedTextField(
+                            value = loyaltyRedeemValStr,
+                            onValueChange = { loyaltyRedeemValStr = it.filter { ch -> ch.isDigit() || ch == '.' }.take(5) },
+                            label = { Text("${db.settings.currency} / Pt") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("settings_loyalty_value_input")
+                        )
+                        OutlinedTextField(
+                            value = loyaltyMinStr,
+                            onValueChange = { loyaltyMinStr = it.filter { ch -> ch.isDigit() }.take(4) },
+                            label = { Text("Min Pts") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.weight(1f).testTag("settings_loyalty_min_input")
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    val previewEarn = (loyaltyEarnStr.toDoubleOrNull() ?: AtelierLogic.loyaltyEarnPer100(db.settings)).coerceAtLeast(0.0)
+                    val previewVal = (loyaltyRedeemValStr.toDoubleOrNull() ?: AtelierLogic.loyaltyRedeemValue(db.settings)).coerceAtLeast(0.01)
+                    val previewMin = (loyaltyMinStr.toIntOrNull() ?: AtelierLogic.loyaltyMinRedeem(db.settings)).coerceIn(1, 10000)
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFAF8F3),
+                        border = BorderStroke(1.dp, Color(0xFFD9D1C0)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "Rule: Spend 100 ${db.settings.currency} → Earn ${if (previewEarn % 1.0 == 0.0) previewEarn.toInt() else previewEarn} pts · 1 pt = ${AtelierLogic.formatMoney(previewVal, db.settings.currency)} · Min redeem: $previewMin pts",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavyObsidian,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = walletPassUrlStr,
+                        onValueChange = { walletPassUrlStr = it },
+                        label = { Text("Apple / Google Wallet Server URL (Optional)") },
+                        placeholder = { Text("https://your-pass-server.com/wallet") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("settings_loyalty_wallet_url_input")
+                    )
+                    Text(
+                        "Native Apple Wallet (.pkpass) & Google Wallet require a signed pass server URL. Leave blank to share the digital PNG Loyalty Card & QR on WhatsApp.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    GoldPrimaryButton(
+                        text = "Save Loyalty Rules",
+                        onClick = {
+                            val earn = (loyaltyEarnStr.toDoubleOrNull() ?: 5.0).coerceIn(0.0, 100.0)
+                            val valPer = (loyaltyRedeemValStr.toDoubleOrNull() ?: 1.0).coerceIn(0.01, 50.0)
+                            val minPts = (loyaltyMinStr.toIntOrNull() ?: 10).coerceIn(1, 10000)
+                            val wUrl = walletPassUrlStr.trim()
+                            onUpdateSettings {
+                                it.copy(
+                                    loyaltyEarnPer100Aed = earn,
+                                    loyaltyRedeemValuePerPoint = valPer,
+                                    loyaltyMinRedeemPoints = minPts,
+                                    walletPassBaseUrl = wUrl
+                                )
+                            }
+                            onShowToast("Loyalty rules saved: ${if (earn % 1.0 == 0.0) earn.toInt() else earn} pts/100 · ${AtelierLogic.formatMoney(valPer, db.settings.currency)}/pt · min $minPts pts")
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("save_loyalty_rules_button")
+                    )
+                }
+            }
+        }
+
+        item {
+            AtelierCard {
+                Text("Android App Download (APK)", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Paste your latest GitHub Releases APK link (e.g. .../releases/latest/download/app.apk) so staff and customers on the website can download the latest Android app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = androidApkUrlStr,
+                    onValueChange = { androidApkUrlStr = it },
+                    label = { Text("APK / GitHub Releases URL") },
+                    placeholder = { Text("https://github.com/user/repo/releases/latest/download/app.apk") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("settings_android_apk_url_input")
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                GoldPrimaryButton(
+                    text = "Save APK Link",
+                    onClick = {
+                        val cleaned = androidApkUrlStr.trim()
+                        onUpdateSettings { it.copy(androidApkUrl = cleaned) }
+                        onShowToast(if (cleaned.isNotBlank()) "Android APK download link saved!" else "APK link cleared.")
+                    },
+                    modifier = Modifier.fillMaxWidth().testTag("save_android_apk_url_button")
+                )
+                val savedApk = db.settings.androidApkUrl.trim()
+                if (savedApk.startsWith("https://", true) || savedApk.startsWith("http://", true)) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(savedApk)))
+                                }.onFailure { onShowToast("Could not open APK link.") }
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_download_apk_button")
+                        ) {
+                            Text("Download APK", fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                val msg = "${db.settings.name} Android App (Latest APK):\n$savedApk"
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, msg)
+                                    })
+                                }.onFailure { onShowToast("Could not share APK link.") }
+                            },
+                            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_share_apk_button")
+                        ) {
+                            Text("Share Link", fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                    }
+                }
             }
         }
 
@@ -921,6 +1318,17 @@ fun SettingsScreen(
                     )
                 }
             }
+        }
+
+        item {
+            FabricRatesSettingsCard(
+                db = db,
+                onUpdateSettings = onUpdateSettings,
+                onAddFabric = onAddFabric,
+                onDeleteFabric = onDeleteFabric,
+                onAddProduct = onAddProduct,
+                onShowToast = onShowToast
+            )
         }
 
         item {
@@ -1264,3 +1672,337 @@ fun SettingsScreen(
         )
     }
 }
+
+@Composable
+private fun FabricRatesSettingsCard(
+    db: AtelierDatabase,
+    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit,
+    onAddFabric: (String) -> Unit,
+    onDeleteFabric: (String) -> Unit,
+    onAddProduct: (ProductItem) -> Unit,
+    onShowToast: (String) -> Unit
+) {
+    var showAddFabricModal by remember { mutableStateOf(false) }
+    var fabricPendingDelete by remember { mutableStateOf<String?>(null) }
+    val deletedSet = remember(db.settings.deletedFabricOptions) {
+        db.settings.deletedFabricOptions.map { it.trim().lowercase() }.toSet()
+    }
+    val allFabrics = remember(db.fabricOptions, deletedSet) {
+        (db.fabricOptions + AtelierConstants.DEFAULT_FABRICS)
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it.lowercase() !in deletedSet }
+            .distinctBy { it.lowercase() }
+    }
+    var rateInputs by remember(db.settings.branchId, db.settings.fabricPrices, allFabrics) {
+        mutableStateOf(
+            allFabrics.associateWith { fab ->
+                val v = db.settings.fabricPrices[fab]
+                    ?: AtelierConstants.DEFAULT_FABRIC_PRICES[fab]
+                    ?: 0.0
+                if (v > 0.0) {
+                    if (v % 1.0 == 0.0) v.toInt().toString() else v.toString()
+                } else ""
+            }
+        )
+    }
+    var meterInputs by remember(db.settings.branchId, db.settings.fabricMetersMap, allFabrics) {
+        mutableStateOf(
+            allFabrics.associateWith { fab ->
+                val v = db.settings.fabricMetersMap[fab] ?: 0.0
+                if (v > 0.0) {
+                    val r = AtelierLogic.roundMeters(v)
+                    if (r % 1.0 == 0.0) r.toInt().toString() else r.toString()
+                } else ""
+            }
+        )
+    }
+    var newFabricName by remember { mutableStateOf("") }
+    var newFabricRate by remember { mutableStateOf("") }
+    var newFabricMeters by remember { mutableStateOf("") }
+
+    AtelierCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Fabric Rates & Cloth Measurements",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "Auto-fills order rate & meters/piece when each fabric is selected (Riyala default: 800).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = { showAddFabricModal = true },
+            colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .testTag("settings_add_fabric_roll_button")
+        ) {
+            Icon(Icons.Default.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("+ Add Fabric (Colors, Meters & Photos)", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+
+        allFabrics.forEach { fabric ->
+            val currentRate = rateInputs[fabric]?.toDoubleOrNull()
+                ?: db.settings.fabricPrices[fabric]
+                ?: AtelierConstants.DEFAULT_FABRIC_PRICES[fabric]
+                ?: 0.0
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            fabric,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (currentRate > 0.0) {
+                            DirhamAmountText(
+                                amount = currentRate,
+                                decimals = 0,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = BurnishedGold
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (allFabrics.size <= 1) {
+                                    onShowToast("Keep at least 1 fabric option.")
+                                } else {
+                                    fabricPendingDelete = fabric
+                                }
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("fabric_delete_btn_${fabric.take(8).lowercase().replace(' ', '_')}")
+                        ) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = "Delete $fabric",
+                                tint = CrimsonError,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = rateInputs[fabric] ?: "",
+                            onValueChange = { v ->
+                                rateInputs = rateInputs.toMutableMap().apply { put(fabric, v) }
+                            },
+                            label = { Text("Rate / Pc", fontSize = 11.sp) },
+                            placeholder = { Text("e.g. 800", fontSize = 11.sp) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1.1f)
+                                .testTag("fabric_rate_input_${fabric.take(8).lowercase().replace(' ', '_')}")
+                        )
+                        OutlinedTextField(
+                            value = meterInputs[fabric] ?: "",
+                            onValueChange = { v ->
+                                meterInputs = meterInputs.toMutableMap().apply { put(fabric, v) }
+                            },
+                            label = { Text("m / pc (opt)", fontSize = 11.sp) },
+                            placeholder = { Text("Auto", fontSize = 11.sp) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                            singleLine = true,
+                            modifier = Modifier.weight(0.9f)
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+        GoldPrimaryButton(
+            text = "Save Fabric Rates & Measurements",
+            onClick = {
+                val updatedPrices = db.settings.fabricPrices.toMutableMap()
+                val updatedMeters = db.settings.fabricMetersMap.toMutableMap()
+                allFabrics.forEach { fab ->
+                    val r = rateInputs[fab]?.trim()?.toDoubleOrNull()
+                    if (r != null && r > 0.0) {
+                        updatedPrices[fab] = r
+                    } else if (rateInputs[fab]?.trim().isNullOrEmpty()) {
+                        updatedPrices.remove(fab)
+                    }
+                    val m = meterInputs[fab]?.trim()?.toDoubleOrNull()
+                    if (m != null && m > 0.0) {
+                        updatedMeters[fab] = AtelierLogic.roundMeters(m)
+                    } else {
+                        updatedMeters.remove(fab)
+                    }
+                }
+                onUpdateSettings {
+                    it.copy(
+                        fabricPrices = updatedPrices,
+                        fabricMetersMap = updatedMeters
+                    )
+                }
+                onShowToast("Fabric rates & cloth measurements saved!")
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("save_fabric_rates_button")
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Text(
+            "Add New Fabric Type",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        OutlinedTextField(
+            value = newFabricName,
+            onValueChange = { newFabricName = it },
+            label = { Text("Fabric Name") },
+            placeholder = { Text("e.g. Royal Silk") },
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("new_fabric_name_input")
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = newFabricRate,
+                onValueChange = { newFabricRate = it },
+                label = { Text("Rate") },
+                placeholder = { Text("800") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("new_fabric_rate_input")
+            )
+            OutlinedTextField(
+                value = newFabricMeters,
+                onValueChange = { newFabricMeters = it },
+                label = { Text("m / pc") },
+                placeholder = { Text("3.5") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                singleLine = true,
+                modifier = Modifier
+                    .weight(0.8f)
+                    .testTag("new_fabric_meters_input")
+            )
+            OutlinedButton(
+                onClick = {
+                    val clean = newFabricName.trim()
+                    if (clean.isEmpty()) {
+                        onShowToast("Enter a fabric name first.")
+                        return@OutlinedButton
+                    }
+                    onAddFabric(clean)
+                    val rateVal = newFabricRate.trim().toDoubleOrNull()
+                    val meterVal = newFabricMeters.trim().toDoubleOrNull()
+                    if ((rateVal != null && rateVal > 0.0) || (meterVal != null && meterVal > 0.0)) {
+                        onUpdateSettings { s ->
+                            s.copy(
+                                fabricPrices = if (rateVal != null && rateVal > 0.0) {
+                                    s.fabricPrices + (clean to rateVal)
+                                } else s.fabricPrices,
+                                fabricMetersMap = if (meterVal != null && meterVal > 0.0) {
+                                    s.fabricMetersMap + (clean to AtelierLogic.roundMeters(meterVal))
+                                } else s.fabricMetersMap
+                            )
+                        }
+                    }
+                    newFabricName = ""
+                    newFabricRate = ""
+                    newFabricMeters = ""
+                    onShowToast("Added fabric: $clean")
+                },
+                modifier = Modifier.testTag("add_fabric_rate_button")
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Add fabric", modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Add")
+            }
+        }
+    }
+
+    if (showAddFabricModal) {
+        AddFabricDialog(
+            initial = null,
+            categories = db.categories,
+            fabricOptions = db.fabricOptions,
+            settings = db.settings,
+            onSave = { product, regName, defRate, defPerPc ->
+                onAddProduct(product)
+                if (regName.isNotBlank()) onAddFabric(regName)
+                if (defRate != null || defPerPc != null) {
+                    onUpdateSettings { s ->
+                        s.copy(
+                            fabricPrices = if (defRate != null && defRate > 0.0) s.fabricPrices + (regName to defRate) else s.fabricPrices,
+                            fabricMetersMap = if (defPerPc != null && defPerPc > 0.0) s.fabricMetersMap + (regName to defPerPc) else s.fabricMetersMap
+                        )
+                    }
+                }
+                onShowToast("Added fabric ${product.name} (${product.variants.size} color(s), ${AtelierLogic.formatMeters(product.stockMeters)})")
+            },
+            onDismiss = { showAddFabricModal = false }
+        )
+    }
+
+    fabricPendingDelete?.let { fabName ->
+        AlertDialog(
+            onDismissRequest = { fabricPendingDelete = null },
+            title = { Text("Delete Fabric?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text("Remove \"$fabName\" from your fabric list and rates? Existing orders keep their saved fabric name.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteFabric(fabName)
+                        fabricPendingDelete = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_fabric_button")
+                ) {
+                    Text("Delete", color = CrimsonError, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { fabricPendingDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+}
+

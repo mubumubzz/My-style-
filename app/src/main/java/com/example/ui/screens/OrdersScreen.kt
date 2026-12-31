@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Print
@@ -75,6 +76,7 @@ import com.example.data.ShopSettings
 import com.example.ui.components.AtelierCard
 import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.GoldPrimaryButton
+import com.example.ui.components.OrderMeasurementEditDialog
 import com.example.ui.components.SelectChip
 import com.example.ui.components.dialPhone
 import com.example.ui.components.openWhatsApp
@@ -105,7 +107,8 @@ fun OrdersScreen(
     onReorderOrder: (BespokeOrder) -> Unit = {},
     onTogglePieceCompleted: (String, String, Int) -> Unit = { _, _, _ -> },
     onMarkReminderSent: (String) -> Unit = {},
-    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit = {}
+    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit = {},
+    onUpdateOrder: (BespokeOrder) -> Unit = {}
 ) {
     val context = LocalContext.current
     var search by remember { mutableStateOf("") }
@@ -121,6 +124,7 @@ fun OrdersScreen(
     var refundAmountStr by remember { mutableStateOf("") }
     var cancelTarget by remember { mutableStateOf<BespokeOrder?>(null) }
     var cancelReason by remember { mutableStateOf("") }
+    var editTarget by remember { mutableStateOf<BespokeOrder?>(null) }
 
     fun daysAgo(iso: String): Long = try {
         ChronoUnit.DAYS.between(Instant.parse(iso), Instant.now()).coerceAtLeast(0)
@@ -788,7 +792,12 @@ fun OrdersScreen(
                         tint = EmeraldSuccess,
                         borderColor = EmeraldSuccess.copy(alpha = 0.5f),
                         onClick = {
-                            val msg = "Assalamu Alaikum ${order.customerName}, your order ${order.invoiceNo} at ${db.settings.name} is: ${order.status}. Balance: ${AtelierLogic.formatMoney(bal, db.settings.currency)}."
+                            val msg = AtelierLogic.buildOrderStatusWhatsAppMessage(
+                                order = order,
+                                shopName = db.settings.name,
+                                shopNameAr = AtelierLogic.shopNameAr(db.settings),
+                                currency = db.settings.currency
+                            )
                             onLogCall(order.customerName, order.customerPhone, order.invoiceNo, "WhatsApp", "Sent order status update")
                             openWhatsApp(context, AtelierLogic.toUaeWhatsappUrl(order.customerPhone, msg))
                         }
@@ -801,7 +810,12 @@ fun OrdersScreen(
                             tint = AmberHighlight,
                             borderColor = AmberHighlight.copy(alpha = 0.6f),
                             onClick = {
-                                val msg = AtelierLogic.buildPickupReminderMessage(order, db.settings.name, db.settings.currency)
+                                val msg = AtelierLogic.buildPickupReminderMessage(
+                                    order = order,
+                                    shopName = db.settings.name,
+                                    currency = db.settings.currency,
+                                    shopNameAr = AtelierLogic.shopNameAr(db.settings)
+                                )
                                 onMarkReminderSent(order.id)
                                 openWhatsApp(context, AtelierLogic.toUaeWhatsappUrl(order.customerPhone, msg))
                             }
@@ -826,6 +840,15 @@ fun OrdersScreen(
                             )
                         }
                     )
+                    if (order.status != OrderStatuses.CANCELLED && order.status != OrderStatuses.REFUNDED) {
+                        OrderPillButton(
+                            icon = Icons.Default.Edit,
+                            label = "Edit Meas.",
+                            tint = GoldDark,
+                            borderColor = BurnishedGold.copy(alpha = 0.65f),
+                            onClick = { editTarget = order }
+                        )
+                    }
                     OrderPillButton(
                         icon = Icons.Default.Refresh,
                         label = "Reorder",
@@ -1032,6 +1055,15 @@ fun OrdersScreen(
                 ) { Text("Confirm Cancel", color = CrimsonError, fontWeight = FontWeight.Bold) }
             },
             dismissButton = { TextButton(onClick = { cancelTarget = null }) { Text("Keep Order") } }
+        )
+    }
+
+    editTarget?.let { order ->
+        OrderMeasurementEditDialog(
+            order = order,
+            db = db,
+            onSave = { updated -> onUpdateOrder(updated) },
+            onDismiss = { editTarget = null }
         )
     }
 }

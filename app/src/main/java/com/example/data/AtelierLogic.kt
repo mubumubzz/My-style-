@@ -109,6 +109,27 @@ object AtelierLogic {
         return String.format(Locale.US, "%s %,.0f", currency, safe)
     }
 
+    const val DEFAULT_NAME_AR = "ماي ستايل للملابس الرجالية"
+    const val DEFAULT_ADDRESS_AR = "قرية الفلاح الجديدة 2، بلوك ب، بالقرب من ستاربكس، محل رقم V2 G7، أبوظبي - الإمارات العربية المتحدة"
+
+    fun toArabicDigits(value: String): String {
+        val map = charArrayOf('٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩')
+        val sb = StringBuilder(value.length)
+        for (ch in value) {
+            if (ch in '0'..'9') sb.append(map[ch - '0']) else sb.append(ch)
+        }
+        return sb.toString()
+    }
+
+    fun shopNameAr(settings: ShopSettings): String =
+        settings.nameAr.ifBlank { DEFAULT_NAME_AR }
+
+    fun shopAddressAr(settings: ShopSettings): String =
+        settings.addressAr.ifBlank { DEFAULT_ADDRESS_AR }
+
+    fun shopPhoneAr(settings: ShopSettings): String =
+        if (settings.phone.isBlank()) "" else toArabicDigits(settings.phone.trim())
+
     fun extractIncludedVat(grossInclusive: Double, vatRate: Double = 0.05): Double {
         if (grossInclusive <= 0.0) return 0.0
         return round((grossInclusive * vatRate / (1.0 + vatRate)) * 100.0) / 100.0
@@ -400,15 +421,94 @@ object AtelierLogic {
         return if (isUnder48Length(lengthStr)) u48 else std
     }
 
+    /**
+     * Resolves the cloth measurement (meters per piece) for a specific fabric/variant.
+     * Priority: variant.perPieceMeters > product.perPieceMeters > settings.fabricMetersMap > length-based default.
+     */
+    fun resolveFabricPerPieceMeters(
+        fabricName: String,
+        lengthStr: String,
+        products: List<ProductItem>,
+        settings: ShopSettings,
+        variant: FabricVariant? = null,
+        product: ProductItem? = null
+    ): Double {
+        if (variant != null && variant.perPieceMeters > 0.0) return roundMeters(variant.perPieceMeters)
+        val matched = product ?: findMatchingFabricProduct(products, fabricName)
+        if (matched != null && matched.perPieceMeters > 0.0) return roundMeters(matched.perPieceMeters)
+        val needle = fabricName.trim().lowercase(Locale.US)
+        if (needle.isNotEmpty()) {
+            settings.fabricMetersMap.entries.firstOrNull {
+                val k = it.key.trim().lowercase(Locale.US)
+                k == needle || needle.contains(k) || k.contains(needle)
+            }?.value?.takeIf { it > 0.0 }?.let { return roundMeters(it) }
+        }
+        return requiredMetersPerPiece(lengthStr, settings)
+    }
+
+    /**
+     * Resolves the Kandoora bespoke stitching-inclusive rate for a given fabric/variant.
+     * Priority: variant.orderRate > product.bespokeRate > settings.fabricPrices > DEFAULT_FABRIC_PRICES.
+     */
+    fun resolveFabricRate(
+        fabricName: String,
+        products: List<ProductItem>,
+        settings: ShopSettings,
+        variant: FabricVariant? = null,
+        product: ProductItem? = null
+    ): Double? {
+        if (variant != null && variant.orderRate > 0.0) return variant.orderRate
+        val matched = product ?: findMatchingFabricProduct(products, fabricName)
+        if (matched != null && matched.bespokeRate > 0.0) return matched.bespokeRate
+        val needle = fabricName.trim().lowercase(Locale.US)
+        if (needle.isNotEmpty()) {
+            settings.fabricPrices.entries.firstOrNull {
+                it.key.trim().lowercase(Locale.US) == needle
+            }?.value?.takeIf { it > 0.0 }?.let { return it }
+            settings.fabricPrices.entries.firstOrNull {
+                val k = it.key.trim().lowercase(Locale.US)
+                k.isNotEmpty() && (needle.contains(k) || k.contains(needle))
+            }?.value?.takeIf { it > 0.0 }?.let { return it }
+            AtelierConstants.DEFAULT_FABRIC_PRICES.entries.firstOrNull {
+                it.key.trim().lowercase(Locale.US) == needle
+            }?.value?.takeIf { it > 0.0 }?.let { return it }
+            AtelierConstants.DEFAULT_FABRIC_PRICES.entries.firstOrNull {
+                val k = it.key.trim().lowercase(Locale.US)
+                k.isNotEmpty() && (needle.contains(k) || k.contains(needle))
+            }?.value?.takeIf { it > 0.0 }?.let { return it }
+        }
+        return null
+    }
+
     fun isCustomerProvidedFabric(spec: BespokeKandooraItem): Boolean {
         val src = spec.fabricSource.lowercase(java.util.Locale.US)
         val fab = spec.fabric.lowercase(java.util.Locale.US)
         return src.contains("customer") || fab.contains("customer own")
     }
 
-    fun requiredMetersForItem(item: BespokeKandooraItemWithMeasurements, settings: ShopSettings): Double {
+    fun requiredMetersForItem(
+        item: BespokeKandooraItemWithMeasurements,
+        settings: ShopSettings,
+        products: List<ProductItem> = emptyList()
+    ): Double {
         if (isCustomerProvidedFabric(item.spec)) return 0.0
-        val perPc = requiredMetersPerPiece(item.measurements.length, settings)
+        val matched = if (products.isNotEmpty()) findMatchingFabricProduct(products, item.spec.fabric) else null
+        val matchedVar = if (matched != null && matched.variants.isNotEmpty()) {
+            findMatchingVariant(
+                product = matched,
+                variantId = item.spec.deductedVariantId,
+                colorNumber = item.spec.fabricColorNumber,
+                colorName = item.spec.fabricColorName
+            )
+        } else null
+        val perPc = resolveFabricPerPieceMeters(
+            fabricName = item.spec.fabric,
+            lengthStr = item.measurements.length,
+            products = products,
+            settings = settings,
+            variant = matchedVar,
+            product = matched
+        )
         return roundMeters(perPc * item.spec.quantity.coerceAtLeast(1))
     }
 
@@ -440,20 +540,31 @@ object AtelierLogic {
         val std = if (settings.fabricMetersStandard > 0.0) settings.fabricMetersStandard else 3.5
         var totalDeducted = 0.0
         val updatedItems = order.items.map { item ->
-            val need = requiredMetersForItem(item, settings)
-            if (need <= 0.0) return@map item
+            if (isCustomerProvidedFabric(item.spec)) return@map item
             val matched = findMatchingFabricProduct(mutableProducts, item.spec.fabric) ?: return@map item
             val idx = mutableProducts.indexOfFirst { it.id == matched.id }
             if (idx < 0) return@map item
             val cur = mutableProducts[idx]
-            val perPcStr = formatMeters(requiredMetersPerPiece(item.measurements.length, settings)).replace(" ", "")
-            if (cur.variants.isNotEmpty()) {
-                val targetVar = findMatchingVariant(
+            val targetVar = if (cur.variants.isNotEmpty()) {
+                findMatchingVariant(
                     product = cur,
                     variantId = item.spec.deductedVariantId,
                     colorNumber = item.spec.fabricColorNumber,
                     colorName = item.spec.fabricColorName
-                ) ?: return@map item
+                ) ?: cur.variants.firstOrNull()
+            } else null
+            val perPc = resolveFabricPerPieceMeters(
+                fabricName = item.spec.fabric,
+                lengthStr = item.measurements.length,
+                products = mutableProducts,
+                settings = settings,
+                variant = targetVar,
+                product = cur
+            )
+            val need = roundMeters(perPc * item.spec.quantity.coerceAtLeast(1))
+            if (need <= 0.0) return@map item
+            val perPcStr = formatMeters(perPc).replace(" ", "")
+            if (cur.variants.isNotEmpty() && targetVar != null) {
                 val nextVarM = roundMeters((targetVar.stockMeters - need).coerceAtLeast(0.0))
                 val actualDeducted = roundMeters((targetVar.stockMeters - nextVarM).coerceAtLeast(0.0))
                 val nextVariants = cur.variants.map { v ->
@@ -936,12 +1047,79 @@ object AtelierLogic {
     fun readyOrdersNeedingReminder(orders: List<BespokeOrder>, intervalDays: Int = 7): List<BespokeOrder> =
         orders.filter { isReadyReminderDue(it, intervalDays) }
 
-    fun buildPickupReminderMessage(order: BespokeOrder, shopName: String, currency: String): String {
+    fun orderStatusAr(status: String): String = when (status.trim()) {
+        OrderStatuses.IN_CUTTING -> "قيد القص"
+        OrderStatuses.CUTTING_DONE -> "اكتمل القص"
+        OrderStatuses.IN_STITCHING -> "قيد الخياطة"
+        OrderStatuses.READY -> "جاهز للاستلام"
+        OrderStatuses.DELIVERED -> "تم التسليم"
+        OrderStatuses.CANCELLED -> "ملغى"
+        OrderStatuses.REFUNDED -> "تم الاسترجاع"
+        else -> status
+    }
+
+    fun buildOrderStatusWhatsAppMessage(
+        order: BespokeOrder,
+        shopName: String,
+        shopNameAr: String,
+        currency: String
+    ): String {
         val bal = orderBalanceDue(order)
         val pcs = orderTotalPieces(order)
-        val balText = if (bal > 0.01) "Balance due: ${formatMoney(bal, currency)}." else "Paid in full."
-        val remTag = if (order.reminderCount > 0) " (Reminder #${order.reminderCount + 1})" else ""
-        return "Assalamu Alaikum ${order.customerName}, friendly reminder$remTag: your order ${order.invoiceNo} ($pcs pcs) at $shopName is READY for pickup! $balText Please collect at your convenience. JazakAllah Khair!"
+        val arName = shopNameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
+        val statusAr = orderStatusAr(order.status)
+        val balEn = if (bal > 0.01) "Balance due: ${formatMoney(bal, currency)}." else "Paid in full."
+        val balAr = if (bal > 0.01) "المبلغ المتبقي: ${formatMoney(bal, currency)}." else "تم الدفع بالكامل."
+        val deliveredNoteEn = if (order.status == OrderStatuses.DELIVERED) "\nThank you for choosing $shopName!" else ""
+        val deliveredNoteAr = if (order.status == OrderStatuses.DELIVERED) "\nشكراً لاختياركم $arName!" else ""
+        val readyNoteEn = if (order.status == OrderStatuses.READY) "\nPlease collect at your convenience." else ""
+        val readyNoteAr = if (order.status == OrderStatuses.READY) "\nيرجى الاستلام في الوقت المناسب لكم." else ""
+        return buildString {
+            append("Assalamu Alaikum ${order.customerName},\n")
+            append("Your order ${order.invoiceNo} ($pcs pcs) at $shopName status: *${order.status}*.\n")
+            append("$balEn$readyNoteEn$deliveredNoteEn\n\n")
+            append("السلام عليكم ورحمة الله وبركاته ${order.customerName}،\n")
+            append("حالة طلبكم رقم ${order.invoiceNo} ($pcs قطعة) لدى $arName: *$statusAr*.\n")
+            append("$balAr$readyNoteAr$deliveredNoteAr")
+        }
+    }
+
+    fun buildClientGreetingWhatsAppMessage(
+        clientName: String,
+        shopName: String,
+        shopNameAr: String,
+        loyaltyAvailablePoints: Int = 0
+    ): String {
+        val arName = shopNameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
+        val ptsEn = if (loyaltyAvailablePoints > 0) " You currently have *$loyaltyAvailablePoints* loyalty points available." else ""
+        val ptsAr = if (loyaltyAvailablePoints > 0) " لديكم حالياً *$loyaltyAvailablePoints* نقطة ولاء متاحة." else ""
+        return buildString {
+            append("Assalamu Alaikum $clientName, greetings from $shopName!$ptsEn How may we assist you with your next kandoora?\n\n")
+            append("السلام عليكم ورحمة الله وبركاته $clientName، تحياتنا من $arName!$ptsAr كيف يمكننا خدمتكم في كندورتكم القادمة؟")
+        }
+    }
+
+    fun buildPickupReminderMessage(
+        order: BespokeOrder,
+        shopName: String,
+        currency: String,
+        shopNameAr: String = "ماي ستايل للملابس الرجالية"
+    ): String {
+        val bal = orderBalanceDue(order)
+        val pcs = orderTotalPieces(order)
+        val arName = shopNameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
+        val balEn = if (bal > 0.01) "Balance due: ${formatMoney(bal, currency)}." else "Paid in full."
+        val balAr = if (bal > 0.01) "المبلغ المتبقي: ${formatMoney(bal, currency)}." else "تم الدفع بالكامل."
+        val remEn = if (order.reminderCount > 0) " (Reminder #${order.reminderCount + 1})" else ""
+        val remAr = if (order.reminderCount > 0) " (تذكير رقم #${order.reminderCount + 1})" else ""
+        return buildString {
+            append("Assalamu Alaikum ${order.customerName},\n")
+            append("Friendly reminder$remEn: your order ${order.invoiceNo} ($pcs pcs) at $shopName is *READY for pickup*!\n")
+            append("$balEn Please collect at your convenience. JazakAllah Khair!\n\n")
+            append("السلام عليكم ورحمة الله وبركاته ${order.customerName}،\n")
+            append("تذكير لطيف$remAr: طلبكم رقم ${order.invoiceNo} ($pcs قطعة) لدى $arName *جاهز للاستلام*!\n")
+            append("$balAr يرجى الاستلام في الوقت المناسب لكم. جزاكم الله خيراً!")
+        }
     }
 
     fun buildWeeklyReminderSummary(orders: List<BespokeOrder>, shopName: String, currency: String, intervalDays: Int = 7): String {
@@ -956,6 +1134,411 @@ object AtelierLogic {
             sb.appendLine("${i + 1}. ${o.invoiceNo} · ${o.customerName} (${o.customerPhone}) · Bal: ${formatMoney(bal, currency)} · $sentInfo")
         }
         return sb.toString()
+    }
+
+    const val DEFAULT_COST_CIPHER_KEY = "BLACKHORSE"
+
+    fun isValidCostCipherKey(raw: String): Boolean {
+        val letters = raw.trim().uppercase().filter { it in 'A'..'Z' }
+        return letters.length == 10 && letters.toSet().size == 10
+    }
+
+    fun normalizeCostCipherKey(raw: String): String {
+        val letters = raw.trim().uppercase().filter { it in 'A'..'Z' }
+        return if (letters.length == 10 && letters.toSet().size == 10) letters else DEFAULT_COST_CIPHER_KEY
+    }
+
+    /**
+     * Encodes a numeric cost price into a 10-letter merchant cipher code.
+     * Mapping: digits 1..9 -> key[0..8], digit 0 -> key[9].
+     * Default BLACKHORSE: 1=B, 2=L, 3=A, 4=C, 5=K, 6=H, 7=O, 8=R, 9=S, 0=E.
+     */
+    fun encodeCostCipher(costPrice: Double, cipherKey: String = DEFAULT_COST_CIPHER_KEY): String {
+        if (!costPrice.isFinite() || costPrice <= 0.0) return ""
+        val key = normalizeCostCipherKey(cipherKey)
+        val formatted = if (costPrice % 1.0 == 0.0) {
+            String.format(Locale.US, "%.0f", costPrice)
+        } else {
+            String.format(Locale.US, "%.2f", costPrice).trimEnd('0').trimEnd('.')
+        }
+        val sb = StringBuilder(formatted.length)
+        for (ch in formatted) {
+            when (ch) {
+                in '1'..'9' -> sb.append(key[ch - '1'])
+                '0' -> sb.append(key[9])
+                '.' -> sb.append('.')
+            }
+        }
+        return sb.toString()
+    }
+
+    fun effectiveCostCode(product: ProductItem, settings: ShopSettings): String {
+        val manual = product.costCode.trim().uppercase()
+        return manual.ifEmpty { encodeCostCipher(product.costPrice, settings.costCipherKey) }
+    }
+
+    fun posExchangeDays(settings: ShopSettings): Int =
+        settings.posExchangeDays.coerceIn(1, 90)
+
+    fun tailorAlterationDays(settings: ShopSettings): Int =
+        settings.tailorAlterationDays.coerceIn(1, 60)
+
+    fun uncollectedHoldDays(settings: ShopSettings): Int =
+        settings.uncollectedHoldDays.coerceIn(7, 180)
+
+    fun posPolicyLinesEn(settings: ShopSettings): List<String> {
+        val d = posExchangeDays(settings)
+        return listOf(
+            "No cash refund. Exchange or store credit only.",
+            "Exchange within $d days of purchase with original invoice, unused, unwashed & original tags intact.",
+            "Non-exchangeable: opened perfumes/oud, ghutra/caps/undergarments (hygiene), altered & sale items.",
+            "Please check items before leaving the shop. Defective items handled per UAE Consumer Protection Law (Federal Law No. 15 of 2020)."
+        )
+    }
+
+    fun posPolicySummaryAr(settings: ShopSettings): String {
+        val d = posExchangeDays(settings)
+        return "لا يوجد استرجاع نقدي. الاستبدال خلال $d يوماً بالفاتورة الأصلية وبحالة غير مستخدمة مع البطاقات. العطور والعود المفتوحة والملابس الداخلية وأصناف التصفية غير قابلة للاستبدال. تُعالج العيوب المصنعية وفق قانون حماية المستهلك الإماراتي (15/2020)."
+    }
+
+    fun posThermalPolicyLines(settings: ShopSettings): List<String> {
+        val d = posExchangeDays(settings)
+        return listOf(
+            "NO CASH REFUND · لا يوجد استرجاع نقدي",
+            "Exchange within $d days w/ receipt & tags (unused)",
+            "الاستبدال خلال $d يوماً بالفاتورة الأصلية",
+            "Opened oud/perfume, hygiene & sale: no exchange",
+            "Defective items: UAE Law No. 15/2020 applies"
+        )
+    }
+
+    fun posPolicyWhatsApp(settings: ShopSettings): String {
+        val d = posExchangeDays(settings)
+        return "Policy: No cash refund. Exchange within $d days with original invoice, unused & tags intact. Opened perfumes/oud, ghutra/caps/hygiene & sale items non-exchangeable. Defective items handled per UAE Consumer Protection Law (Federal Law No. 15 of 2020).\n" +
+            "السياسة: لا يوجد استرجاع نقدي. الاستبدال خلال $d يوماً بالفاتورة الأصلية وبحالة غير مستخدمة مع البطاقات. العطور والعود المفتوحة والملابس الداخلية وأصناف التصفية غير قابلة للاستبدال. تُعالج العيوب المصنعية وفق قانون حماية المستهلك الإماراتي (15/2020)."
+    }
+
+    fun tailoringPolicyLinesEn(settings: ShopSettings): List<String> {
+        val alt = tailorAlterationDays(settings)
+        val hold = uncollectedHoldDays(settings)
+        return listOf(
+            "No cash refund. Bespoke/stitched Kandooras cannot be refunded or exchanged once fabric is cut or stitched. Pre-cutting cancellations convert to store credit only.",
+            "Free minor fitting/alteration within $alt days of delivery with original invoice (unworn). Faulty tailoring or wrong specs handled per UAE Consumer Protection Law (No. 15/2020).",
+            "Advance deposit is required to confirm cutting & is non-refundable once cutting starts. Original invoice is required at collection.",
+            "Please inspect stitching, measurements & fabric at pickup. No claims for damage from improper washing, bleach, or ironing. Uncollected garments held up to $hold days.",
+            "Delivery dates are estimates; delays due to late trial/measurement approval are excluded."
+        )
+    }
+
+    fun tailoringPolicySummaryAr(settings: ShopSettings): String {
+        val alt = tailorAlterationDays(settings)
+        val hold = uncollectedHoldDays(settings)
+        return "لا يوجد استرجاع نقدي. الكندورة المفصلة غير قابلة للاسترجاع أو الاستبدال بعد القص أو الخياطة. تعديل مقاس بسيط مجاناً خلال $alt أيام من التسليم بالفاتورة الأصلية. العربون غير مسترد بعد بدء القص. لا نتحمل تلف الغسيل أو الكي الخاطئ، وتُحفظ الطلبات غير المستلمة حتى $hold يوماً. تُعالج أخطاء التفصيل وفق قانون حماية المستهلك الإماراتي."
+    }
+
+    data class LoyaltySummary(
+        val earnedPoints: Int,
+        val redeemedPoints: Int,
+        val availablePoints: Int,
+        val valueAed: Double
+    )
+
+    fun loyaltyEarnPer100(settings: ShopSettings): Double =
+        settings.loyaltyEarnPer100Aed.takeIf { it.isFinite() && it >= 0.0 } ?: 5.0
+
+    fun loyaltyRedeemValue(settings: ShopSettings): Double =
+        settings.loyaltyRedeemValuePerPoint.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+
+    fun loyaltyMinRedeem(settings: ShopSettings): Int =
+        settings.loyaltyMinRedeemPoints.coerceIn(1, 10000)
+
+    fun calculateEarnedPoints(amount: Double, settings: ShopSettings): Int {
+        if (!settings.loyaltyEnabled) return 0
+        val earnRate = loyaltyEarnPer100(settings)
+        if (earnRate <= 0.0 || !amount.isFinite() || amount <= 0.0) return 0
+        return kotlin.math.floor((amount * earnRate) / 100.0 + 1e-9).toInt().coerceAtLeast(0)
+    }
+
+    private fun loyaltyPhoneDigits(raw: String): String {
+        val digits = raw.filter { it.isDigit() }
+        return if (digits.length > 9) digits.takeLast(9) else digits
+    }
+
+    private fun matchesLoyaltyClient(
+        targetPhoneDigits: String,
+        targetNameLow: String,
+        rowPhone: String,
+        rowName: String
+    ): Boolean {
+        val rowDigits = loyaltyPhoneDigits(rowPhone)
+        if (targetPhoneDigits.length >= 6 && rowDigits.length >= 6) {
+            return targetPhoneDigits == rowDigits
+        }
+        val rowNameLow = rowName.trim().lowercase()
+        return targetNameLow.isNotBlank() &&
+            targetNameLow != "walk-in customer" &&
+            targetNameLow != "walk-in client" &&
+            targetNameLow == rowNameLow
+    }
+
+    fun customerLoyaltySummary(
+        phone: String,
+        name: String,
+        orders: List<BespokeOrder>,
+        retailSales: List<RetailSale>,
+        settings: ShopSettings
+    ): LoyaltySummary {
+        if (!settings.loyaltyEnabled) return LoyaltySummary(0, 0, 0, 0.0)
+        val phoneKey = loyaltyPhoneDigits(phone)
+        val nameKey = name.trim().lowercase()
+        if (phoneKey.length < 6 && (nameKey.isBlank() || nameKey == "walk-in customer" || nameKey == "walk-in client")) {
+            return LoyaltySummary(0, 0, 0, 0.0)
+        }
+        var earned = 0
+        var redeemed = 0
+        orders.forEach { o ->
+            val closed = o.status.equals(OrderStatuses.CANCELLED, true) || o.status.equals(OrderStatuses.REFUNDED, true)
+            if (!closed && matchesLoyaltyClient(phoneKey, nameKey, o.customerPhone, o.customerName)) {
+                earned += calculateEarnedPoints(o.totalAmount, settings)
+                redeemed += o.loyaltyPointsRedeemed.coerceAtLeast(0)
+            }
+        }
+        retailSales.forEach { s ->
+            val closed = s.status.equals("Cancelled", true) || s.status.equals("Refunded", true)
+            if (!closed && matchesLoyaltyClient(phoneKey, nameKey, s.customerPhone, s.customerName)) {
+                earned += calculateEarnedPoints(s.totalAmount, settings)
+                redeemed += s.loyaltyPointsRedeemed.coerceAtLeast(0)
+            }
+        }
+        val avail = (earned - redeemed).coerceAtLeast(0)
+        val valAed = kotlin.math.round(avail * loyaltyRedeemValue(settings) * 100.0) / 100.0
+        return LoyaltySummary(earned, redeemed, avail, valAed)
+    }
+
+    fun maxRedeemablePoints(availablePoints: Int, subtotal: Double, settings: ShopSettings): Int {
+        if (!settings.loyaltyEnabled) return 0
+        val minReq = loyaltyMinRedeem(settings)
+        val unitVal = loyaltyRedeemValue(settings)
+        if (availablePoints < minReq || unitVal <= 0.0 || subtotal <= 0.0) return 0
+        val bySubtotal = kotlin.math.floor(subtotal / unitVal + 1e-9).toInt().coerceAtLeast(0)
+        return minOf(availablePoints, bySubtotal)
+    }
+
+    fun loyaltyValueAed(points: Int, settings: ShopSettings): Double {
+        if (points <= 0) return 0.0
+        return kotlin.math.round(points * loyaltyRedeemValue(settings) * 100.0) / 100.0
+    }
+
+    data class SavedCustomerOption(
+        val key: String,
+        val name: String,
+        val phone: String,
+        val phoneDigits: String,
+        val count: Int,
+        val loyaltyPoints: Int = 0
+    )
+
+    fun savedCustomers(
+        orders: List<BespokeOrder>,
+        retailSales: List<RetailSale>,
+        settings: ShopSettings
+    ): List<SavedCustomerOption> {
+        data class Acc(var name: String, var phone: String, var digits: String, var count: Int)
+        val map = LinkedHashMap<String, Acc>()
+        fun add(rawName: String, rawPhone: String) {
+            val nm = rawName.trim()
+            val ph = rawPhone.trim()
+            val lowNm = nm.lowercase()
+            val isWalkIn = lowNm.isBlank() || lowNm == "walk-in customer" || lowNm == "walk-in client"
+            val digits = ph.filter { it.isDigit() }
+            val normDigits = if (digits.length > 9) digits.takeLast(9) else digits
+            if (normDigits.length < 4 && isWalkIn) return
+            val key = if (normDigits.length >= 6) "p:$normDigits" else "n:$lowNm"
+            val existing = map[key]
+            if (existing == null) {
+                map[key] = Acc(
+                    name = if (isWalkIn) "" else nm,
+                    phone = ph,
+                    digits = digits,
+                    count = 1
+                )
+            } else {
+                existing.count += 1
+                if (existing.name.isBlank() && !isWalkIn) existing.name = nm
+                if (existing.phone.isBlank() && ph.isNotBlank()) {
+                    existing.phone = ph
+                    existing.digits = digits
+                }
+            }
+        }
+        orders.forEach { add(it.customerName, it.customerPhone) }
+        retailSales.forEach { add(it.customerName, it.customerPhone) }
+        return map.entries.map { (k, v) ->
+            val loyPts = if (settings.loyaltyEnabled) {
+                customerLoyaltySummary(v.phone, v.name, orders, retailSales, settings).availablePoints
+            } else 0
+            SavedCustomerOption(
+                key = k,
+                name = v.name,
+                phone = v.phone,
+                phoneDigits = v.digits,
+                count = v.count,
+                loyaltyPoints = loyPts
+            )
+        }
+    }
+
+    fun findSavedCustomerByPhone(
+        rawPhone: String,
+        options: List<SavedCustomerOption>
+    ): SavedCustomerOption? {
+        val d = rawPhone.filter { it.isDigit() }
+        if (d.length < 6) return null
+        val norm = if (d.length > 9) d.takeLast(9) else d
+        return options.firstOrNull { opt ->
+            val od = opt.phoneDigits
+            val oNorm = if (od.length > 9) od.takeLast(9) else od
+            oNorm.isNotEmpty() && (oNorm == norm || od == d)
+        }
+    }
+
+    fun buildLoyaltyBarcode(phone: String, key: String): String {
+        val digits = phone.filter { it.isDigit() }
+        val tail = when {
+            digits.length >= 9 -> digits.takeLast(9)
+            digits.length >= 4 -> digits
+            else -> key.filter { it.isLetterOrDigit() }.takeLast(8).uppercase().ifBlank { "MEMBER" }
+        }
+        return "LOY-$tail"
+    }
+
+    fun buildLoyaltyQrPayload(
+        name: String,
+        phone: String,
+        key: String,
+        loyalty: LoyaltySummary,
+        settings: ShopSettings
+    ): String {
+        val passId = buildLoyaltyBarcode(phone, key)
+        val valStr = String.format(java.util.Locale.US, "%.2f", loyalty.valueAed)
+        return "LOYALTY:$passId|NAME:$name|TEL:$phone|PTS:${loyalty.availablePoints}|VAL:$valStr|SHOP:${settings.name}"
+    }
+
+    fun buildWalletPassLink(
+        baseUrl: String,
+        walletType: String,
+        name: String,
+        phone: String,
+        passId: String,
+        points: Int,
+        valueAed: Double,
+        shopName: String
+    ): String? {
+        val clean = baseUrl.trim().trimEnd('/')
+        if (!clean.startsWith("https://", true) && !clean.startsWith("http://", true)) return null
+        val sep = if (clean.contains("?")) "&" else "?"
+        val enc = { s: String -> java.net.URLEncoder.encode(s, "UTF-8") }
+        val valStr = String.format(java.util.Locale.US, "%.2f", valueAed)
+        return "$clean${sep}wallet=${enc(walletType)}&id=${enc(passId)}&name=${enc(name)}&phone=${enc(phone)}&pts=$points&val=$valStr&shop=${enc(shopName)}"
+    }
+
+    fun buildLoyaltyPassWhatsAppMessage(
+        name: String,
+        phone: String,
+        key: String,
+        loyalty: LoyaltySummary,
+        settings: ShopSettings
+    ): String {
+        val passId = buildLoyaltyBarcode(phone, key)
+        val arName = shopNameAr(settings)
+        val money = formatMoney(loyalty.valueAed, settings.currency)
+        val appleLink = buildWalletPassLink(settings.walletPassBaseUrl, "apple", name, phone, passId, loyalty.availablePoints, loyalty.valueAed, settings.name)
+        val googleLink = buildWalletPassLink(settings.walletPassBaseUrl, "google", name, phone, passId, loyalty.availablePoints, loyalty.valueAed, settings.name)
+        return buildString {
+            append("*${settings.name} — Loyalty Pass*\n")
+            append("${arName} — بطاقة الولاء\n")
+            append("----------------\n")
+            append("Member / العضو: $name\n")
+            if (phone.isNotBlank()) append("Mobile / الهاتف: $phone\n")
+            append("Pass ID / رقم البطاقة: *$passId*\n")
+            append("*Balance / الرصيد: ${loyalty.availablePoints} pts = $money*\n")
+            append("Show this pass or QR/Barcode at checkout to earn & redeem points.\n")
+            append("أبرز هذه البطاقة أو رمز QR/الباركود عند الدفع لكسب واستبدال النقاط.")
+            if (appleLink != null || googleLink != null) {
+                append("\n----------------")
+                appleLink?.let { append("\nApple Wallet: $it") }
+                googleLink?.let { append("\nGoogle Wallet: $it") }
+            }
+        }
+    }
+
+    data class ScannedCustomerMatch(
+        val name: String,
+        val phone: String,
+        val passId: String,
+        val matchedSaved: SavedCustomerOption?
+    )
+
+    fun parseScannedCustomerCode(
+        raw: String,
+        savedOptions: List<SavedCustomerOption>,
+        allowPlainPhone: Boolean = false
+    ): ScannedCustomerMatch? {
+        val code = raw.trim()
+        if (code.isBlank()) return null
+        val upper = code.uppercase()
+        val isExplicitLoyalty = upper.startsWith("LOYALTY:") || upper.startsWith("CLIENT:") || upper.startsWith("LOY-")
+        val kv = mutableMapOf<String, String>()
+        if (code.contains("|") && code.contains(":")) {
+            code.split("|").forEach { seg ->
+                val idx = seg.indexOf(':')
+                if (idx > 0) kv[seg.substring(0, idx).trim().uppercase()] = seg.substring(idx + 1).trim()
+            }
+        }
+        val parsedTel = kv["TEL"] ?: ""
+        val parsedName = kv["NAME"] ?: ""
+        val parsedPass = kv["LOYALTY"] ?: if (upper.startsWith("LOY-")) upper else ""
+        val parsedClientKey = kv["CLIENT"] ?: ""
+
+        if (isExplicitLoyalty || parsedPass.isNotBlank() || parsedClientKey.isNotBlank()) {
+            val byPhone = findSavedCustomerByPhone(parsedTel.ifBlank { parsedPass }, savedOptions)
+            val byKey = if (byPhone == null && parsedClientKey.isNotBlank()) {
+                savedOptions.firstOrNull { opt ->
+                    val kDigits = parsedClientKey.filter { it.isDigit() }
+                    (kDigits.length >= 6 && opt.phoneDigits.endsWith(kDigits.takeLast(9))) ||
+                        opt.name.equals(parsedClientKey, true)
+                }
+            } else null
+            val byName = if (byPhone == null && byKey == null && parsedName.isNotBlank()) {
+                savedOptions.firstOrNull { it.name.equals(parsedName, true) }
+            } else null
+            val hit = byPhone ?: byKey ?: byName
+            val finalName = hit?.name?.ifBlank { parsedName } ?: parsedName
+            val finalPhone = hit?.phone?.ifBlank { parsedTel } ?: parsedTel
+            if (finalName.isNotBlank() || finalPhone.isNotBlank()) {
+                return ScannedCustomerMatch(
+                    name = finalName,
+                    phone = finalPhone,
+                    passId = parsedPass.ifBlank { buildLoyaltyBarcode(finalPhone, finalName) },
+                    matchedSaved = hit
+                )
+            }
+        }
+        if (allowPlainPhone && !code.any { it.isLetter() }) {
+            val d = code.filter { it.isDigit() }
+            if (d.length >= 7) {
+                val hit = findSavedCustomerByPhone(d, savedOptions)
+                if (hit != null) {
+                    return ScannedCustomerMatch(
+                        name = hit.name,
+                        phone = hit.phone,
+                        passId = buildLoyaltyBarcode(hit.phone, hit.key),
+                        matchedSaved = hit
+                    )
+                }
+            }
+        }
+        return null
     }
 
     private fun csvEscape(v: String): String =

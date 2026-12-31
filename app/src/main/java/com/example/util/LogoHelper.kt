@@ -7,12 +7,21 @@ import android.net.Uri
 import android.util.Base64
 import android.util.LruCache
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.AtelierConstants
 import com.example.data.ShopSettings
@@ -99,6 +108,28 @@ object LogoHelper {
                 bytes = smaller.toByteArray()
             }
             if (scaled !== decoded) decoded.recycle()
+            val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            "data:image/jpeg;base64,$b64"
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Compresses a captured camera Bitmap (e.g. fabric swatch photo) into a compact JPEG data URL.
+     */
+    fun encodeBitmapToDataUrl(bitmap: Bitmap, maxDim: Int = 280): String? {
+        return try {
+            val scaled = scaleDownIfNeeded(bitmap, maxDim)
+            val jpgOut = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, 78, jpgOut)
+            var bytes = jpgOut.toByteArray()
+            if (bytes.size > 38_000) {
+                val smaller = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 58, smaller)
+                bytes = smaller.toByteArray()
+            }
+            if (scaled !== bitmap) scaled.recycle()
             val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
             "data:image/jpeg;base64,$b64"
         } catch (_: Exception) {
@@ -218,6 +249,46 @@ fun ProductPhotoImage(
             contentDescription = contentDescription,
             contentScale = contentScale,
             modifier = modifier
+        )
+    }
+}
+
+/**
+ * Displays a fabric color variant's icon: uses the actual captured fabric photo
+ * when available, otherwise gracefully falls back to the color swatch hex.
+ */
+@Composable
+fun FabricVariantIcon(
+    imageBase64: String,
+    colorHex: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    borderColor: Color = Color(0xFF64748B),
+    borderWidth: Dp = 1.dp
+) {
+    val bmp = remember(imageBase64) {
+        if (imageBase64.isNotBlank()) LogoHelper.decodeLogoBitmap(imageBase64) else null
+    }
+    if (bmp != null) {
+        Image(
+            bitmap = bmp.asImageBitmap(),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+                .clip(shape)
+                .border(borderWidth, borderColor, shape)
+        )
+    } else {
+        val swatchColor = remember(colorHex) {
+            runCatching { Color(android.graphics.Color.parseColor(colorHex.ifBlank { "#FFFFFF" })) }
+                .getOrDefault(Color.White)
+        }
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(swatchColor)
+                .border(borderWidth, borderColor, shape)
         )
     }
 }

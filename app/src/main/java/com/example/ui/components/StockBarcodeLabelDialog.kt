@@ -77,10 +77,14 @@ fun StockBarcodeLabelDialog(
     var copies by remember(product.id) { mutableIntStateOf(product.stock.coerceIn(1, 50)) }
     var showStockQty by remember(product.id) { mutableStateOf(true) }
     var showPrice by remember(product.id) { mutableStateOf(true) }
+    var showCostCode by remember(product.id, settings.showCostCodeOnLabels) { mutableStateOf(settings.showCostCodeOnLabels) }
     var showLogo by remember(product.id) { mutableStateOf(true) }
     val logoBmp = remember(context, settings.logoBase64) { LogoHelper.loadShopLogoBitmap(context, settings) }
 
     val code = product.barcode.ifBlank { product.sku }.ifBlank { "629000001" }
+    val costCodeTxt = remember(product.costPrice, product.costCode, settings.costCipherKey) {
+        AtelierLogic.effectiveCostCode(product, settings)
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -163,11 +167,11 @@ fun StockBarcodeLabelDialog(
                                 color = Color.Black
                             )
                         }
-                        val subMeta = when {
-                            showStockQty -> "STK: ${product.stock} PCS"
-                            !showPrice -> "SKU: ${product.sku}"
-                            else -> ""
-                        }
+                        val subMeta = buildList {
+                            if (showStockQty) add("STK: ${product.stock} PCS")
+                            if (showCostCode && costCodeTxt.isNotEmpty()) add(costCodeTxt)
+                            if (!showPrice && isEmpty()) add("SKU: ${product.sku}")
+                        }.joinToString(" · ")
                         if (subMeta.isNotEmpty()) {
                             Text(
                                 subMeta,
@@ -324,6 +328,27 @@ fun StockBarcodeLabelDialog(
                     Text("Show Selling Price on label", fontSize = 12.sp, color = NavyObsidian, fontWeight = FontWeight.SemiBold)
                     Switch(checked = showPrice, onCheckedChange = { showPrice = it })
                 }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "Show Cost Code (${costCodeTxt.ifBlank { "No cost" }})",
+                            fontSize = 12.sp,
+                            color = NavyObsidian,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            "Cipher: ${AtelierLogic.normalizeCostCipherKey(settings.costCipherKey)}",
+                            fontSize = 10.sp,
+                            fontFamily = JetBrainsMonoFamily,
+                            color = Color(0xFF64748B)
+                        )
+                    }
+                    Switch(
+                        checked = showCostCode,
+                        onCheckedChange = { showCostCode = it },
+                        modifier = Modifier.testTag("barcode_label_cost_code_switch")
+                    )
+                }
 
                 // Print Button
                 Button(
@@ -337,6 +362,7 @@ fun StockBarcodeLabelDialog(
                             copies = copies,
                             showStockQty = showStockQty,
                             showPrice = showPrice,
+                            showCostCode = showCostCode,
                             showLogo = showLogo
                         )
                     },

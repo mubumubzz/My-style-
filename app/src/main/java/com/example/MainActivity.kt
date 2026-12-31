@@ -91,6 +91,7 @@ import com.example.data.AtelierLogic
 import com.example.data.AtelierWorkspace
 import com.example.data.OrderStatuses
 import com.example.ui.AtelierViewModel
+import com.example.ui.components.AmbientLightBackground
 import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.BranchManagerDialog
 import com.example.ui.components.PinLockScreen
@@ -111,6 +112,7 @@ import com.example.ui.theme.NavyObsidian
 import com.example.util.AtelierI18n
 import com.example.util.LocalAppLanguage
 import com.example.util.ShopLogoImage
+import com.example.util.configureAppCheck
 import com.example.util.isArabicLang
 import com.example.util.normalizeAppLanguage
 
@@ -182,6 +184,7 @@ private fun DockCountBadge(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         setContent {
             MyStyleApp()
@@ -480,6 +483,10 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                 .fillMaxSize()
                 .background(bgBrush)
         ) {
+            AmbientLightBackground(
+                darkTheme = isDark,
+                modifier = Modifier.matchParentSize()
+            )
             val useRail = maxWidth >= 700.dp
 
             Scaffold(
@@ -488,8 +495,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 topBar = {
                     Surface(
-                        color = if (isDark) Color(0xCC0B1120) else Color(0xEBFBF9F4),
-                        border = BorderStroke(1.dp, if (isDark) Color(0x22FFFFFF) else Color(0xFFE5DFD3))
+                        color = if (isDark) Color(0xB80B1120) else Color(0xCCFBF9F4),
+                        border = BorderStroke(1.dp, if (isDark) Color(0x2EFFFFFF) else Color(0xCCFFFFFF))
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Row(
@@ -773,8 +780,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     .fillMaxWidth()
                                     .shadow(10.dp, RoundedCornerShape(22.dp), clip = false),
                                 shape = RoundedCornerShape(22.dp),
-                                color = if (isDark) Color(0xEE111B2E) else Color(0xF5FFFFFF),
-                                border = BorderStroke(1.dp, if (isDark) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
+                                color = if (isDark) Color(0xD8111B2E) else Color(0xD8FFFFFF),
+                                border = BorderStroke(1.dp, if (isDark) Color(0x32FFFFFF) else Color(0xE0FFFFFF))
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -1017,9 +1024,14 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     db = state.db,
                                     activeStaffName = activeStaffName,
                                     onCompleteSale = vm::completeRetailSale,
+                                    onSaveHeldBill = vm::saveHeldPosBill,
+                                    onDeleteHeldBill = vm::deleteHeldPosBill,
                                     onAddCategory = vm::addCategory,
                                     onAddProduct = vm::addProduct,
                                     onUpdateProduct = vm::updateProduct,
+                                    onDeleteProduct = vm::deleteProduct,
+                                    onAddFabricOption = vm::addFabricOption,
+                                    onUpdateSettings = vm::updateSettings,
                                     onAdjustStock = vm::updateProductStock,
                                     onSetStock = vm::setProductStock,
                                     onAdjustMeters = vm::adjustProductMeters,
@@ -1047,7 +1059,8 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onReorderOrder = vm::startReorderWithMeasurements,
                                     onTogglePieceCompleted = vm::toggleOrderPieceCompleted,
                                     onMarkReminderSent = vm::markReminderSent,
-                                    onUpdateSettings = vm::updateSettings
+                                    onUpdateSettings = vm::updateSettings,
+                                    onUpdateOrder = vm::updateOrderDetails
                                 )
                                 AtelierWorkspace.KOT -> KotScreen(
                                     db = state.db,
@@ -1121,6 +1134,9 @@ fun MyStyleApp(vm: AtelierViewModel = viewModel()) {
                                     onAddTailor = vm::addTailor,
                                     onToggleTailor = vm::toggleTailorActive,
                                     onDeleteTailor = vm::deleteTailor,
+                                    onAddFabric = vm::addFabricOption,
+                                    onDeleteFabric = vm::deleteFabricOption,
+                                    onAddProduct = vm::addProduct,
                                     onExportJson = vm::exportBackupJson,
                                     onResetDemo = vm::resetToDemoData,
                                     onShowToast = vm::showToast

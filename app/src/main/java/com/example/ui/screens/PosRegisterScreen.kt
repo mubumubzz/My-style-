@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,6 +73,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -79,12 +83,16 @@ import com.example.data.AtelierConstants
 import com.example.data.AtelierDatabase
 import com.example.data.AtelierLogic
 import com.example.data.Category
+import com.example.data.HeldPosBill
 import com.example.data.PaymentModes
 import com.example.data.ProductItem
 import com.example.data.RetailCartLine
 import com.example.data.RetailSale
 import com.example.data.nowIso
 import com.example.data.ShopSettings
+import java.util.Locale
+import androidx.compose.material.icons.filled.Layers
+import com.example.ui.components.AddFabricDialog
 import com.example.ui.components.AtelierCard
 import com.example.ui.components.AtelierDropdown
 import com.example.ui.components.BarcodeScannerDialog
@@ -116,9 +124,14 @@ fun PosRegisterScreen(
     db: AtelierDatabase,
     activeStaffName: String,
     onCompleteSale: (RetailSale) -> Unit,
+    onSaveHeldBill: (HeldPosBill) -> Unit = {},
+    onDeleteHeldBill: (String) -> Unit = {},
     onAddCategory: (Category) -> Unit,
     onAddProduct: (ProductItem) -> Unit = {},
     onUpdateProduct: (ProductItem) -> Unit = {},
+    onDeleteProduct: (String) -> Unit = {},
+    onAddFabricOption: (String) -> Unit = {},
+    onUpdateSettings: ((ShopSettings) -> ShopSettings) -> Unit = {},
     onAdjustStock: (String, Int) -> Unit = { _, _ -> },
     onSetStock: (String, Int) -> Unit = { _, _ -> },
     onAdjustMeters: (String, Double) -> Unit = { _, _ -> },
@@ -159,6 +172,9 @@ fun PosRegisterScreen(
     var detailProductId by remember { mutableStateOf<String?>(null) }
     var editingProduct by remember { mutableStateOf<ProductItem?>(null) }
     var showProductEditor by remember { mutableStateOf(false) }
+    var editingFabric by remember { mutableStateOf<ProductItem?>(null) }
+    var showFabricEditor by remember { mutableStateOf(false) }
+    var productPendingDelete by remember { mutableStateOf<ProductItem?>(null) }
     val cart = remember { mutableStateListOf<RetailCartLine>() }
     val showHistory = posView == "BILLS"
     val showStock = posView == "STOCK"
@@ -192,24 +208,58 @@ fun PosRegisterScreen(
     var customerPhone by remember { mutableStateOf("") }
     var discountLabel by remember { mutableStateOf("No Discount") }
     var discountValStr by remember { mutableStateOf("") }
+    var discountPctStr by remember { mutableStateOf("") }
+    var discountAmtStr by remember { mutableStateOf("") }
+    var loyaltyRedeemedPts by remember { mutableIntStateOf(0) }
+    var removeTax by remember { mutableStateOf(false) }
+    var shippingStr by remember { mutableStateOf("") }
+    var billNote by remember { mutableStateOf("") }
+    var paidAmountStr by remember { mutableStateOf("") }
+    var showPaymentDialog by remember { mutableStateOf(false) }
+    var showHeldBillsDialog by remember { mutableStateOf(false) }
+    var successSale by remember { mutableStateOf<RetailSale?>(null) }
     var paymentMode by remember { mutableStateOf(PaymentModes.CASH) }
     var cashTenderedStr by remember { mutableStateOf("") }
     var splitCashStr by remember { mutableStateOf("") }
     var splitCardStr by remember { mutableStateOf("") }
 
-    val filteredProducts = remember(db.products, search, selectedCatId) {
+    val posCategories = remember(db.categories, db.products, showStock) {
+        if (showStock) {
+            db.categories
+        } else {
+            db.categories.filter { cat ->
+                val catProds = db.products.filter { it.categoryId == cat.id }
+                val lowerName = cat.name.trim().lowercase()
+                val looksFabricCat = lowerName.contains("fabric") || lowerName.contains("cloth")
+                if (catProds.isEmpty()) !looksFabricCat
+                else catProds.any { !AtelierLogic.isFabricRoll(it) }
+            }
+        }
+    }
+
+    val effectiveCatId = remember(selectedCatId, posCategories, showStock) {
+        if (!showStock && selectedCatId != "ALL" && posCategories.none { it.id == selectedCatId }) "ALL" else selectedCatId
+    }
+
+    val filteredProducts = remember(db.products, search, effectiveCatId, showStock) {
         val q = search.trim().lowercase()
         db.products.filter { p ->
-            val catOk = selectedCatId == "ALL" || p.categoryId == selectedCatId
+            val hideClothInPos = !showStock && AtelierLogic.isFabricRoll(p)
+            val catOk = effectiveCatId == "ALL" || p.categoryId == effectiveCatId
             val qOk = q.isEmpty() ||
                 p.name.lowercase().contains(q) ||
                 p.sku.lowercase().contains(q) ||
                 p.barcode.lowercase().contains(q)
-            catOk && qOk
+            !hideClothInPos && catOk && qOk
         }
     }
 
     fun addToCartWithStatus(p: ProductItem): Pair<String, Boolean> {
+        if (AtelierLogic.isFabricRoll(p)) {
+            val msg = "Cloth roll — select while stitching in Bespoke Orders"
+            onShowToast(msg)
+            return msg to true
+        }
         if (p.stock <= 0) {
             val msg = "${p.name} is out of stock"
             onShowToast("$msg.")
@@ -238,6 +288,22 @@ fun PosRegisterScreen(
     }
 
     fun handleBarcodeLookup(raw: String, fromContinuous: Boolean = false) {
+        val savedOpts = AtelierLogic.savedCustomers(db.orders, db.retailSales, db.settings)
+        val scannedCust = AtelierLogic.parseScannedCustomerCode(raw, savedOpts, allowPlainPhone = false)
+        if (scannedCust != null) {
+            customerName = scannedCust.name
+            customerPhone = scannedCust.phone
+            loyaltyRedeemedPts = 0
+            val loy = AtelierLogic.customerLoyaltySummary(scannedCust.phone, scannedCust.name, db.orders, db.retailSales, db.settings)
+            val loySuffix = if (db.settings.loyaltyEnabled) " · ★ ${loy.availablePoints} pts = ${AtelierLogic.formatMoney(loy.valueAed, db.settings.currency)}" else ""
+            val msg = "Customer loaded: ${scannedCust.name.ifBlank { scannedCust.phone }}$loySuffix"
+            lastScanMessage = msg
+            lastScanIsError = false
+            lastScanNonce++
+            onShowToast(msg)
+            search = ""
+            return
+        }
         val q = raw.trim().lowercase()
         val match = db.products.find {
             it.barcode.equals(q, ignoreCase = true) ||
@@ -247,10 +313,15 @@ fun PosRegisterScreen(
             it.barcode.lowercase().contains(q) || it.sku.lowercase().contains(q) || it.name.lowercase().contains(q)
         }
         if (match != null) {
-            if (showStock && !fromContinuous) {
+            if ((showStock || AtelierLogic.isFabricRoll(match)) && !fromContinuous) {
                 detailProductId = match.id
                 search = ""
-                onShowToast("Stock details: ${match.name}")
+                onShowToast(
+                    if (!showStock && AtelierLogic.isFabricRoll(match))
+                        "Cloth roll (used in Bespoke Orders): ${match.name}"
+                    else
+                        "Stock details: ${match.name}"
+                )
             } else {
                 val (msg, isErr) = addToCartWithStatus(match)
                 lastScanMessage = msg
@@ -260,6 +331,21 @@ fun PosRegisterScreen(
                 search = ""
             }
         } else {
+            val phoneFallback = AtelierLogic.parseScannedCustomerCode(raw, savedOpts, allowPlainPhone = true)
+            if (phoneFallback != null) {
+                customerName = phoneFallback.name
+                customerPhone = phoneFallback.phone
+                loyaltyRedeemedPts = 0
+                val loy = AtelierLogic.customerLoyaltySummary(phoneFallback.phone, phoneFallback.name, db.orders, db.retailSales, db.settings)
+                val loySuffix = if (db.settings.loyaltyEnabled) " · ★ ${loy.availablePoints} pts = ${AtelierLogic.formatMoney(loy.valueAed, db.settings.currency)}" else ""
+                val msg = "Customer loaded: ${phoneFallback.name.ifBlank { phoneFallback.phone }}$loySuffix"
+                lastScanMessage = msg
+                lastScanIsError = false
+                lastScanNonce++
+                onShowToast(msg)
+                search = ""
+                return
+            }
             val msg = "No match: \"$raw\""
             lastScanMessage = msg
             lastScanIsError = true
@@ -278,19 +364,122 @@ fun PosRegisterScreen(
         }
     }
 
-    val discountType = when (discountLabel) {
-        "Percent (%)" -> "percent"
-        "Fixed (AED)" -> "fixed"
-        else -> ""
-    }
     val cartCount = cart.sumOf { it.qty }
     val subtotal = cart.sumOf { it.price * it.qty }
-    val discountAmt = AtelierLogic.computeDiscount(subtotal, discountType, discountValStr.toDoubleOrNull() ?: 0.0)
-    val total = (subtotal - discountAmt).coerceAtLeast(0.0)
-    val vat = AtelierLogic.extractIncludedVat(total, db.settings.vatRate)
-    val taxableNet = (total - vat).coerceAtLeast(0.0)
-    val cashTendered = cashTenderedStr.toDoubleOrNull() ?: total
-    val changeDue = (cashTendered - total).coerceAtLeast(0.0)
+    val posClientLoyalty = remember(customerPhone, customerName, db.orders, db.retailSales, db.settings.loyaltyEnabled, db.settings.loyaltyEarnPer100Aed, db.settings.loyaltyRedeemValuePerPoint, db.settings.loyaltyMinRedeemPoints) {
+        AtelierLogic.customerLoyaltySummary(customerPhone, customerName, db.orders, db.retailSales, db.settings)
+    }
+    val posMaxRedeemPts = AtelierLogic.maxRedeemablePoints(posClientLoyalty.availablePoints, subtotal, db.settings)
+    val effectivePosLoyaltyPts = if (db.settings.loyaltyEnabled) loyaltyRedeemedPts.coerceIn(0, posMaxRedeemPts) else 0
+    val effectivePosLoyaltyAed = kotlin.math.round(effectivePosLoyaltyPts * AtelierLogic.loyaltyRedeemValue(db.settings) * 100.0) / 100.0
+    val discountAmt = (discountAmtStr.toDoubleOrNull() ?: 0.0).coerceIn(0.0, subtotal)
+    val discountType = when {
+        discountAmt <= 0.0 -> ""
+        discountLabel == "Percent (%)" -> "percent"
+        else -> "fixed"
+    }
+    val discountValNum = if (discountType == "percent") (discountPctStr.toDoubleOrNull() ?: 0.0) else discountAmt
+    val shippingAmt = (shippingStr.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0)
+    val afterDiscount = (subtotal - discountAmt).coerceAtLeast(0.0)
+    val vat = if (removeTax) 0.0 else AtelierLogic.extractIncludedVat(afterDiscount, db.settings.vatRate)
+    val total = (afterDiscount + shippingAmt).coerceAtLeast(0.0)
+    val posEstEarnedPts = AtelierLogic.calculateEarnedPoints(total, db.settings)
+    val taxableNet = (afterDiscount - vat).coerceAtLeast(0.0)
+    val rawPaidInput = paidAmountStr.toDoubleOrNull() ?: total
+    val paidAmountVal = rawPaidInput.coerceIn(0.0, total)
+    val dueAmountVal = (total - paidAmountVal).coerceAtLeast(0.0)
+    val rawCashTendered = cashTenderedStr.toDoubleOrNull() ?: paidAmountVal
+    val cashTendered = if (paymentMode == PaymentModes.CASH && rawPaidInput > paidAmountVal) {
+        maxOf(rawCashTendered, rawPaidInput)
+    } else {
+        rawCashTendered
+    }
+    val changeDue = (cashTendered - paidAmountVal).coerceAtLeast(0.0)
+
+    fun resetCartFields() {
+        cart.clear()
+        customerName = ""
+        customerPhone = ""
+        discountLabel = "No Discount"
+        discountValStr = ""
+        discountPctStr = ""
+        discountAmtStr = ""
+        loyaltyRedeemedPts = 0
+        removeTax = false
+        shippingStr = ""
+        billNote = ""
+        paidAmountStr = ""
+        cashTenderedStr = ""
+        splitCashStr = ""
+        splitCardStr = ""
+    }
+
+    fun sendPosInvoiceWhatsApp(sale: RetailSale) {
+        val effPaid = if (sale.paidAmount >= 0.0) sale.paidAmount else (sale.totalAmount - sale.dueAmount).coerceAtLeast(0.0)
+        val effDue = sale.dueAmount.coerceAtLeast(0.0)
+        val lines = buildString {
+            append("*${db.settings.name}*\n")
+            append("${AtelierLogic.shopNameAr(db.settings)}\n")
+            append("Invoice / الفاتورة: ${sale.billNo}\n")
+            append("Date / التاريخ: ${sale.dateIso.take(10)}\n")
+            append("Customer / العميل: ${sale.customerName.ifBlank { "Walk-In Customer" }}\n")
+            append("----------------\n")
+            sale.items.forEach { line ->
+                append("${line.qty} x ${line.name} — ${AtelierLogic.formatMoney(line.price * line.qty, db.settings.currency)}\n")
+                if (line.note.isNotBlank()) append("  Note / ملاحظة: ${line.note}\n")
+            }
+            append("----------------\n")
+            if (sale.discountAmount > 0.0) append("Discount / الخصم: -${AtelierLogic.formatMoney(sale.discountAmount, db.settings.currency)}\n")
+            if (sale.shippingAmount > 0.0) append("Shipping / التوصيل: ${AtelierLogic.formatMoney(sale.shippingAmount, db.settings.currency)}\n")
+            append("*Total Amount / الإجمالي: ${AtelierLogic.formatMoney(sale.totalAmount, db.settings.currency)}*\n")
+            append("Paid Amount / المدفوع: ${AtelierLogic.formatMoney(effPaid, db.settings.currency)}\n")
+            if (sale.paymentMode.equals("Cash", true) && (sale.cashTendered > effPaid + 0.009 || sale.changeDue > 0.009)) {
+                val waTender = maxOf(sale.cashTendered, effPaid + sale.changeDue)
+                val waChange = maxOf(sale.changeDue, (waTender - effPaid).coerceAtLeast(0.0))
+                append("Cash Received / نقداً: ${AtelierLogic.formatMoney(waTender, db.settings.currency)}\n")
+                append("*Change Due / الباقي: ${AtelierLogic.formatMoney(waChange, db.settings.currency)}*\n")
+            }
+            append("Due / المتبقي: ${AtelierLogic.formatMoney(effDue, db.settings.currency)}\n")
+            if (db.settings.loyaltyEnabled) {
+                val earnedPtsWa = AtelierLogic.calculateEarnedPoints(sale.totalAmount, db.settings)
+                val redPtsWa = sale.loyaltyPointsRedeemed.coerceAtLeast(0)
+                if (earnedPtsWa > 0 || redPtsWa > 0) {
+                    val partsEn = buildList {
+                        if (earnedPtsWa > 0) add("+$earnedPtsWa pts earned")
+                        if (redPtsWa > 0) add("-$redPtsWa pts redeemed")
+                    }.joinToString(" · ")
+                    val partsAr = buildList {
+                        if (earnedPtsWa > 0) add("+$earnedPtsWa نقطة مكتسبة")
+                        if (redPtsWa > 0) add("-$redPtsWa نقطة مستبدلة")
+                    }.joinToString(" · ")
+                    append("Loyalty / نقاط الولاء: $partsEn | $partsAr\n")
+                }
+            }
+            if (sale.billNote.isNotBlank()) append("Note / ملاحظة: ${sale.billNote}\n")
+            append("${AtelierLogic.posPolicyWhatsApp(db.settings)}\n")
+            append("Thank you for shopping with us · شكراً لتسوقكم معنا")
+        }
+        val cleanPhone = sale.customerPhone.filter { it.isDigit() }
+        val normalizedPhone = when {
+            cleanPhone.startsWith("00") -> cleanPhone.drop(2)
+            cleanPhone.startsWith("05") && cleanPhone.length == 10 -> "971${cleanPhone.drop(1)}"
+            cleanPhone.startsWith("5") && cleanPhone.length == 9 -> "971$cleanPhone"
+            else -> cleanPhone
+        }
+        val launched = runCatching {
+            val intent = if (normalizedPhone.length >= 9) {
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$normalizedPhone?text=${Uri.encode(lines)}"))
+            } else {
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, lines)
+                }
+            }
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+        if (!launched) onShowToast("Could not open WhatsApp or share menu.")
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -416,7 +605,54 @@ fun PosRegisterScreen(
                         }
                     }
 
+                    if (db.heldPosBills.isNotEmpty()) {
+                        Surface(
+                            onClick = { showHeldBillsDialog = true },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Color(0xFFEEF2FF),
+                            border = BorderStroke(1.dp, Color(0xFF6B63E6)),
+                            modifier = Modifier.height(48.dp).testTag("pos_held_bills_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.History,
+                                    contentDescription = null,
+                                    tint = Color(0xFF6B63E6),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    "Held (${db.heldPosBills.size})",
+                                    color = Color(0xFF4338CA),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
                     if (showStock) {
+                        Surface(
+                            onClick = { editingFabric = null; showFabricEditor = true },
+                            shape = RoundedCornerShape(12.dp),
+                            color = NavyObsidian,
+                            border = BorderStroke(1.dp, BurnishedGold),
+                            modifier = Modifier.height(48.dp).testTag("pos_add_fabric_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(Icons.Default.Layers, contentDescription = null, tint = GoldLight, modifier = Modifier.size(16.dp))
+                                Text("+ Fabric", color = GoldLight, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
+                            }
+                        }
+
                         Surface(
                             onClick = { editingProduct = null; showProductEditor = true },
                             shape = RoundedCornerShape(12.dp),
@@ -668,9 +904,18 @@ fun PosRegisterScreen(
                         stdMeters = db.settings.fabricMetersStandard,
                         u48Meters = db.settings.fabricMetersUnder48,
                         onOpenDetails = { detailProductId = product.id },
-                        onEdit = { editingProduct = product; showProductEditor = true },
+                        onEdit = {
+                            if (AtelierLogic.isFabricRoll(product)) {
+                                editingFabric = product
+                                showFabricEditor = true
+                            } else {
+                                editingProduct = product
+                                showProductEditor = true
+                            }
+                        },
                         onAdjustStock = { delta -> onAdjustStock(product.id, delta) },
-                        onAddToCart = { addToCart(product); onShowToast("Added ${product.name} to cart") }
+                        onAddToCart = { addToCart(product); onShowToast("Added ${product.name} to cart") },
+                        onDelete = { productPendingDelete = product }
                     )
                 }
             } else {
@@ -721,9 +966,9 @@ fun PosRegisterScreen(
                                 .horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            PosCategoryChip("All Items", selectedCatId == "ALL") { selectedCatId = "ALL" }
-                            db.categories.forEach { cat ->
-                                PosCategoryChip(cat.name, selectedCatId == cat.id) { selectedCatId = cat.id }
+                            PosCategoryChip("All Items", effectiveCatId == "ALL") { selectedCatId = "ALL" }
+                            posCategories.forEach { cat ->
+                                PosCategoryChip(cat.name, effectiveCatId == cat.id) { selectedCatId = cat.id }
                             }
                         }
                     }
@@ -835,321 +1080,255 @@ fun PosRegisterScreen(
         }
     }
 
-    // POS Cart Modal matching screenshot #4
+    // Full-screen POS Cart & Bill Details matching IMG_1156
     if (showCartModal) {
         Dialog(
             onDismissRequest = { showCartModal = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
         ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth(0.95f)
-                    .padding(vertical = 14.dp),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.ShoppingBag, contentDescription = null, tint = BurnishedGold, modifier = Modifier.size(20.dp))
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "POS Cart ($cartCount)",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            color = MaterialTheme.colorScheme.surfaceContainerLowest
-                        ) {
-                            IconButton(onClick = { showCartModal = false }) {
-                                Icon(Icons.Default.Close, contentDescription = "Close cart", modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-
-                    HorizontalDivider()
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(
-                            value = customerName,
-                            onValueChange = { customerName = it },
-                            placeholder = { Text("Client Name (opt.)", fontSize = 12.sp) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.weight(1f)
-                        )
-                        OutlinedTextField(
-                            value = customerPhone,
-                            onValueChange = { customerPhone = it },
-                            placeholder = { Text("Mobile # (opt.)", fontSize = 12.sp) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    if (cart.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(84.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                "Tap any item from the catalog to add to cart",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+            PosCartFullScreen(
+                cart = cart,
+                currency = db.settings.currency,
+                vatRate = db.settings.vatRate,
+                customerName = customerName,
+                customerPhone = customerPhone,
+                discountPctStr = discountPctStr,
+                discountAmtStr = discountAmtStr,
+                removeTax = removeTax,
+                shippingStr = shippingStr,
+                billNote = billNote,
+                heldBillsCount = db.heldPosBills.size,
+                onCustomerChange = { name, phone ->
+                    customerName = name
+                    customerPhone = phone
+                },
+                onUpdateQty = { idx, delta ->
+                    val current = cart.getOrNull(idx) ?: return@PosCartFullScreen
+                    if (delta < 0) {
+                        if (current.qty <= 1) cart.removeAt(idx)
+                        else cart[idx] = current.copy(qty = current.qty - 1)
                     } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            cart.forEachIndexed { idx, line ->
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(line.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            MonoText(AtelierLogic.formatMoney(line.price * line.qty, db.settings.currency), fontSize = 12, color = GoldDark)
-                                        }
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(onClick = {
-                                                if (line.qty <= 1) cart.removeAt(idx)
-                                                else cart[idx] = line.copy(qty = line.qty - 1)
-                                            }) {
-                                                Icon(Icons.Default.Remove, contentDescription = "Decrease qty", modifier = Modifier.size(16.dp))
-                                            }
-                                            Text("${line.qty}", fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold)
-                                            IconButton(onClick = {
-                                                val prod = db.products.find { it.id == line.productId }
-                                                if (prod != null) addToCart(prod)
-                                            }) {
-                                                Icon(Icons.Default.Add, contentDescription = "Increase qty", modifier = Modifier.size(16.dp))
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                        val prod = db.products.find { it.id == current.productId }
+                        if (prod != null && current.qty >= prod.stock) {
+                            onShowToast("Only ${prod.stock} left: ${prod.name}")
+                        } else {
+                            cart[idx] = current.copy(qty = current.qty + 1)
                         }
                     }
-
-                    com.example.ui.components.DiscountControl(
-                        discountType = if (discountLabel == "No Discount") "None" else discountLabel,
-                        discountValueStr = discountValStr,
-                        discountAmount = discountAmt,
-                        currency = db.settings.currency,
-                        onTypeChange = { next ->
-                            discountLabel = if (next == "None") "No Discount" else next
-                            if (next == "None") discountValStr = ""
-                        },
-                        onValueChange = { discountValStr = it },
-                        testTagPrefix = "pos_discount"
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        PosAmountRow("Subtotal", subtotal, db.settings.currency)
-                        if (discountAmt > 0) {
-                            val dTag = AtelierLogic.formatDiscountTag(discountType, discountValStr.toDoubleOrNull() ?: 0.0)
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    "Discount${if (dTag.isNotEmpty()) " ($dTag)" else ""}",
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                                    color = EmeraldSuccess
-                                )
-                                DirhamAmountText(
-                                    amount = discountAmt,
-                                    currency = db.settings.currency,
-                                    prefix = "-",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = EmeraldSuccess,
-                                    fontFamily = JetBrainsMonoFamily
-                                )
-                            }
-                        }
-                        PosAmountRow("Taxable Net (Excl. VAT)", taxableNet, db.settings.currency)
-                        PosAmountRow("Included 5% UAE VAT", vat, db.settings.currency)
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Total", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                            DirhamAmountText(
-                                amount = total,
-                                currency = db.settings.currency,
-                                fontFamily = JetBrainsMonoFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 18.sp,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                },
+                onUpdatePrice = { idx, newPrice ->
+                    val current = cart.getOrNull(idx) ?: return@PosCartFullScreen
+                    cart[idx] = current.copy(price = newPrice)
+                },
+                onUpdateItemNote = { idx, note ->
+                    val current = cart.getOrNull(idx) ?: return@PosCartFullScreen
+                    cart[idx] = current.copy(note = note)
+                },
+                onDiscountPctChange = { rawPct ->
+                    loyaltyRedeemedPts = 0
+                    discountPctStr = rawPct
+                    val pct = (rawPct.toDoubleOrNull() ?: 0.0).coerceIn(0.0, 100.0)
+                    discountLabel = if (pct > 0.0) "Percent (%)" else "No Discount"
+                    discountAmtStr = if (pct > 0.0 && subtotal > 0.0) {
+                        val amt = subtotal * (pct / 100.0)
+                        String.format(Locale.US, "%.2f", amt).trimEnd('0').trimEnd('.')
+                    } else {
+                        ""
                     }
-
-                    // Segmented Payment Modes bar: Cash | Card | Bank | Split
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            listOf(
-                                PaymentModes.CASH to "Cash",
-                                PaymentModes.CARD to "Card",
-                                PaymentModes.BANK_TRANSFER to "Bank",
-                                PaymentModes.SPLIT to "Split"
-                            ).forEach { (mode, label) ->
-                                val sel = paymentMode == mode
-                                Surface(
-                                    onClick = { paymentMode = mode },
-                                    shape = RoundedCornerShape(9.dp),
-                                    color = if (sel) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-                                    modifier = Modifier.weight(1f).height(42.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            label,
-                                            fontSize = 12.sp,
-                                            fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                },
+                onDiscountAmtChange = { rawAmt ->
+                    loyaltyRedeemedPts = 0
+                    discountAmtStr = rawAmt
+                    val amt = (rawAmt.toDoubleOrNull() ?: 0.0).coerceIn(0.0, subtotal)
+                    discountLabel = if (amt > 0.0) "Fixed (AED)" else "No Discount"
+                    discountPctStr = if (amt > 0.0 && subtotal > 0.0) {
+                        val pct = (amt / subtotal) * 100.0
+                        String.format(Locale.US, "%.2f", pct).trimEnd('0').trimEnd('.')
+                    } else {
+                        ""
                     }
-
-                    if (paymentMode == PaymentModes.CASH && cart.isNotEmpty()) {
-                        OutlinedTextField(
-                            value = cashTenderedStr,
-                            onValueChange = { cashTenderedStr = it },
-                            label = { Text("Cash Tendered (${db.settings.currency})") },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
+                },
+                onRemoveTaxChange = { removeTax = it },
+                onShippingChange = { shippingStr = it },
+                onBillNoteChange = { billNote = it },
+                onClearCart = { resetCartFields() },
+                onHoldBill = {
+                    if (cart.isNotEmpty()) {
+                        val held = HeldPosBill(
+                            id = AtelierLogic.uid("hold"),
+                            label = "HOLD-${db.heldPosBills.size + 1}",
+                            customerName = customerName,
+                            customerPhone = customerPhone,
+                            items = cart.toList(),
+                            discountType = discountType,
+                            discountValue = discountValNum,
+                            removeTax = removeTax,
+                            shippingAmount = shippingAmt,
+                            billNote = billNote,
+                            savedAtIso = nowIso()
                         )
-                        Text(
-                            "Change Due: ${AtelierLogic.formatMoney(changeDue, db.settings.currency)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = EmeraldSuccess
-                        )
-                    } else if (paymentMode == PaymentModes.SPLIT && cart.isNotEmpty()) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = splitCashStr,
-                                onValueChange = { splitCashStr = it },
-                                label = { Text("Cash") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                            OutlinedTextField(
-                                value = splitCardStr,
-                                onValueChange = { splitCardStr = it },
-                                label = { Text("Card") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        onSaveHeldBill(held)
+                        resetCartFields()
+                        showCartModal = false
                     }
-
-                    Button(
-                        onClick = {
-                            val cAmt = when (paymentMode) {
-                                PaymentModes.CASH -> total
-                                PaymentModes.SPLIT -> splitCashStr.toDoubleOrNull() ?: 0.0
-                                else -> 0.0
-                            }
-                            val cardAmt = when (paymentMode) {
-                                PaymentModes.CARD -> total
-                                PaymentModes.SPLIT -> splitCardStr.toDoubleOrNull() ?: 0.0
-                                else -> 0.0
-                            }
-                            val trAmt = if (paymentMode == PaymentModes.BANK_TRANSFER) total else 0.0
-                            val sale = RetailSale(
-                                id = AtelierLogic.uid("ret"),
-                                billNo = AtelierLogic.formatBillNo(db.settings.posBillPrefix, db.settings.nextRetailBillNumber, "R-"),
-                                customerName = customerName.ifBlank { "Walk-in Client" },
-                                customerPhone = customerPhone,
-                                staffName = activeStaffName,
-                                dateIso = nowIso(),
-                                items = cart.toList(),
-                                subtotal = subtotal,
-                                discountType = discountType,
-                                discountValue = discountValStr.toDoubleOrNull() ?: 0.0,
-                                discountAmount = discountAmt,
-                                totalAmount = total,
-                                vatAmount = vat,
-                                paymentMode = paymentMode,
-                                cashAmount = cAmt,
-                                cardAmount = cardAmt,
-                                transferAmount = trAmt,
-                                cashTendered = if (paymentMode == PaymentModes.CASH) cashTendered else cAmt,
-                                changeDue = if (paymentMode == PaymentModes.CASH) changeDue else 0.0
-                            )
-                            onCompleteSale(sale)
-                            cart.clear()
-                            customerName = ""
-                            customerPhone = ""
-                            discountLabel = "No Discount"
-                            discountValStr = ""
-                            showCartModal = false
-                            receiptSale = sale
-                        },
-                        enabled = cart.isNotEmpty(),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = NavyObsidian,
-                            contentColor = Color.White,
-                            disabledContainerColor = Color(0xFF94A3B8),
-                            disabledContentColor = Color.White
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("pos_complete_sale_button")
-                    ) {
-                        Text(
-                            "Complete Sale · ${AtelierLogic.formatMoney(total, db.settings.currency)}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                    }
+                },
+                onOpenHeldBills = { showHeldBillsDialog = true },
+                onOpenPayment = {
+                    val fmtTotal = if (total % 1.0 == 0.0) total.toInt().toString() else String.format(Locale.US, "%.2f", total)
+                    paidAmountStr = fmtTotal
+                    cashTenderedStr = fmtTotal
+                    splitCashStr = String.format(Locale.US, "%.0f", total / 2.0)
+                    splitCardStr = String.format(Locale.US, "%.0f", total - kotlin.math.floor(total / 2.0))
+                    showPaymentDialog = true
+                },
+                onBack = { showCartModal = false },
+                loyaltyEnabled = db.settings.loyaltyEnabled,
+                loyaltyAvailablePoints = posClientLoyalty.availablePoints,
+                loyaltyAvailableValueAed = posClientLoyalty.valueAed,
+                loyaltyRedeemedPoints = effectivePosLoyaltyPts,
+                loyaltyMinRedeem = AtelierLogic.loyaltyMinRedeem(db.settings),
+                loyaltyMaxRedeem = posMaxRedeemPts,
+                loyaltyMaxRedeemValueAed = AtelierLogic.loyaltyValueAed(posMaxRedeemPts, db.settings),
+                loyaltyRedeemUnitValue = AtelierLogic.loyaltyRedeemValue(db.settings),
+                loyaltyEstimatedEarned = posEstEarnedPts,
+                loyaltyRedeemValueAed = effectivePosLoyaltyAed,
+                savedCustomers = remember(db.orders, db.retailSales, db.settings.loyaltyEnabled, db.settings.loyaltyEarnPer100Aed, db.settings.loyaltyRedeemValuePerPoint) {
+                    AtelierLogic.savedCustomers(db.orders, db.retailSales, db.settings)
+                },
+                onRedeemLoyalty = {
+                    val amt = AtelierLogic.loyaltyValueAed(posMaxRedeemPts, db.settings)
+                    loyaltyRedeemedPts = posMaxRedeemPts
+                    discountLabel = "Fixed (AED)"
+                    discountAmtStr = if (amt % 1.0 == 0.0) amt.toInt().toString() else amt.toString()
+                    discountPctStr = if (subtotal > 0.0) {
+                        String.format(Locale.US, "%.2f", (amt / subtotal) * 100.0).trimEnd('0').trimEnd('.')
+                    } else ""
+                },
+                onClearLoyalty = {
+                    loyaltyRedeemedPts = 0
+                    discountLabel = "No Discount"
+                    discountAmtStr = ""
+                    discountPctStr = ""
                 }
-            }
+            )
+        }
+    }
+
+    if (showPaymentDialog) {
+        PosPaymentSheetDialog(
+            total = total,
+            currency = db.settings.currency,
+            paymentMode = paymentMode,
+            paidAmountStr = paidAmountStr,
+            cashTenderedStr = cashTenderedStr,
+            splitCashStr = splitCashStr,
+            splitCardStr = splitCardStr,
+            onPaymentModeChange = { paymentMode = it },
+            onPaidAmountChange = { paidAmountStr = it },
+            onCashTenderedChange = { cashTenderedStr = it },
+            onSplitCashChange = { splitCashStr = it },
+            onSplitCardChange = { splitCardStr = it },
+            onConfirm = {
+                val cAmt = when (paymentMode) {
+                    PaymentModes.CASH -> paidAmountVal
+                    PaymentModes.SPLIT -> (splitCashStr.toDoubleOrNull() ?: 0.0).coerceAtMost(paidAmountVal)
+                    else -> 0.0
+                }
+                val cardAmt = when (paymentMode) {
+                    PaymentModes.CARD -> paidAmountVal
+                    PaymentModes.SPLIT -> (splitCardStr.toDoubleOrNull() ?: 0.0).coerceAtMost(paidAmountVal)
+                    else -> 0.0
+                }
+                val trAmt = if (paymentMode == PaymentModes.BANK_TRANSFER) paidAmountVal else 0.0
+                val saleStatus = if (dueAmountVal > 0.01) "Due" else "Paid"
+                val sale = RetailSale(
+                    id = AtelierLogic.uid("ret"),
+                    billNo = AtelierLogic.formatBillNo(db.settings.posBillPrefix, db.settings.nextRetailBillNumber, "R-"),
+                    customerName = customerName.ifBlank { "Walk-In Customer" },
+                    customerPhone = customerPhone,
+                    staffName = activeStaffName,
+                    dateIso = nowIso(),
+                    items = cart.toList(),
+                    subtotal = subtotal,
+                    discountType = discountType,
+                    discountValue = discountValNum,
+                    discountAmount = discountAmt,
+                    totalAmount = total,
+                    vatAmount = vat,
+                    paymentMode = paymentMode,
+                    cashAmount = cAmt,
+                    cardAmount = cardAmt,
+                    transferAmount = trAmt,
+                    cashTendered = if (paymentMode == PaymentModes.CASH) cashTendered else cAmt,
+                    changeDue = if (paymentMode == PaymentModes.CASH) changeDue else 0.0,
+                    status = saleStatus,
+                    shippingAmount = shippingAmt,
+                    taxRemoved = removeTax,
+                    billNote = billNote,
+                    paidAmount = paidAmountVal,
+                    dueAmount = dueAmountVal,
+                    loyaltyPointsRedeemed = effectivePosLoyaltyPts
+                )
+                onCompleteSale(sale)
+                resetCartFields()
+                showPaymentDialog = false
+                showCartModal = false
+                successSale = sale
+            },
+            onDismiss = { showPaymentDialog = false }
+        )
+    }
+
+    if (showHeldBillsDialog) {
+        HeldBillsDialog(
+            heldBills = db.heldPosBills,
+            currency = db.settings.currency,
+            onResume = { bill ->
+                cart.clear()
+                cart.addAll(bill.items)
+                customerName = bill.customerName
+                customerPhone = bill.customerPhone
+                removeTax = bill.removeTax
+                shippingStr = if (bill.shippingAmount > 0.0) bill.shippingAmount.toString().removeSuffix(".0") else ""
+                billNote = bill.billNote
+                val sub = bill.items.sumOf { it.price * it.qty }
+                val discAmt = AtelierLogic.computeDiscount(sub, bill.discountType, bill.discountValue)
+                if (discAmt > 0.0 && sub > 0.0) {
+                    discountAmtStr = String.format(Locale.US, "%.2f", discAmt).trimEnd('0').trimEnd('.')
+                    discountPctStr = String.format(Locale.US, "%.2f", (discAmt / sub) * 100.0).trimEnd('0').trimEnd('.')
+                    discountLabel = if (bill.discountType == "percent") "Percent (%)" else "Fixed (AED)"
+                } else {
+                    discountAmtStr = ""
+                    discountPctStr = ""
+                    discountLabel = "No Discount"
+                }
+                onDeleteHeldBill(bill.id)
+                showHeldBillsDialog = false
+                showCartModal = true
+            },
+            onDelete = { onDeleteHeldBill(it) },
+            onDismiss = { showHeldBillsDialog = false }
+        )
+    }
+
+    successSale?.let { completed ->
+        Dialog(
+            onDismissRequest = { successSale = null },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            PosPaymentSuccessScreen(
+                sale = completed,
+                currency = db.settings.currency,
+                onNextSale = { successSale = null },
+                onPrintReceipt = { receiptSale = completed },
+                onSendInvoice = { sendPosInvoiceWhatsApp(completed) }
+            )
         }
     }
 
@@ -1207,8 +1386,13 @@ fun PosRegisterScreen(
                 onAdjustVariantMeters = { variantId, delta -> onAdjustVariantMeters(prod.id, variantId, delta) },
                 onEdit = {
                     detailProductId = null
-                    editingProduct = prod
-                    showProductEditor = true
+                    if (AtelierLogic.isFabricRoll(prod)) {
+                        editingFabric = prod
+                        showFabricEditor = true
+                    } else {
+                        editingProduct = prod
+                        showProductEditor = true
+                    }
                 },
                 onAddToCart = {
                     addToCart(prod)
@@ -1216,6 +1400,10 @@ fun PosRegisterScreen(
                 },
                 onPrintBarcodeLabel = {
                     labelProduct = prod
+                },
+                onDelete = {
+                    detailProductId = null
+                    productPendingDelete = prod
                 },
                 onDismiss = { detailProductId = null }
             )
@@ -1246,7 +1434,72 @@ fun PosRegisterScreen(
             onSaveAndPrintLabel = { saved ->
                 labelProduct = saved
             },
+            onDelete = editingProduct?.let { prod ->
+                {
+                    onDeleteProduct(prod.id)
+                    cart.removeAll { it.productId == prod.id }
+                }
+            },
             onDismiss = { showProductEditor = false }
+        )
+    }
+
+    if (showFabricEditor) {
+        AddFabricDialog(
+            initial = editingFabric,
+            categories = db.categories,
+            fabricOptions = db.fabricOptions,
+            settings = db.settings,
+            onSave = { product, regName, defRate, defPerPc ->
+                if (editingFabric == null) onAddProduct(product) else onUpdateProduct(product)
+                if (regName.isNotBlank()) onAddFabricOption(regName)
+                if (defRate != null || defPerPc != null) {
+                    onUpdateSettings { s ->
+                        s.copy(
+                            fabricPrices = if (defRate != null && defRate > 0.0) s.fabricPrices + (regName to defRate) else s.fabricPrices,
+                            fabricMetersMap = if (defPerPc != null && defPerPc > 0.0) s.fabricMetersMap + (regName to defPerPc) else s.fabricMetersMap
+                        )
+                    }
+                }
+                onShowToast(
+                    if (editingFabric == null) {
+                        "Added fabric ${product.name} (${product.variants.size} color(s), ${AtelierLogic.formatMeters(product.stockMeters)})"
+                    } else {
+                        "Updated fabric ${product.name}"
+                    }
+                )
+            },
+            onDismiss = { showFabricEditor = false },
+            onDelete = editingFabric?.let { fab -> { onDeleteProduct(fab.id) } }
+        )
+    }
+
+    productPendingDelete?.let { prod ->
+        val isFab = AtelierLogic.isFabricRoll(prod)
+        AlertDialog(
+            onDismissRequest = { productPendingDelete = null },
+            title = { Text(if (isFab) "Delete Fabric Roll?" else "Delete Item?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    if (isFab) "Remove \"${prod.name}\" and all its color variations from Stock?"
+                    else "Remove \"${prod.name}\" from POS and Stock?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteProduct(prod.id)
+                        cart.removeAll { it.productId == prod.id }
+                        productPendingDelete = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_stock_fabric_button")
+                ) {
+                    Text("Delete", color = CrimsonError, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { productPendingDelete = null }) { Text("Cancel") }
+            }
         )
     }
 
@@ -1328,12 +1581,18 @@ private fun PosReceiptDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    var printMode by remember { mutableStateOf("A4") }
+    val isThermal = printMode == "THERMAL_80"
     val isClosed = sale.status.equals("Cancelled", true) || sale.status.equals("Refunded", true)
     val taxableNet = (sale.totalAmount - sale.vatAmount).coerceAtLeast(0.0)
     val qrPayload = remember(sale, settings) { PdfPrintEngine.buildPosQrPayload(sale, settings) }
     val barCode = remember(sale) {
         sale.billNo.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "R-501" }
     }
+    val arName = AtelierLogic.shopNameAr(settings)
+    val arAddr = AtelierLogic.shopAddressAr(settings)
+    val arPhone = AtelierLogic.shopPhoneAr(settings)
+    val arTrn = AtelierLogic.toArabicDigits(settings.trn)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1360,7 +1619,7 @@ private fun PosReceiptDialog(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "ISO A4 PDF · 210 × 297 mm",
+                            if (isThermal) "Thermal Roll · 80 mm Printer" else "ISO A4 PDF · 210 × 297 mm",
                             style = MaterialTheme.typography.labelSmall,
                             color = BurnishedGold,
                             fontWeight = FontWeight.SemiBold
@@ -1371,69 +1630,149 @@ private fun PosReceiptDialog(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(6.dp))
+
+                // 2-option printer format switcher: A4 Invoice vs Thermal 80mm
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("A4" to "A4 Invoice", "THERMAL_80" to "Thermal 80mm").forEach { (key, lbl) ->
+                        val active = printMode == key
+                        Surface(
+                            onClick = { printMode = key },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) NavyObsidian else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, if (active) BurnishedGold else MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("pos_format_$key")
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+                                Text(
+                                    lbl,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (active) GoldLight else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState())
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(Color.White)
-                        .border(1.5.dp, NavyObsidian, RoundedCornerShape(12.dp))
-                        .padding(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        ShopLogoImage(
-                            settings = settings,
-                            contentDescription = settings.name,
-                            modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
+                        .then(
+                            if (isThermal) Modifier.fillMaxWidth(0.84f).align(Alignment.CenterHorizontally)
+                            else Modifier.fillMaxWidth()
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(settings.name, fontSize = 14.sp, color = NavyObsidian, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val arName = settings.nameAr.ifBlank { "ماي ستايل للملابس الرجالية" }
-                            Text(arName, fontSize = 10.sp, color = GoldDark, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("TRN: ${settings.trn} · Tel: ${settings.phone}", fontSize = 9.sp, color = Color(0xFF64748B), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = if (isClosed) CrimsonError else NavyObsidian
+                        .clip(RoundedCornerShape(if (isThermal) 8.dp else 12.dp))
+                        .background(Color.White)
+                        .border(1.5.dp, if (isThermal) Color.Black else NavyObsidian, RoundedCornerShape(if (isThermal) 8.dp else 12.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isThermal) 4.dp else 6.dp)
+                ) {
+                    if (isThermal) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.5.dp)
                         ) {
-                            Text(
-                                if (isClosed) sale.status.uppercase() else "TAX INVOICE",
-                                color = GoldLight,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                            ShopLogoImage(
+                                settings = settings,
+                                contentDescription = settings.name,
+                                modifier = Modifier.size(34.dp)
                             )
+                            Text(settings.name, fontSize = 13.sp, color = Color.Black, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                            Text(arName, fontSize = 11.sp, color = Color.Black, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                            if (settings.address.isNotBlank()) {
+                                Text(settings.address, fontSize = 8.sp, color = Color(0xFF1E293B), textAlign = TextAlign.Center, lineHeight = 10.sp)
+                            }
+                            Text(arAddr, fontSize = 8.2.sp, color = Color.Black, textAlign = TextAlign.Center, lineHeight = 10.5.sp)
+                            Text("TRN: ${settings.trn}", fontSize = 8.5.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text("Tel: ${settings.phone}", fontSize = 8.5.sp, color = Color.Black, fontWeight = FontWeight.Bold, fontFamily = JetBrainsMonoFamily)
+                            if (arPhone.isNotBlank()) {
+                                Text("هاتف: $arPhone", fontSize = 8.8.sp, color = Color.Black, fontWeight = FontWeight.Bold)
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = Color.White,
+                                border = BorderStroke(1.dp, Color.Black),
+                                modifier = Modifier.padding(top = 3.dp)
+                            ) {
+                                Text(
+                                    if (isClosed) sale.status.uppercase() else "TAX INVOICE · فاتورة ضريبية",
+                                    fontSize = 8.sp,
+                                    color = Color.Black,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ShopLogoImage(
+                                settings = settings,
+                                contentDescription = settings.name,
+                                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(7.dp))
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(settings.name, fontSize = 13.5.sp, color = NavyObsidian, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(arName, fontSize = 10.sp, color = GoldDark, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (settings.address.isNotBlank()) {
+                                    Text(settings.address, fontSize = 8.sp, color = Color(0xFF64748B), maxLines = 2, lineHeight = 9.5.sp)
+                                }
+                                Text(arAddr, fontSize = 8.sp, color = Color(0xFF334155), maxLines = 2, lineHeight = 10.sp)
+                                Text("TRN: ${settings.trn} · Tel: ${settings.phone}", fontSize = 8.5.sp, color = NavyObsidian, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (arPhone.isNotBlank()) {
+                                    Text("هاتف: $arPhone · الرقم الضريبي: $arTrn", fontSize = 8.5.sp, color = NavyObsidian, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (isClosed) CrimsonError else NavyObsidian
+                            ) {
+                                Text(
+                                    if (isClosed) sale.status.uppercase() else "TAX INVOICE",
+                                    color = GoldLight,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
 
-                    HorizontalDivider(color = Color(0xFFE2E8F0))
+                    HorizontalDivider(color = if (isThermal) Color.Black else Color(0xFFE2E8F0))
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("BILL TO", fontSize = 8.sp, fontWeight = FontWeight.Bold, color = GoldDark)
-                            Text(sale.customerName.ifBlank { "Walk-in Client" }, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("BILL TO / العميل", fontSize = 7.8.sp, fontWeight = FontWeight.Bold, color = if (isThermal) Color.Black else GoldDark)
+                            Text(sale.customerName.ifBlank { "Walk-in Client" }, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = if (isThermal) Color.Black else NavyObsidian, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (sale.customerPhone.isNotBlank()) {
-                                Text(sale.customerPhone, fontFamily = JetBrainsMonoFamily, fontSize = 9.5.sp, color = Color(0xFF475569))
+                                Text(sale.customerPhone, fontFamily = JetBrainsMonoFamily, fontSize = 9.sp, color = Color(0xFF475569))
                             }
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Date: ${sale.dateIso.take(10)}", fontSize = 9.sp, color = Color(0xFF475569))
-                            Text("Mode: ${sale.paymentMode}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = NavyObsidian)
-                            Text("Cashier: ${sale.staffName}", fontSize = 8.5.sp, color = Color(0xFF64748B))
+                            Text("Date: ${sale.dateIso.take(10)}", fontSize = 8.8.sp, color = if (isThermal) Color.Black else Color(0xFF475569))
+                            Text("Mode: ${sale.paymentMode}", fontSize = 9.2.sp, fontWeight = FontWeight.Bold, color = if (isThermal) Color.Black else NavyObsidian)
+                            Text("Cashier: ${sale.staffName}", fontSize = 8.2.sp, color = Color(0xFF64748B))
                         }
                     }
 
-                    HorizontalDivider(color = NavyObsidian, thickness = 1.dp)
+                    HorizontalDivider(color = if (isThermal) Color.Black else NavyObsidian, thickness = 1.dp)
 
                     sale.items.forEachIndexed { idx, line ->
                         Row(
@@ -1442,55 +1781,96 @@ private fun PosReceiptDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("${idx + 1}. ${line.name}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = NavyObsidian, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${line.sku} · Qty ${line.qty}", fontSize = 8.8.sp, color = Color(0xFF64748B))
+                                Text("${idx + 1}. ${line.name}", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = if (isThermal) Color.Black else NavyObsidian, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${line.sku} · Qty ${line.qty}", fontSize = 8.5.sp, color = Color(0xFF475569))
+                                if (line.note.isNotBlank()) {
+                                    Text("Note: ${line.note}", fontSize = 8.sp, color = Color(0xFFD97706))
+                                }
                             }
                             DirhamAmountText(
                                 amount = line.price * line.qty,
                                 currency = settings.currency,
-                                color = NavyObsidian,
-                                fontSize = 11.sp,
+                                color = if (isThermal) Color.Black else NavyObsidian,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = JetBrainsMonoFamily
                             )
                         }
                     }
 
-                    HorizontalDivider(color = Color(0xFFE2E8F0))
+                    HorizontalDivider(color = if (isThermal) Color.Black else Color(0xFFE2E8F0))
+
+                    val effPaidPrev = if (sale.paidAmount >= 0.0) sale.paidAmount else (sale.totalAmount - sale.dueAmount).coerceAtLeast(0.0)
+                    val effDuePrev = sale.dueAmount.coerceAtLeast(0.0)
 
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFBF6EA))
-                            .border(1.dp, BurnishedGold, RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(if (isThermal) 4.dp else 8.dp))
+                            .background(if (isThermal) Color.White else Color(0xFFFBF6EA))
+                            .border(1.dp, if (isThermal) Color.Black else BurnishedGold, RoundedCornerShape(if (isThermal) 4.dp else 8.dp))
                             .padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        PosReceiptSumRow("Subtotal", sale.subtotal, settings.currency)
+                        PosReceiptSumRow("Subtotal / الفرعي", sale.subtotal, settings.currency)
                         if (sale.discountAmount > 0.0) {
-                            PosReceiptSumRow("Discount", sale.discountAmount, settings.currency, prefix = "-", valueColor = EmeraldSuccess)
+                            PosReceiptSumRow("Discount", sale.discountAmount, settings.currency, prefix = "-", valueColor = if (isThermal) Color.Black else EmeraldSuccess)
                         }
-                        PosReceiptSumRow("Taxable Net (Excl. VAT)", taxableNet, settings.currency)
-                        PosReceiptSumRow("Included 5% UAE VAT", sale.vatAmount, settings.currency)
-                        HorizontalDivider(color = BurnishedGold, modifier = Modifier.padding(vertical = 2.dp))
+                        if (sale.taxRemoved) {
+                            PosReceiptSumRow("Tax (Removed)", 0.0, settings.currency)
+                        } else {
+                            PosReceiptSumRow("Taxable Net (Excl. VAT)", taxableNet, settings.currency)
+                            PosReceiptSumRow("VAT 5% (incl.) / الضريبة", sale.vatAmount, settings.currency)
+                        }
+                        if (sale.shippingAmount > 0.0) {
+                            PosReceiptSumRow("Shipping / التوصيل", sale.shippingAmount, settings.currency)
+                        }
+                        HorizontalDivider(color = if (isThermal) Color.Black else BurnishedGold, modifier = Modifier.padding(vertical = 2.dp))
                         PosReceiptSumRow(
-                            if (isClosed) sale.status.uppercase() else "TOTAL PAID",
+                            if (isClosed) sale.status.uppercase() else if (effDuePrev > 0.01) "GRAND TOTAL / الإجمالي" else "TOTAL PAID / الإجمالي",
                             sale.totalAmount,
                             settings.currency,
                             bold = true,
-                            valueColor = if (isClosed) CrimsonError else NavyObsidian
+                            valueColor = if (isThermal) Color.Black else (if (isClosed) CrimsonError else NavyObsidian)
                         )
+                        if (effDuePrev > 0.01) {
+                            PosReceiptSumRow("Paid / المدفوع", effPaidPrev, settings.currency, valueColor = if (isThermal) Color.Black else EmeraldSuccess)
+                            PosReceiptSumRow("Due / المتبقي", effDuePrev, settings.currency, bold = true, valueColor = if (isThermal) Color.Black else CrimsonError)
+                        }
                         if (sale.paymentMode.equals("Cash", true) && sale.cashTendered > 0.0) {
                             PosReceiptSumRow("Cash Tendered", sale.cashTendered, settings.currency)
-                            PosReceiptSumRow("Change Due", sale.changeDue, settings.currency, bold = true, valueColor = EmeraldSuccess)
+                            PosReceiptSumRow("Change Due", sale.changeDue, settings.currency, bold = true, valueColor = if (isThermal) Color.Black else EmeraldSuccess)
+                        }
+                    }
+                    if (sale.billNote.isNotBlank()) {
+                        Text(
+                            "Note: ${sale.billNote}",
+                            fontSize = 8.5.sp,
+                            color = if (isThermal) Color.Black else GoldDark,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                    if (settings.loyaltyEnabled) {
+                        val recEarned = AtelierLogic.calculateEarnedPoints(sale.totalAmount, settings)
+                        val recRed = sale.loyaltyPointsRedeemed.coerceAtLeast(0)
+                        if (recEarned > 0 || recRed > 0) {
+                            Text(
+                                "★ Loyalty / نقاط الولاء: " + listOfNotNull(
+                                    if (recEarned > 0) "+$recEarned pts" else null,
+                                    if (recRed > 0) "-$recRed pts used" else null
+                                ).joinToString(" · "),
+                                fontSize = 8.2.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isThermal) Color.Black else GoldDark,
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            )
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.End
+                        horizontalArrangement = if (isThermal) Arrangement.Center else Arrangement.End
                     ) {
                         RealQrCodeImage(content = qrPayload, size = 46.dp)
                         Spacer(modifier = Modifier.width(8.dp))
@@ -1501,11 +1881,60 @@ private fun PosReceiptDialog(
                         )
                     }
                     Text(
-                        "Thank you for shopping at ${settings.name}",
+                        "Thank you · شكراً لتسوقكم معنا",
                         fontSize = 9.sp,
-                        color = Color(0xFF64748B),
+                        color = if (isThermal) Color.Black else Color(0xFF64748B),
+                        fontWeight = if (isThermal) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.align(Alignment.CenterHorizontally)
                     )
+                    if (isThermal) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            AtelierLogic.posThermalPolicyLines(settings).forEachIndexed { idx, line ->
+                                Text(
+                                    line,
+                                    fontSize = if (idx == 0) 7.5.sp else 6.8.sp,
+                                    fontWeight = if (idx == 0) FontWeight.Bold else FontWeight.Normal,
+                                    color = Color.Black,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(Color(0xFFF8FAFC))
+                                .border(1.dp, Color(0xFFCBD5E1), RoundedCornerShape(8.dp))
+                                .padding(horizontal = 9.dp, vertical = 7.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                "EXCHANGE & RETURN POLICY · سياسة الاستبدال والاسترجاع (UAE)",
+                                fontSize = 7.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = NavyObsidian
+                            )
+                            AtelierLogic.posPolicyLinesEn(settings).forEach { line ->
+                                Text(
+                                    "• $line",
+                                    fontSize = 6.9.sp,
+                                    lineHeight = 9.sp,
+                                    color = Color(0xFF334155)
+                                )
+                            }
+                            Text(
+                                AtelierLogic.posPolicySummaryAr(settings),
+                                fontSize = 6.8.sp,
+                                lineHeight = 9.5.sp,
+                                color = GoldDark
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1515,21 +1944,24 @@ private fun PosReceiptDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Button(
-                        onClick = { PdfPrintEngine.printPosReceiptA4(context, sale, settings) },
+                        onClick = {
+                            if (isThermal) PdfPrintEngine.printPosReceiptThermal(context, sale, settings)
+                            else PdfPrintEngine.printPosReceiptA4(context, sale, settings)
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = Color.White),
                         shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.weight(1.2f).height(48.dp).testTag("pos_receipt_print_a4_button")
+                        modifier = Modifier.weight(1.25f).height(48.dp).testTag("pos_receipt_print_a4_button")
                     ) {
                         Icon(Icons.Default.Print, contentDescription = null, tint = GoldLight, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Print A4 PDF", fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(if (isThermal) "Print 80mm" else "Print A4 PDF", fontWeight = FontWeight.Bold, maxLines = 1)
                     }
                     OutlinedButton(
-                        onClick = { PdfPrintEngine.sharePosReceiptPdf(context, sale, settings) },
+                        onClick = { PdfPrintEngine.sharePosReceiptPdf(context, sale, settings, thermal = isThermal) },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.weight(1f).height(48.dp).testTag("pos_receipt_share_pdf_button")
                     ) {
-                        Text("Save PDF", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(if (isThermal) "Save 80mm" else "Save PDF", fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }

@@ -379,6 +379,9 @@ fun ClientsScreen(
                 "ready" -> EmeraldSoft to EmeraldSuccess
                 else -> AmberSoft to AmberHighlight
             }
+            val loyalty = remember(c.phone, c.name, db.orders, db.retailSales, db.settings.loyaltyEnabled, db.settings.loyaltyEarnPer100Aed, db.settings.loyaltyRedeemValuePerPoint) {
+                AtelierLogic.customerLoyaltySummary(c.phone, c.name, db.orders, db.retailSales, db.settings)
+            }
             AtelierCard(padding = 14.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -389,7 +392,12 @@ fun ClientsScreen(
                         Text(c.name, style = MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp), fontWeight = FontWeight.Bold)
                         Text(c.phone, fontFamily = JetBrainsMonoFamily, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    StatusPill(c.readinessLabel, readyBg, readyFg)
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        StatusPill(c.readinessLabel, readyBg, readyFg)
+                        if (db.settings.loyaltyEnabled) {
+                            StatusPill("★ ${loyalty.availablePoints} pts = ${AtelierLogic.formatMoney(loyalty.valueAed, db.settings.currency)}", Color(0xFFFAF3E0), GoldDark)
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -450,7 +458,12 @@ fun ClientsScreen(
 
                     Surface(
                         onClick = {
-                            val msg = "Assalamu Alaikum ${c.name}, greetings from ${db.settings.name}! How may we assist you with your next kandoora?"
+                            val msg = AtelierLogic.buildClientGreetingWhatsAppMessage(
+                                clientName = c.name,
+                                shopName = db.settings.name,
+                                shopNameAr = AtelierLogic.shopNameAr(db.settings),
+                                loyaltyAvailablePoints = if (db.settings.loyaltyEnabled) loyalty.availablePoints else 0
+                            )
                             onLogCall(c.name, c.phone, c.lastOrder?.invoiceNo, "WhatsApp", "Sent greeting message")
                             openWhatsApp(context, AtelierLogic.toUaeWhatsappUrl(c.phone, msg))
                         },
@@ -590,6 +603,15 @@ fun ClientsScreen(
                         HorizontalDivider()
                         Text("Total Spent: ${AtelierLogic.formatMoney(client.totalSpent, db.settings.currency)}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
+                    if (db.settings.loyaltyEnabled) {
+                        val hLoyalty = AtelierLogic.customerLoyaltySummary(client.phone, client.name, db.orders, db.retailSales, db.settings)
+                        Text(
+                            "★ Loyalty: ${hLoyalty.availablePoints} pts (${AtelierLogic.formatMoney(hLoyalty.valueAed, db.settings.currency)}) · Earned ${hLoyalty.earnedPoints} · Redeemed ${hLoyalty.redeemedPoints}",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp,
+                            color = GoldDark
+                        )
+                    }
                 }
             },
             confirmButton = {
@@ -599,9 +621,23 @@ fun ClientsScreen(
     }
 
     qrClient?.let { client ->
-        val qrPayload = remember(client, db.settings) { PdfPrintEngine.buildClientQrPayload(client, db.settings) }
-        val barCode = remember(client) {
-            (client.lastOrder?.invoiceNo ?: client.phone).filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "CLIENT" }
+        val cLoyalty = remember(client, db.orders, db.retailSales, db.settings.loyaltyEnabled, db.settings.loyaltyEarnPer100Aed, db.settings.loyaltyRedeemValuePerPoint) {
+            AtelierLogic.customerLoyaltySummary(client.phone, client.name, db.orders, db.retailSales, db.settings)
+        }
+        val isLoyPass = db.settings.loyaltyEnabled
+        val passId = remember(client, isLoyPass) {
+            if (isLoyPass) AtelierLogic.buildLoyaltyBarcode(client.phone, client.key)
+            else (client.lastOrder?.invoiceNo ?: client.phone).filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "CLIENT" }
+        }
+        val qrPayload = remember(client, cLoyalty, db.settings, isLoyPass) {
+            if (isLoyPass) AtelierLogic.buildLoyaltyQrPayload(client.name, client.phone, client.key, cLoyalty, db.settings)
+            else PdfPrintEngine.buildClientQrPayload(client, db.settings)
+        }
+        val waPassMsg = remember(client, cLoyalty, db.settings) {
+            AtelierLogic.buildLoyaltyPassWhatsAppMessage(client.name, client.phone, client.key, cLoyalty, db.settings)
+        }
+        val hasWalletUrl = db.settings.walletPassBaseUrl.trim().let {
+            it.startsWith("https://", true) || it.startsWith("http://", true)
         }
         AlertDialog(
             onDismissRequest = { qrClient = null },
@@ -617,7 +653,11 @@ fun ClientsScreen(
                     )
                     Column {
                         Text(client.name, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                        Text("Customer QR Pass · ${client.phone}", fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            (if (isLoyPass) "Loyalty Pass · " else "Customer QR Pass · ") + client.phone,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             },
@@ -625,45 +665,120 @@ fun ClientsScreen(
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    if (isLoyPass) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = NavyObsidian,
+                            border = BorderStroke(1.5.dp, GoldDark),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    "AVAILABLE LOYALTY · الرصيد المتاح",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFE7CFA0)
+                                )
+                                Text(
+                                    "★ ${cLoyalty.availablePoints} pts = ${AtelierLogic.formatMoney(cLoyalty.valueAed, db.settings.currency)}",
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Text(
+                                    "ID: $passId",
+                                    fontSize = 10.5.sp,
+                                    fontFamily = JetBrainsMonoFamily,
+                                    color = Color(0xFFCBD5E1)
+                                )
+                            }
+                        }
+                    }
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = Color.White,
                         border = BorderStroke(1.5.dp, GoldDark)
                     ) {
                         Box(modifier = Modifier.padding(10.dp)) {
-                            RealQrCodeImage(content = qrPayload, size = 180.dp)
+                            RealQrCodeImage(content = qrPayload, size = 164.dp)
                         }
                     }
                     RealBarcode128Image(
-                        code = barCode,
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                        code = passId,
+                        modifier = Modifier.fillMaxWidth().height(44.dp)
                     )
                     Text(
                         "${client.vipTier} · ${client.ordersCount} Orders" +
                             if (showFinancialTotals && client.outstandingDue > 0.01) " · Due ${AtelierLogic.formatMoney(client.outstandingDue, db.settings.currency)}" else "",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
                         color = NavyObsidian
                     )
-                    Text(
-                        "Scan this QR in Clients, POS, or Orders to instantly open ${client.name}'s profile.",
-                        fontSize = 11.sp,
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    if (isLoyPass) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                onClick = {
+                                    val ok = PdfPrintEngine.shareLoyaltyPassPng(context, client, cLoyalty, db.settings, waPassMsg)
+                                    if (!ok) onShowToast("Could not share Loyalty Pass image.")
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = NavyObsidian,
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("share_loyalty_pass_png_button")
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                                    Text("Share Card", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color(0xFFE7CFA0), maxLines = 1)
+                                }
+                            }
+                            Surface(
+                                onClick = {
+                                    onLogCall(client.name, client.phone, client.lastOrder?.invoiceNo, "WhatsApp", "Sent Loyalty Pass")
+                                    openWhatsApp(context, AtelierLogic.toUaeWhatsappUrl(client.phone, waPassMsg))
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                color = EmeraldSuccess,
+                                modifier = Modifier.weight(1f).height(48.dp).testTag("send_loyalty_pass_wa_button")
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
+                                    Icon(Icons.Default.Chat, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("WhatsApp", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 1)
+                                }
+                            }
+                        }
+                        Text(
+                            if (hasWalletUrl) "Apple Wallet & Google Wallet links are included in WhatsApp message."
+                            else "Share Card sends a PNG pass with QR/Barcode via WhatsApp. Add a Wallet Server URL in Settings for .pkpass / Google Wallet links.",
+                            fontSize = 10.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            "Scan this QR in Clients, POS, or Orders to instantly load ${client.name}.",
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
-                    onClick = { PdfPrintEngine.printClientQrCard(context, client, db.settings) },
+                    onClick = { PdfPrintEngine.printClientQrCard(context, client, db.settings, if (isLoyPass) cLoyalty else null) },
                     modifier = Modifier.testTag("print_client_qr_button")
                 ) {
                     Icon(Icons.Default.Print, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Print QR")
+                    Text(if (isLoyPass) "Print Pass" else "Print QR")
                 }
             },
             dismissButton = {

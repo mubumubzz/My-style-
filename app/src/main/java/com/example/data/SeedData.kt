@@ -50,7 +50,8 @@ fun createEmptyBranchDatabase(
             autoWebhookBackup = true,
             logoBase64 = "",
             branchId = branchId,
-            branchLabel = safeLabel
+            branchLabel = safeLabel,
+            fabricPrices = AtelierConstants.DEFAULT_FABRIC_PRICES
         ),
         activeStaffId = "st1",
         staff = listOf(
@@ -78,7 +79,7 @@ fun createEmptyBranchDatabase(
 
 fun createSeedDatabase(): AtelierDatabase {
     return AtelierDatabase(
-        settings = ShopSettings(),
+        settings = ShopSettings(fabricPrices = AtelierConstants.DEFAULT_FABRIC_PRICES),
         activeStaffId = "st1",
         staff = listOf(
             StaffMember("st1", "Rashid Al Mansoori", "owner", "Atelier Owner", "1234", "RM"),
@@ -113,7 +114,30 @@ fun createSeedDatabase(): AtelierDatabase {
             ProductItem("p9", "BST-NVY-01", "890200501", "Ceremonial Navy Zari Bisht", "cat-bisht", "retail", price = 1450.0, costPrice = 680.0, stock = 6, imageKey = "accessories_bisht", description = "Lightweight wool-blend ceremonial bisht with burnished gold zari border."),
             ProductItem("p10", "ACC-CFL-01", "890200601", "Gold & Onyx Cufflinks Set", "cat-acc", "retail", price = 210.0, costPrice = 90.0, stock = 12, imageKey = "accessories_bisht", description = "Paired luxury cufflinks for French-cuff Saudi & Kuwaiti thobes."),
             ProductItem("p11", "ACC-OUD-02", "890200602", "Majlis Cambodian Oud (12ml)", "cat-acc", "retail", price = 380.0, costPrice = 165.0, stock = 10, imageKey = "accessories_bisht", description = "Aged Cambodian oud oil presented in crystal flacon."),
-            ProductItem("p12", "RDY-WZR-01", "890200603", "Premium Cotton Wizar (White)", "cat-ready", "retail", price = 65.0, costPrice = 28.0, stock = 40, imageKey = "accessories_bisht", description = "Breathable Emirati under-garment cotton wizar.")
+            ProductItem("p12", "RDY-WZR-01", "890200603", "Premium Cotton Wizar (White)", "cat-ready", "retail", price = 65.0, costPrice = 28.0, stock = 40, imageKey = "accessories_bisht", description = "Breathable Emirati under-garment cotton wizar."),
+            ProductItem(
+                id = "fab-riyala-01",
+                sku = "FAB-RYL-01",
+                barcode = "890200701",
+                name = "Riyala Japanese Cloth Roll",
+                categoryId = "cat-kandoora",
+                kind = "fabric",
+                fabric = "Riyala (ريالة)",
+                price = 180.0,
+                costPrice = 95.0,
+                stock = 16,
+                imageKey = "emirati_white",
+                description = "Premium Riyala thobe fabric. Select any color roll variant with its own meters & cloth width.",
+                isFabricMeters = true,
+                stockMeters = 59.5,
+                bespokeRate = 800.0,
+                perPieceMeters = 3.5,
+                variants = listOf(
+                    FabricVariant("fv-ryl-1", "1", "Pure White", "#FFFFFF", 28.0, orderRate = 800.0, perPieceMeters = 3.5, widthLabel = "58\" Wide"),
+                    FabricVariant("fv-ryl-2", "2", "Warm Cream", "#EFE6D2", 17.5, orderRate = 800.0, perPieceMeters = 3.5, widthLabel = "58\" Wide"),
+                    FabricVariant("fv-ryl-3", "3", "Sand Beige", "#D8C3A5", 14.0, orderRate = 850.0, perPieceMeters = 3.75, widthLabel = "56\" Special")
+                )
+            )
         ),
         orders = listOf(
             BespokeOrder(

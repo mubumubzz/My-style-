@@ -63,8 +63,8 @@ fun AtelierCard(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, borderColor),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.84f),
+        border = BorderStroke(1.dp, borderColor.copy(alpha = 0.82f)),
         tonalElevation = 1.dp
     ) {
         Column(modifier = Modifier.padding(padding), content = content)

@@ -41,15 +41,19 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -97,9 +101,11 @@ import com.example.ui.components.AtelierDropdown
 import com.example.ui.components.ButtonZipVisualGrid
 import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.ChestPocketVisualRow
+import com.example.ui.components.DirhamAmountText
 import com.example.ui.components.EmiratiWorkVisualCards
 import com.example.ui.components.KandooraSketchCanvas
 import com.example.ui.components.MonoText
+import com.example.util.FabricVariantIcon
 import com.example.ui.components.OptionEditorDialog
 import com.example.ui.components.PlacketVisualRow
 import com.example.ui.components.PocketVectorDrawing
@@ -134,7 +140,6 @@ fun BespokeOrderScreen(
     var clientSearch by rememberSaveable { mutableStateOf("") }
     var customerName by rememberSaveable { mutableStateOf("") }
     var customerPhone by rememberSaveable { mutableStateOf("") }
-    var selectedStaff by rememberSaveable { mutableStateOf(activeStaffName) }
     var autoDeliveryDate by rememberSaveable { mutableStateOf(true) }
     var deliveryDate by rememberSaveable {
         mutableStateOf(
@@ -149,6 +154,7 @@ fun BespokeOrderScreen(
     var isUrgent by rememberSaveable { mutableStateOf(false) }
     var discountType by rememberSaveable { mutableStateOf("None") }
     var discountValueStr by rememberSaveable { mutableStateOf("0") }
+    var loyaltyRedeemedPts by rememberSaveable { mutableStateOf(0) }
     var advanceStr by rememberSaveable { mutableStateOf("") }
     var advanceMode by rememberSaveable { mutableStateOf(PaymentModes.CASH) }
 
@@ -161,6 +167,17 @@ fun BespokeOrderScreen(
     var showClientScanner by remember { mutableStateOf(false) }
 
     val existingCustomers = remember(db.orders) { AtelierLogic.aggregateCustomers(db.orders) }
+    val vipCustomers = remember(existingCustomers) {
+        existingCustomers.filter { it.vipTier == "Platinum" || it.vipTier == "Gold" }
+    }
+    val clientSearchMatches = remember(existingCustomers, clientSearch) {
+        val q = clientSearch.trim()
+        if (q.isEmpty()) emptyList()
+        else existingCustomers.filter {
+            it.name.contains(q, ignoreCase = true) || it.phone.contains(q, ignoreCase = true)
+        }.take(6)
+    }
+    var vipDropdownExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(prefillOrder) {
         if (prefillOrder != null) {
@@ -229,6 +246,12 @@ fun BespokeOrderScreen(
     }
 
     val subtotal = draftPieces.sumOf { it.spec.price * it.spec.quantity.coerceAtLeast(1) }
+    val clientLoyalty = remember(customerPhone, customerName, db.orders, db.retailSales, db.settings.loyaltyEnabled, db.settings.loyaltyEarnPer100Aed, db.settings.loyaltyRedeemValuePerPoint, db.settings.loyaltyMinRedeemPoints) {
+        AtelierLogic.customerLoyaltySummary(customerPhone, customerName, db.orders, db.retailSales, db.settings)
+    }
+    val maxRedeemPts = AtelierLogic.maxRedeemablePoints(clientLoyalty.availablePoints, subtotal, db.settings)
+    val effectiveLoyaltyPts = if (db.settings.loyaltyEnabled) loyaltyRedeemedPts.coerceIn(0, maxRedeemPts) else 0
+    val loyaltyDiscountAed = kotlin.math.round(effectiveLoyaltyPts * AtelierLogic.loyaltyRedeemValue(db.settings) * 100.0) / 100.0
     val discTypeKey = when (discountType) {
         "Percent (%)" -> "percent"
         "Fixed (AED)" -> "fixed"
@@ -237,6 +260,7 @@ fun BespokeOrderScreen(
     val discountVal = discountValueStr.toDoubleOrNull() ?: 0.0
     val discountAmt = AtelierLogic.computeDiscount(subtotal, discTypeKey, discountVal)
     val totalAmount = (subtotal - discountAmt).coerceAtLeast(0.0)
+    val estEarnedPts = AtelierLogic.calculateEarnedPoints(totalAmount, db.settings)
     val vatAmount = AtelierLogic.extractIncludedVat(totalAmount, db.settings.vatRate)
     val netExVat = (totalAmount - vatAmount).coerceAtLeast(0.0)
     val advancePaid = (advanceStr.toDoubleOrNull() ?: 0.0).coerceIn(0.0, totalAmount)
@@ -260,6 +284,7 @@ fun BespokeOrderScreen(
         isUrgent = false
         discountType = "None"
         discountValueStr = "0"
+        loyaltyRedeemedPts = 0
         advanceStr = ""
         advanceMode = PaymentModes.CASH
         draftPieces.clear()
@@ -287,7 +312,7 @@ fun BespokeOrderScreen(
             invoiceNo = AtelierLogic.formatBillNo(db.settings.orderBillPrefix, db.settings.nextOrderNumber, "K-"),
             customerName = customerName.trim(),
             customerPhone = customerPhone.trim(),
-            staffName = selectedStaff,
+            staffName = activeStaffName,
             createdAtIso = nowIso(),
             deliveryDate = deliveryDate.ifBlank { deliverySchedule.date },
             items = finalized,
@@ -300,7 +325,8 @@ fun BespokeOrderScreen(
             advancePaid = advancePaid,
             advancePaymentMode = advanceMode,
             status = OrderStatuses.IN_CUTTING,
-            isUrgent = isUrgent
+            isUrgent = isUrgent,
+            loyaltyPointsRedeemed = effectiveLoyaltyPts
         )
         onSaveOrder(order, openPrint)
         if (didSplit) {
@@ -381,24 +407,156 @@ fun BespokeOrderScreen(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("bespoke_client_search_input")
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(4.dp))
 
-                AtelierDropdown(
-                    value = "Select saved customer...",
-                    options = existingCustomers.map { "${it.name} (${it.phone})" },
-                    onSelect = { label ->
-                        val match = existingCustomers.find { "${it.name} (${it.phone})" == label }
-                        if (match != null) {
-                            customerName = match.name
-                            customerPhone = match.phone
-                            match.lastOrder?.items?.firstOrNull()?.let { prev ->
-                                draftPieces[0] = draftPieces[0].copy(measurements = prev.measurements)
+                if (clientSearch.isNotBlank()) {
+                    if (clientSearchMatches.isNotEmpty()) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            clientSearchMatches.forEach { match ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .clickable {
+                                            customerName = match.name
+                                            customerPhone = match.phone
+                                            clientSearch = ""
+                                            match.lastOrder?.items?.firstOrNull()?.let { prev ->
+                                                draftPieces[0] = draftPieces[0].copy(measurements = prev.measurements)
+                                            }
+                                            onShowToast("Loaded ${match.name}")
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            match.name,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            match.phone,
+                                            fontSize = 11.5.sp,
+                                            color = MutedSlate,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
-                            onShowToast("Loaded ${match.name}")
+                        }
+                    } else {
+                        Text(
+                            "No matching client found",
+                            fontSize = 11.5.sp,
+                            color = MutedSlate,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                        )
+                    }
+                } else if (vipCustomers.isNotEmpty()) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { vipDropdownExpanded = true }
+                                .testTag("bespoke_vip_dropdown"),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth().height(38.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Star,
+                                            contentDescription = null,
+                                            tint = GoldDark,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Text(
+                                            tr("VIP Clients (${vipCustomers.size})", "عملاء VIP (${vipCustomers.size})"),
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Icon(
+                                        Icons.Default.KeyboardArrowDown,
+                                        contentDescription = "Select VIP client",
+                                        tint = MutedSlate,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                        DropdownMenu(
+                            expanded = vipDropdownExpanded,
+                            onDismissRequest = { vipDropdownExpanded = false },
+                            modifier = Modifier.heightIn(max = 280.dp)
+                        ) {
+                            vipCustomers.forEach { vip ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                vip.name,
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Text(
+                                                vip.vipTier,
+                                                fontSize = 10.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (vip.vipTier == "Platinum") NavyObsidian else GoldDark
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        vipDropdownExpanded = false
+                                        customerName = vip.name
+                                        customerPhone = vip.phone
+                                        vip.lastOrder?.items?.firstOrNull()?.let { prev ->
+                                            draftPieces[0] = draftPieces[0].copy(measurements = prev.measurements)
+                                        }
+                                        onShowToast("Loaded ${vip.name}")
+                                    }
+                                )
+                            }
                         }
                     }
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                }
+                Spacer(modifier = Modifier.height(6.dp))
 
                 OutlinedTextField(
                     value = customerName,
@@ -421,12 +579,47 @@ fun BespokeOrderScreen(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                AtelierDropdown(
-                    value = selectedStaff,
-                    options = db.staff.map { it.name },
-                    onSelect = { selectedStaff = it },
-                    prefix = "Staff: "
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("bespoke_staff_locked_row")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                Icons.Default.Lock,
+                                contentDescription = "Staff locked to logged-in user",
+                                tint = GoldDark,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                "Staff: $activeStaffName",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Text(
+                            tr("Log out to switch", "سجّل خروج للتبديل"),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MutedSlate
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Row(
@@ -706,12 +899,84 @@ fun BespokeOrderScreen(
                     currency = db.settings.currency,
                     onTypeChange = { next ->
                         discountType = next
+                        loyaltyRedeemedPts = 0
                         if (next == "None") discountValueStr = "0"
                         else if (discountValueStr == "0") discountValueStr = ""
                     },
-                    onValueChange = { discountValueStr = it },
+                    onValueChange = {
+                        loyaltyRedeemedPts = 0
+                        discountValueStr = it
+                    },
                     testTagPrefix = "order_discount"
                 )
+
+                if (db.settings.loyaltyEnabled) {
+                    val maxRedeemAed = AtelierLogic.loyaltyValueAed(maxRedeemPts, db.settings)
+                    val unitValAed = AtelierLogic.loyaltyRedeemValue(db.settings)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xFFFAF3E0),
+                        border = BorderStroke(1.dp, GoldDark.copy(alpha = 0.4f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                Text(
+                                    if (effectiveLoyaltyPts > 0) {
+                                        "★ Redeemed $effectiveLoyaltyPts pts = -${AtelierLogic.formatMoney(loyaltyDiscountAed, db.settings.currency)}"
+                                    } else {
+                                        "★ ${clientLoyalty.availablePoints} pts = ${AtelierLogic.formatMoney(clientLoyalty.valueAed, db.settings.currency)}"
+                                    },
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = NavyObsidian
+                                )
+                                Text(
+                                    if (effectiveLoyaltyPts > 0) {
+                                        "Balance ${clientLoyalty.availablePoints} pts · Earn +$estEarnedPts pts"
+                                    } else {
+                                        "1 pt = ${AtelierLogic.formatMoney(unitValAed, db.settings.currency)} · Earn +$estEarnedPts pts" +
+                                            if (clientLoyalty.availablePoints > 0 && maxRedeemPts == 0) " · Min ${AtelierLogic.loyaltyMinRedeem(db.settings)} pts" else ""
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = GoldDark
+                                )
+                            }
+                            if (effectiveLoyaltyPts > 0) {
+                                OutlinedButton(
+                                    onClick = {
+                                        loyaltyRedeemedPts = 0
+                                        discountType = "None"
+                                        discountValueStr = "0"
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(48.dp).testTag("order_loyalty_clear_button")
+                                ) {
+                                    Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                }
+                            } else if (maxRedeemPts > 0) {
+                                Button(
+                                    onClick = {
+                                        loyaltyRedeemedPts = maxRedeemPts
+                                        discountType = "Fixed (AED)"
+                                        discountValueStr = if (maxRedeemAed % 1.0 == 0.0) maxRedeemAed.toInt().toString() else maxRedeemAed.toString()
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = NavyObsidian, contentColor = GoldLight),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                    modifier = Modifier.height(48.dp).testTag("order_loyalty_redeem_button")
+                                ) {
+                                    Text("Redeem ${AtelierLogic.formatMoney(maxRedeemAed, db.settings.currency)}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1809,11 +2074,62 @@ private fun BespokePieceCard(
                     Text("Fabric", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
                     Text("+ Add", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = GoldDark, modifier = Modifier.clickable { onAddFabric() })
                 }
-                AtelierDropdown(spec.fabric, db.fabricOptions, { onUpdate(piece.copy(spec = spec.copy(fabric = it))) })
+                AtelierDropdown(
+                    value = spec.fabric,
+                    options = db.fabricOptions,
+                    onSelect = { picked ->
+                        val newRoll = AtelierLogic.findMatchingFabricProduct(db.products, picked)
+                        val firstVar = newRoll?.variants?.firstOrNull()
+                        val autoRate = AtelierLogic.resolveFabricRate(picked, db.products, settings, variant = firstVar, product = newRoll)
+                        val autoPerPc = AtelierLogic.resolveFabricPerPieceMeters(picked, piece.measurements.length, db.products, settings, variant = firstVar, product = newRoll)
+                        onUpdate(
+                            piece.copy(
+                                spec = spec.copy(
+                                    fabric = picked,
+                                    price = autoRate ?: spec.price,
+                                    fabricMeters = AtelierLogic.formatMeters(autoPerPc).replace(" ", ""),
+                                    fabricColorNumber = firstVar?.number ?: spec.fabricColorNumber,
+                                    fabricColorName = firstVar?.colorName?.takeIf { it.isNotBlank() } ?: spec.fabricColorName,
+                                    fabricColorHex = firstVar?.colorHex?.takeIf { it.isNotBlank() } ?: spec.fabricColorHex,
+                                    deductedVariantId = firstVar?.id.orEmpty(),
+                                    deductedVariantNumber = firstVar?.number.orEmpty()
+                                )
+                            )
+                        )
+                    }
+                )
+                val matchedRoll = AtelierLogic.findMatchingFabricProduct(db.products, spec.fabric)
+                val isCustFab = AtelierLogic.isCustomerProvidedFabric(spec)
+                val stdM = if (settings.fabricMetersStandard > 0.0) settings.fabricMetersStandard else 3.5
+                val u48M = if (settings.fabricMetersUnder48 > 0.0) settings.fabricMetersUnder48 else 3.0
+                val rollHasVariants = matchedRoll != null && matchedRoll.variants.isNotEmpty()
+                val activeVariant = if (matchedRoll != null && rollHasVariants) {
+                    AtelierLogic.findMatchingVariant(
+                        product = matchedRoll,
+                        variantId = spec.deductedVariantId,
+                        colorNumber = spec.fabricColorNumber,
+                        colorName = spec.fabricColorName
+                    ) ?: matchedRoll.variants.firstOrNull()
+                } else null
+                val resolvedPerPc = AtelierLogic.resolveFabricPerPieceMeters(
+                    fabricName = spec.fabric,
+                    lengthStr = piece.measurements.length,
+                    products = db.products,
+                    settings = settings,
+                    variant = activeVariant,
+                    product = matchedRoll
+                )
+                val resolvedRate = AtelierLogic.resolveFabricRate(
+                    fabricName = spec.fabric,
+                    products = db.products,
+                    settings = settings,
+                    variant = activeVariant,
+                    product = matchedRoll
+                )
+                val needMeters = if (isCustFab) 0.0 else AtelierLogic.roundMeters(resolvedPerPc * spec.quantity.coerceAtLeast(1))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AtelierDropdown(spec.fabricSource, listOf("Shop Fabric", "Customer Provided"), { onUpdate(piece.copy(spec = spec.copy(fabricSource = it))) }, modifier = Modifier.weight(1.3f))
-                    val autoMetersPerPc = AtelierLogic.requiredMetersPerPiece(piece.measurements.length, settings)
-                    val autoMetersLabel = AtelierLogic.formatMeters(autoMetersPerPc).replace(" ", "")
+                    val autoMetersLabel = AtelierLogic.formatMeters(resolvedPerPc).replace(" ", "")
                     OutlinedTextField(
                         value = autoMetersLabel,
                         onValueChange = { onUpdate(piece.copy(spec = spec.copy(fabricMeters = it))) },
@@ -1824,24 +2140,53 @@ private fun BespokePieceCard(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                val matchedRoll = AtelierLogic.findMatchingFabricProduct(db.products, spec.fabric)
-                val isCustFab = AtelierLogic.isCustomerProvidedFabric(spec)
-                val needMeters = AtelierLogic.requiredMetersForItem(piece, settings)
-                val stdM = if (settings.fabricMetersStandard > 0.0) settings.fabricMetersStandard else 3.5
-                val u48M = if (settings.fabricMetersUnder48 > 0.0) settings.fabricMetersUnder48 else 3.0
-                val rollHasVariants = matchedRoll != null && matchedRoll.variants.isNotEmpty()
-                val activeVariant = if (matchedRoll != null && rollHasVariants) {
-                    AtelierLogic.findMatchingVariant(matchedRoll, spec.fabricColorNumber, spec.deductedVariantId)
-                        ?: matchedRoll.variants.firstOrNull()
-                } else null
+                if (resolvedRate != null && resolvedRate > 0.0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Fabric Preset Rate${if (activeVariant != null) " (#${activeVariant.number})" else ""}:",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MutedSlate
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            DirhamAmountText(
+                                amount = resolvedRate,
+                                currency = db.settings.currency,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = GoldDark
+                            )
+                            if (kotlin.math.abs(spec.price - resolvedRate) > 0.01) {
+                                Surface(
+                                    onClick = { onUpdate(piece.copy(spec = spec.copy(price = resolvedRate))) },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = BurnishedGold.copy(alpha = 0.16f),
+                                    border = BorderStroke(1.dp, BurnishedGold)
+                                ) {
+                                    Text(
+                                        "Apply",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = GoldDark,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
                 if (!isCustFab && matchedRoll != null) {
                     val availMeters = activeVariant?.stockMeters ?: matchedRoll.stockMeters
                     val totalMeters = AtelierLogic.totalFabricMeters(matchedRoll)
                     val leftM = AtelierLogic.roundMeters(availMeters - needMeters)
                     val enough = availMeters + 1e-6 >= needMeters
-                    val stdPcs = AtelierLogic.stitchablePieces(availMeters, stdM)
+                    val stdPcs = AtelierLogic.stitchablePieces(availMeters, resolvedPerPc)
                     val u48Pcs = AtelierLogic.stitchablePieces(availMeters, u48M)
-                    val leftStdPcs = AtelierLogic.stitchablePieces(leftM.coerceAtLeast(0.0), stdM)
+                    val leftStdPcs = AtelierLogic.stitchablePieces(leftM.coerceAtLeast(0.0), resolvedPerPc)
                     val totalPcs = AtelierLogic.stitchablePiecesForProduct(matchedRoll, stdM)
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -1852,9 +2197,9 @@ private fun BespokePieceCard(
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
                                 if (activeVariant != null) {
-                                    "Color #${activeVariant.number}${if (activeVariant.colorName.isNotBlank()) " ${activeVariant.colorName}" else ""}: ${AtelierLogic.formatMeters(availMeters)} · ~$stdPcs pcs (${AtelierLogic.formatMeters(stdM)}) / ~$u48Pcs pcs (<48\")"
+                                    "Color #${activeVariant.number}${if (activeVariant.colorName.isNotBlank()) " ${activeVariant.colorName}" else ""}${if (activeVariant.widthLabel.isNotBlank()) " (${activeVariant.widthLabel})" else ""}: ${AtelierLogic.formatMeters(availMeters)} · ~$stdPcs pcs (${AtelierLogic.formatMeters(resolvedPerPc)}) / ~$u48Pcs (<48\")"
                                 } else {
-                                    "Cloth Stock: ${AtelierLogic.formatMeters(availMeters)} · ~$stdPcs pcs (${AtelierLogic.formatMeters(stdM)}) / ~$u48Pcs pcs (<48\", ${AtelierLogic.formatMeters(u48M)})"
+                                    "Cloth Stock: ${AtelierLogic.formatMeters(availMeters)} · ~$stdPcs pcs (${AtelierLogic.formatMeters(resolvedPerPc)}) / ~$u48Pcs pcs (<48\", ${AtelierLogic.formatMeters(u48M)})"
                                 },
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
@@ -1872,7 +2217,7 @@ private fun BespokePieceCard(
                             )
                             if (rollHasVariants) {
                                 Text(
-                                    "Select Cloth Variant (Color No.):",
+                                    "Select Cloth Variant (Color No. · Meters · Rate):",
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = NavyObsidian,
@@ -1885,7 +2230,9 @@ private fun BespokePieceCard(
                                     matchedRoll.variants.forEach { vr ->
                                         val isSel = activeVariant?.id == vr.id
                                         val dotCol = runCatching { Color(android.graphics.Color.parseColor(vr.colorHex)) }.getOrDefault(Color.White)
-                                        val vPcs = AtelierLogic.stitchablePieces(vr.stockMeters, stdM)
+                                        val vPerPc = AtelierLogic.resolveFabricPerPieceMeters(spec.fabric, piece.measurements.length, db.products, settings, variant = vr, product = matchedRoll)
+                                        val vPcs = AtelierLogic.stitchablePieces(vr.stockMeters, vPerPc)
+                                        val vRate = AtelierLogic.resolveFabricRate(spec.fabric, db.products, settings, variant = vr, product = matchedRoll)
                                         Surface(
                                             shape = RoundedCornerShape(10.dp),
                                             color = if (isSel) NavyObsidian else Color.White,
@@ -1900,7 +2247,9 @@ private fun BespokePieceCard(
                                                                 fabricColorName = vr.colorName.ifBlank { spec.fabricColorName },
                                                                 fabricColorHex = vr.colorHex.ifBlank { spec.fabricColorHex },
                                                                 deductedVariantId = vr.id,
-                                                                deductedVariantNumber = vr.number
+                                                                deductedVariantNumber = vr.number,
+                                                                fabricMeters = AtelierLogic.formatMeters(vPerPc).replace(" ", ""),
+                                                                price = vRate ?: spec.price
                                                             )
                                                         )
                                                     )
@@ -1912,19 +2261,32 @@ private fun BespokePieceCard(
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(12.dp)
-                                                        .clip(CircleShape)
-                                                        .background(dotCol)
-                                                        .border(1.dp, if (isSel) GoldLight else Color(0xFF64748B), CircleShape)
+                                                FabricVariantIcon(
+                                                    imageBase64 = vr.imageBase64,
+                                                    colorHex = vr.colorHex,
+                                                    contentDescription = "Fabric color #${vr.number} ${vr.colorName}",
+                                                    shape = RoundedCornerShape(7.dp),
+                                                    borderColor = if (isSel) GoldLight else if (vr.imageBase64.isNotBlank()) BurnishedGold else Color(0xFF64748B),
+                                                    borderWidth = 1.dp,
+                                                    modifier = Modifier.size(28.dp)
                                                 )
-                                                Text(
-                                                    "#${vr.number}${if (vr.colorName.isNotBlank()) " ${vr.colorName.substringAfterLast(" ")}" else ""} · ${AtelierLogic.formatMeters(vr.stockMeters)} (${vPcs}p)",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = if (isSel) Color.White else NavyObsidian
-                                                )
+                                                Column {
+                                                    Text(
+                                                        "#${vr.number}${if (vr.colorName.isNotBlank()) " ${vr.colorName.substringAfterLast(" ")}" else ""} · ${AtelierLogic.formatMeters(vr.stockMeters)} (${vPcs}p)",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isSel) Color.White else NavyObsidian
+                                                    )
+                                                    if (vRate != null && vRate > 0.0) {
+                                                        DirhamAmountText(
+                                                            amount = vRate,
+                                                            currency = db.settings.currency,
+                                                            fontSize = 9.5.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = if (isSel) GoldLight else GoldDark
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1940,51 +2302,53 @@ private fun BespokePieceCard(
                     )
                 }
 
-                // Color Swatches (Matches Screenshot 4)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Color · ${spec.fabricColorName}", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
-                    MonoText("No. #${spec.fabricColorNumber}", fontSize = 11, color = MutedSlate)
-                }
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AtelierConstants.FABRIC_SWATCHES.forEach { sw ->
-                        val active = spec.fabricColorName == sw.name
-                        val col = runCatching { Color(android.graphics.Color.parseColor(sw.hex)) }.getOrDefault(Color.White)
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (active) NavyObsidian else Color.White,
-                            border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
-                            modifier = Modifier.clickable { onUpdate(piece.copy(spec = spec.copy(fabricColorName = sw.name, fabricColorHex = sw.hex))) }
-                        ) {
-                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(col).border(1.dp, Color(0xFF94A3B8), CircleShape))
-                                Text(sw.name.substringAfterLast(" "), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (active) Color.White else NavyObsidian)
+                if (!rollHasVariants || isCustFab) {
+                    // Manual color swatch & number fallback when no cloth roll variants are linked
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Color · ${spec.fabricColorName}", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
+                        MonoText("No. #${spec.fabricColorNumber}", fontSize = 11, color = MutedSlate)
+                    }
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AtelierConstants.FABRIC_SWATCHES.forEach { sw ->
+                            val active = spec.fabricColorName == sw.name
+                            val col = runCatching { Color(android.graphics.Color.parseColor(sw.hex)) }.getOrDefault(Color.White)
+                            Surface(
+                                shape = RoundedCornerShape(999.dp),
+                                color = if (active) NavyObsidian else Color.White,
+                                border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
+                                modifier = Modifier.clickable { onUpdate(piece.copy(spec = spec.copy(fabricColorName = sw.name, fabricColorHex = sw.hex))) }
+                            ) {
+                                Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Box(modifier = Modifier.size(12.dp).clip(CircleShape).background(col).border(1.dp, Color(0xFF94A3B8), CircleShape))
+                                    Text(sw.name.substringAfterLast(" "), fontSize = 11.sp, fontWeight = FontWeight.Medium, color = if (active) Color.White else NavyObsidian)
+                                }
                             }
                         }
                     }
-                }
-                Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    AtelierConstants.COLOR_NUMBER_PRESETS.forEach { num ->
-                        val active = spec.fabricColorNumber == num
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (active) NavyObsidian else Color.White,
-                            border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
-                            modifier = Modifier.clickable {
-                                val matchingVar = matchedRoll?.variants?.let { AtelierLogic.findMatchingVariant(matchedRoll, num) }
-                                onUpdate(
-                                    piece.copy(
-                                        spec = spec.copy(
-                                            fabricColorNumber = num,
-                                            fabricColorName = matchingVar?.colorName?.takeIf { it.isNotBlank() } ?: spec.fabricColorName,
-                                            fabricColorHex = matchingVar?.colorHex?.takeIf { it.isNotBlank() } ?: spec.fabricColorHex,
-                                            deductedVariantId = matchingVar?.id.orEmpty(),
-                                            deductedVariantNumber = matchingVar?.number.orEmpty()
+                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AtelierConstants.COLOR_NUMBER_PRESETS.forEach { num ->
+                            val active = spec.fabricColorNumber == num
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (active) NavyObsidian else Color.White,
+                                border = BorderStroke(1.dp, if (active) NavyObsidian else Color(0xFFDDE3EC)),
+                                modifier = Modifier.clickable {
+                                    val matchingVar = matchedRoll?.variants?.let { AtelierLogic.findMatchingVariant(matchedRoll, num) }
+                                    onUpdate(
+                                        piece.copy(
+                                            spec = spec.copy(
+                                                fabricColorNumber = num,
+                                                fabricColorName = matchingVar?.colorName?.takeIf { it.isNotBlank() } ?: spec.fabricColorName,
+                                                fabricColorHex = matchingVar?.colorHex?.takeIf { it.isNotBlank() } ?: spec.fabricColorHex,
+                                                deductedVariantId = matchingVar?.id.orEmpty(),
+                                                deductedVariantNumber = matchingVar?.number.orEmpty()
+                                            )
                                         )
                                     )
-                                )
+                                }
+                            ) {
+                                Text(num, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else NavyObsidian, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                             }
-                        ) {
-                            Text(num, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else NavyObsidian, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
                         }
                     }
                 }
@@ -2360,8 +2724,8 @@ private fun GlassCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.82f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.82f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) { content() }
     }

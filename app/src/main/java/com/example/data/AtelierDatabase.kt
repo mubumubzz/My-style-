@@ -78,11 +78,33 @@ class AtelierRepository(private val dao: AtelierDao) {
         dao.getStateOnce() != null
     }
 
+    private fun normalizeDefaults(db: AtelierDatabase): AtelierDatabase {
+        val deletedFabSet = db.settings.deletedFabricOptions.map { it.trim().lowercase() }.toSet()
+        val hasRiyala = db.fabricOptions.any { it.contains("riyala", ignoreCase = true) || it.contains("ريالة") }
+        val riyalaDeleted = deletedFabSet.any { it.contains("riyala") || it.contains("ريالة") }
+        val nextFabrics = if (hasRiyala || riyalaDeleted) db.fabricOptions else listOf("Riyala (ريالة)") + db.fabricOptions
+        val nextPrices = if (db.settings.fabricPrices.isEmpty()) {
+            AtelierConstants.DEFAULT_FABRIC_PRICES.filterKeys { it.trim().lowercase() !in deletedFabSet }
+        } else {
+            val merged = db.settings.fabricPrices.toMutableMap()
+            AtelierConstants.DEFAULT_FABRIC_PRICES.forEach { (k, v) ->
+                if (!merged.containsKey(k) && k.trim().lowercase() !in deletedFabSet) merged[k] = v
+            }
+            merged
+        }
+        return if (nextFabrics !== db.fabricOptions || nextPrices !== db.settings.fabricPrices) {
+            db.copy(
+                fabricOptions = nextFabrics,
+                settings = db.settings.copy(fabricPrices = nextPrices)
+            )
+        } else db
+    }
+
     suspend fun ensureSeeded(): AtelierDatabase = withContext(Dispatchers.IO) {
         val existing = dao.getStateOnce()
         if (existing != null) {
             val parsed = runCatching { adapter.fromJson(existing.jsonPayload) }.getOrNull()
-            if (parsed != null) return@withContext parsed
+            if (parsed != null) return@withContext normalizeDefaults(parsed)
         }
         val seed = createSeedDatabase()
         save(seed)
@@ -99,7 +121,7 @@ class AtelierRepository(private val dao: AtelierDao) {
     fun exportJsonCompact(db: AtelierDatabase): String = adapter.toJson(db)
 
     fun importJson(json: String): AtelierDatabase? =
-        runCatching { adapter.fromJson(json) }.getOrNull()
+        runCatching { adapter.fromJson(json) }.getOrNull()?.let { normalizeDefaults(it) }
 }
 
 /**

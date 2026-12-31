@@ -649,8 +649,8 @@ private fun DashGlassCard(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = Color.White.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, Color(0xFFDDE3EC))
+        color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.84f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.82f))
     ) {
         Column(modifier = Modifier.padding(14.dp)) { content() }
     }
